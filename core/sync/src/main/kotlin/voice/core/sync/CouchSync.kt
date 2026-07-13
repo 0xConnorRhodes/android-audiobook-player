@@ -5,6 +5,8 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -82,6 +84,7 @@ public class CouchSyncImpl(
     private val json = Json { ignoreUnknownKeys = true }
     private val dbUrl: String get() = "${config.couchUrl}/${config.couchDb}"
     private val jsonMedia = "application/json".toMediaType()
+    private val syncMutex = Mutex()
 
     override suspend fun pushProgress(
         bookId: BookId,
@@ -94,27 +97,29 @@ public class CouchSyncImpl(
         val relpath = relpathOrSkip("Push progress", chapterId) ?: return
         record("Push progress") {
             withContext(Dispatchers.IO) {
-                val now = Instant.now().toString()
-                val existing = findDoc(relpath)
-                val bookmarks = existing?.get("bookmarks")?.jsonArray ?: JsonArray(emptyList())
-                val body = buildJsonObject {
+                syncMutex.withLock {
+                    val now = Instant.now().toString()
+                    val existing = findDoc(relpath)
+                    val bookmarks = existing?.get("bookmarks")?.jsonArray ?: JsonArray(emptyList())
+                    val body = buildJsonObject {
+                        if (existing != null) {
+                            put("_id", existing["_id"]!!.jsonPrimitive.content)
+                            put("_rev", existing["_rev"]!!.jsonPrimitive.content)
+                        }
+                        put("relpath", relpath)
+                        put("positionMs", positionMs)
+                        put("durationMs", durationMs)
+                        put("speed", speed)
+                        put("device", config.device)
+                        put("updatedAt", now)
+                        put("finished", finished)
+                        put("bookmarks", bookmarks)
+                    }.toString()
                     if (existing != null) {
-                        put("_id", existing["_id"]!!.jsonPrimitive.content)
-                        put("_rev", existing["_rev"]!!.jsonPrimitive.content)
+                        putRequest("$dbUrl/${existing["_id"]!!.jsonPrimitive.content}", body)
+                    } else {
+                        postRequest(dbUrl, body)
                     }
-                    put("relpath", relpath)
-                    put("positionMs", positionMs)
-                    put("durationMs", durationMs)
-                    put("speed", speed)
-                    put("device", config.device)
-                    put("updatedAt", now)
-                    put("finished", finished)
-                    put("bookmarks", bookmarks)
-                }.toString()
-                if (existing != null) {
-                    putRequest("$dbUrl/${existing["_id"]!!.jsonPrimitive.content}", body)
-                } else {
-                    postRequest(dbUrl, body)
                 }
             }
         }
@@ -170,34 +175,45 @@ public class CouchSyncImpl(
         val relpath = relpathOrSkip("Push bookmark", chapterId) ?: return
         record("Push bookmark") {
             withContext(Dispatchers.IO) {
-                val now = Instant.now().toString()
-                val existing = findDoc(relpath)
-                val newBookmark = buildJsonObject {
-                    put("positionMs", bookmark.time)
-                    put("title", bookmark.title ?: "")
-                    put("notes", bookmark.notes)
-                    put("createdAt", bookmark.addedAt.toString())
-                    put("device", config.device)
-                }
-                val body = buildJsonObject {
-                    if (existing != null) {
-                        put("_id", existing["_id"]!!.jsonPrimitive.content)
-                        put("_rev", existing["_rev"]!!.jsonPrimitive.content)
-                        val existingBookmarks = existing["bookmarks"]?.jsonArray ?: JsonArray(emptyList())
-                        put("bookmarks", JsonArray(existingBookmarks + newBookmark))
-                    } else {
-                        put("relpath", relpath)
-                        put("positionMs", 0)
-                        put("bookmarks", JsonArray(listOf(newBookmark)))
-                        put("updatedAt", now)
+                syncMutex.withLock {
+                    val now = Instant.now().toString()
+                    val existing = findDoc(relpath)
+                    val newBookmark = buildJsonObject {
+                        put("positionMs", bookmark.time)
+                        put("title", bookmark.title ?: "")
+                        put("notes", bookmark.notes)
+                        put("createdAt", bookmark.addedAt.toString())
                         put("device", config.device)
-                        put("finished", false)
                     }
-                }.toString()
-                if (existing != null) {
-                    putRequest("$dbUrl/${existing["_id"]!!.jsonPrimitive.content}", body)
-                } else {
-                    postRequest(dbUrl, body)
+                    val body = buildJsonObject {
+                        if (existing != null) {
+                            put("_id", existing["_id"]!!.jsonPrimitive.content)
+                            put("_rev", existing["_rev"]!!.jsonPrimitive.content)
+                            val existingBookmarks = existing["bookmarks"]?.jsonArray ?: JsonArray(emptyList())
+                            put("relpath", relpath)
+                            put("positionMs", existing["positionMs"]?.jsonPrimitive?.longOrNull ?: 0L)
+                            put("durationMs", existing["durationMs"]?.jsonPrimitive?.longOrNull ?: 0L)
+                            put("speed", existing["speed"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull() ?: 1f)
+                            put("device", config.device)
+                            put("updatedAt", now)
+                            put("finished", existing["finished"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false)
+                            put("bookmarks", JsonArray(existingBookmarks + newBookmark))
+                        } else {
+                            put("relpath", relpath)
+                            put("positionMs", 0)
+                            put("durationMs", 0)
+                            put("speed", 1f)
+                            put("device", config.device)
+                            put("updatedAt", now)
+                            put("finished", false)
+                            put("bookmarks", JsonArray(listOf(newBookmark)))
+                        }
+                    }.toString()
+                    if (existing != null) {
+                        putRequest("$dbUrl/${existing["_id"]!!.jsonPrimitive.content}", body)
+                    } else {
+                        postRequest(dbUrl, body)
+                    }
                 }
             }
         }
@@ -252,7 +268,7 @@ public class CouchSyncImpl(
     }
 
     private fun findDoc(relpath: String): JsonObject? {
-        val body = """{"selector":{"relpath":"$relpath"},"limit":1}""".toRequestBody(jsonMedia)
+        val body = """{"selector":{"relpath":"$relpath"},"limit":10}""".toRequestBody(jsonMedia)
         val req = Request.Builder()
             .url("$dbUrl/_find")
             .post(body)
@@ -262,8 +278,57 @@ public class CouchSyncImpl(
             if (!resp.isSuccessful) return null
             val root = json.parseToJsonElement(resp.body.string()).jsonObject
             val docs = root["docs"]?.jsonArray ?: return null
-            return docs.firstOrNull()?.jsonObject
+            if (docs.isEmpty()) return null
+            if (docs.size == 1) return docs.first().jsonObject
+            // Multiple docs for one relpath are orphaned leftovers from
+            // find-then-POST races. Pick a deterministic winner and delete
+            // the rest so future reads/writes converge on a single doc.
+            val winner = pickWinner(docs.map { it.jsonObject })
+            val winnerId = winner["_id"]!!.jsonPrimitive.content
+            var deleted = 0
+            for (doc in docs) {
+                val id = doc.jsonObject["_id"]!!.jsonPrimitive.content
+                if (id != winnerId) {
+                    val rev = doc.jsonObject["_rev"]!!.jsonPrimitive.content
+                    runCatching { deleteDoc(id, rev) }
+                        .onSuccess { deleted++ }
+                        .onFailure {
+                            syncLogger.log(
+                                action = "Reconcile duplicates",
+                                success = false,
+                                detail = "failed to delete $id: ${it.message}",
+                            )
+                        }
+                }
+            }
+            syncLogger.log(
+                action = "Reconcile duplicates",
+                success = true,
+                detail = "deleted $deleted of ${docs.size} dup(s) for $relpath, kept $winnerId",
+            )
+            return winner
         }
+    }
+
+    private fun pickWinner(docs: List<JsonObject>): JsonObject {
+        // Most recent updatedAt wins; ties broken by larger positionMs,
+        // then by lexicographic _id for stable ordering across calls.
+        return docs.maxWithOrNull(
+            compareBy(
+                { it["updatedAt"]?.jsonPrimitive?.contentOrNull ?: "" },
+                { it["positionMs"]?.jsonPrimitive?.longOrNull ?: 0L },
+                { it["_id"]?.jsonPrimitive?.contentOrNull ?: "" },
+            ),
+        ) ?: docs.first()
+    }
+
+    private fun deleteDoc(id: String, rev: String) {
+        val req = Request.Builder()
+            .url("$dbUrl/$id?rev=$rev")
+            .delete()
+            .addHeader("Authorization", config.couchAuth)
+            .build()
+        client.newCall(req).execute().use { }
     }
 
     private fun putRequest(url: String, body: String) {
