@@ -34,6 +34,16 @@ android {
     versionName = providers.gradleProperty("voice.versionName").orNull ?: "1.0.0"
     versionCode = providers.gradleProperty("voice.versionCode").orNull?.toInt() ?: Int.MAX_VALUE
 
+    // Content hash of the app source, passed by scripts/android-release as
+    // -Papp.sourceHash. Baked into the APK so the release script can verify
+    // the built APK matches the source it was invoked against (see
+    // read_apk_source_hash). Defaults to "dev" for normal local builds.
+    buildConfigField(
+      type = "String",
+      name = "SOURCE_HASH",
+      value = "\"SRCHASH:" + providers.gradleProperty("app.sourceHash").getOrElse("dev") + "\"",
+    )
+
     testInstrumentationRunner = "voice.app.VoiceJUnitRunner"
   }
 
