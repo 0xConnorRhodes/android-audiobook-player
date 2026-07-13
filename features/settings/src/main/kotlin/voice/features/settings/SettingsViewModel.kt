@@ -34,6 +34,7 @@ import voice.core.ui.DynamicColorAvailability
 import voice.core.ui.GridCount
 import voice.navigation.Destination
 import voice.navigation.Navigator
+import voice.core.sync.SyncLogger
 import java.time.LocalTime
 
 @Inject
@@ -60,6 +61,7 @@ class SettingsViewModel(
   @DeveloperMenuUnlockedStore
   private val developerMenuUnlockedStore: DataStore<Boolean>,
   private val dynamicColorAvailability: DynamicColorAvailability,
+  private val syncLogger: SyncLogger,
   dispatcherProvider: DispatcherProvider,
 ) : SettingsListener {
 
@@ -87,6 +89,7 @@ class SettingsViewModel(
     val showThemeColorSchemePref = remember {
       dynamicColorAvailability.isSupported()
     }
+    val syncEvents by remember { syncLogger.events }.collectAsState(initial = emptyList())
     return SettingsViewState(
       themeMode = themeMode,
       themeColorScheme = themeColorScheme,
@@ -110,6 +113,7 @@ class SettingsViewModel(
       showDeveloperMenu = showDeveloperMenu,
       showSupportDevelopment = appInfoProvider.supportDevelopmentIncluded,
       kioskMode = kioskMode,
+      syncEvents = syncEvents,
     )
   }
 
@@ -259,5 +263,9 @@ class SettingsViewModel(
 
   override fun openDeveloperMenu() {
     navigator.goTo(Destination.DeveloperSettings)
+  }
+
+  override fun clearSyncLog() {
+    syncLogger.clear()
   }
 }

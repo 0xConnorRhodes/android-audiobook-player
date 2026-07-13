@@ -240,6 +240,14 @@
     <string name="settings.playback.auto_rewind.title">Auto rewind</string>
     <!-- Title for the setting that controls skip-forward and rewind duration. -->
     <string name="settings.playback.seek_time.title">Skip amount</string>
+    <!-- Title for the row showing recent CouchDB sync events. -->
+    <string name="settings.sync.log.title">Sync log</string>
+    <!-- Summary for the row showing recent CouchDB sync events. -->
+    <string name="settings.sync.log.summary">Recent CouchDB sync events</string>
+    <!-- Placeholder shown when no sync events have been recorded yet. -->
+    <string name="settings.sync.log.empty">No sync events yet</string>
+    <!-- Action label for clearing the sync log. -->
+    <string name="settings.sync.log.clear">Clear log</string>
     <!-- Settings support row for opening the FAQ. -->
     <string name="settings.support.faq.title">FAQ</string>
     <!-- Settings support row for getting help. -->

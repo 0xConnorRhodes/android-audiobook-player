@@ -2,6 +2,7 @@ package voice.features.settings
 
 import voice.core.data.ThemeColorScheme
 import voice.core.data.ThemeMode
+import voice.core.sync.SyncEvent
 import java.time.LocalTime
 
 data class SettingsViewState(
@@ -19,6 +20,7 @@ data class SettingsViewState(
   val showDeveloperMenu: Boolean,
   val showSupportDevelopment: Boolean,
   val kioskMode: Boolean,
+  val syncEvents: List<SyncEvent>,
 ) {
 
   enum class Dialog {
@@ -45,6 +47,7 @@ data class SettingsViewState(
         showDeveloperMenu = true,
         showSupportDevelopment = true,
         kioskMode = false,
+        syncEvents = emptyList(),
       )
     }
   }

@@ -76,6 +76,7 @@ public data class PulledBookmark(
 public class CouchSyncImpl(
     private val client: OkHttpClient,
     private val config: SyncConfig,
+    private val syncLogger: SyncLogger,
 ) : CouchSync {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -90,48 +91,52 @@ public class CouchSyncImpl(
         speed: Float,
         finished: Boolean,
     ) {
-        withContext(Dispatchers.IO) {
-            val relpath = config.relpathFor(chapterId) ?: return@withContext
-            val now = Instant.now().toString()
-            val existing = findDoc(relpath)
-            val bookmarks = existing?.get("bookmarks")?.jsonArray ?: JsonArray(emptyList())
-            val body = buildJsonObject {
+        record("Push progress") {
+            withContext(Dispatchers.IO) {
+                val relpath = config.relpathFor(chapterId) ?: return@withContext
+                val now = Instant.now().toString()
+                val existing = findDoc(relpath)
+                val bookmarks = existing?.get("bookmarks")?.jsonArray ?: JsonArray(emptyList())
+                val body = buildJsonObject {
+                    if (existing != null) {
+                        put("_id", existing["_id"]!!.jsonPrimitive.content)
+                        put("_rev", existing["_rev"]!!.jsonPrimitive.content)
+                    }
+                    put("relpath", relpath)
+                    put("positionMs", positionMs)
+                    put("durationMs", durationMs)
+                    put("speed", speed)
+                    put("device", config.device)
+                    put("updatedAt", now)
+                    put("finished", finished)
+                    put("bookmarks", bookmarks)
+                }.toString()
                 if (existing != null) {
-                    put("_id", existing["_id"]!!.jsonPrimitive.content)
-                    put("_rev", existing["_rev"]!!.jsonPrimitive.content)
+                    putRequest("$dbUrl/${existing["_id"]!!.jsonPrimitive.content}", body)
+                } else {
+                    postRequest(dbUrl, body)
                 }
-                put("relpath", relpath)
-                put("positionMs", positionMs)
-                put("durationMs", durationMs)
-                put("speed", speed)
-                put("device", config.device)
-                put("updatedAt", now)
-                put("finished", finished)
-                put("bookmarks", bookmarks)
-            }.toString()
-            if (existing != null) {
-                putRequest("$dbUrl/${existing["_id"]!!.jsonPrimitive.content}", body)
-            } else {
-                postRequest(dbUrl, body)
             }
         }
     }
 
     override suspend fun pullProgress(chapters: List<ChapterId>): Map<ChapterId, ProgressResult> {
-        return withContext(Dispatchers.IO) {
-            val results = mutableMapOf<ChapterId, ProgressResult>()
-            for (chapter in chapters) {
-                val relpath = config.relpathFor(chapter) ?: continue
-                val doc = findDoc(relpath) ?: continue
-                results[chapter] = ProgressResult(
-                    positionMs = doc["positionMs"]?.jsonPrimitive?.longOrNull ?: 0L,
-                    durationMs = doc["durationMs"]?.jsonPrimitive?.longOrNull ?: 0L,
-                    speed = doc["speed"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull() ?: 1f,
-                    finished = doc["finished"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
-                    updatedAt = doc["updatedAt"]?.jsonPrimitive?.contentOrNull ?: "",
-                )
+        return record("Pull progress") {
+            withContext(Dispatchers.IO) {
+                val results = mutableMapOf<ChapterId, ProgressResult>()
+                for (chapter in chapters) {
+                    val relpath = config.relpathFor(chapter) ?: continue
+                    val doc = findDoc(relpath) ?: continue
+                    results[chapter] = ProgressResult(
+                        positionMs = doc["positionMs"]?.jsonPrimitive?.longOrNull ?: 0L,
+                        durationMs = doc["durationMs"]?.jsonPrimitive?.longOrNull ?: 0L,
+                        speed = doc["speed"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull() ?: 1f,
+                        finished = doc["finished"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+                        updatedAt = doc["updatedAt"]?.jsonPrimitive?.contentOrNull ?: "",
+                    )
+                }
+                results
             }
-            results
         }
     }
 
@@ -140,36 +145,38 @@ public class CouchSyncImpl(
         chapterId: ChapterId,
         bookmark: Bookmark,
     ) {
-        withContext(Dispatchers.IO) {
-            val relpath = config.relpathFor(chapterId) ?: return@withContext
-            val now = Instant.now().toString()
-            val existing = findDoc(relpath)
-            val newBookmark = buildJsonObject {
-                put("positionMs", bookmark.time)
-                put("title", bookmark.title ?: "")
-                put("notes", bookmark.notes)
-                put("createdAt", bookmark.addedAt.toString())
-                put("device", config.device)
-            }
-            val body = buildJsonObject {
-                if (existing != null) {
-                    put("_id", existing["_id"]!!.jsonPrimitive.content)
-                    put("_rev", existing["_rev"]!!.jsonPrimitive.content)
-                    val existingBookmarks = existing["bookmarks"]?.jsonArray ?: JsonArray(emptyList())
-                    put("bookmarks", JsonArray(existingBookmarks + newBookmark))
-                } else {
-                    put("relpath", relpath)
-                    put("positionMs", 0)
-                    put("bookmarks", JsonArray(listOf(newBookmark)))
-                    put("updatedAt", now)
+        record("Push bookmark") {
+            withContext(Dispatchers.IO) {
+                val relpath = config.relpathFor(chapterId) ?: return@withContext
+                val now = Instant.now().toString()
+                val existing = findDoc(relpath)
+                val newBookmark = buildJsonObject {
+                    put("positionMs", bookmark.time)
+                    put("title", bookmark.title ?: "")
+                    put("notes", bookmark.notes)
+                    put("createdAt", bookmark.addedAt.toString())
                     put("device", config.device)
-                    put("finished", false)
                 }
-            }.toString()
-            if (existing != null) {
-                putRequest("$dbUrl/${existing["_id"]!!.jsonPrimitive.content}", body)
-            } else {
-                postRequest(dbUrl, body)
+                val body = buildJsonObject {
+                    if (existing != null) {
+                        put("_id", existing["_id"]!!.jsonPrimitive.content)
+                        put("_rev", existing["_rev"]!!.jsonPrimitive.content)
+                        val existingBookmarks = existing["bookmarks"]?.jsonArray ?: JsonArray(emptyList())
+                        put("bookmarks", JsonArray(existingBookmarks + newBookmark))
+                    } else {
+                        put("relpath", relpath)
+                        put("positionMs", 0)
+                        put("bookmarks", JsonArray(listOf(newBookmark)))
+                        put("updatedAt", now)
+                        put("device", config.device)
+                        put("finished", false)
+                    }
+                }.toString()
+                if (existing != null) {
+                    putRequest("$dbUrl/${existing["_id"]!!.jsonPrimitive.content}", body)
+                } else {
+                    postRequest(dbUrl, body)
+                }
             }
         }
     }
@@ -178,24 +185,37 @@ public class CouchSyncImpl(
         bookId: BookId,
         chapters: List<ChapterId>,
     ): List<PulledBookmark> {
-        return withContext(Dispatchers.IO) {
-            val results = mutableListOf<PulledBookmark>()
-            for (chapter in chapters) {
-                val relpath = config.relpathFor(chapter) ?: continue
-                val doc = findDoc(relpath) ?: continue
-                for (bm in doc["bookmarks"]?.jsonArray ?: emptyList()) {
-                    val bmObj = bm.jsonObject
-                    results.add(PulledBookmark(
-                        chapterId = chapter,
-                        positionMs = bmObj["positionMs"]?.jsonPrimitive?.longOrNull ?: 0L,
-                        title = bmObj["title"]?.jsonPrimitive?.contentOrNull,
-                        notes = bmObj["notes"]?.jsonPrimitive?.contentOrNull,
-                        createdAt = bmObj["createdAt"]?.jsonPrimitive?.contentOrNull ?: "",
-                        device = bmObj["device"]?.jsonPrimitive?.contentOrNull ?: "",
-                    ))
+        return record("Pull bookmarks") {
+            withContext(Dispatchers.IO) {
+                val results = mutableListOf<PulledBookmark>()
+                for (chapter in chapters) {
+                    val relpath = config.relpathFor(chapter) ?: continue
+                    val doc = findDoc(relpath) ?: continue
+                    for (bm in doc["bookmarks"]?.jsonArray ?: emptyList()) {
+                        val bmObj = bm.jsonObject
+                        results.add(PulledBookmark(
+                            chapterId = chapter,
+                            positionMs = bmObj["positionMs"]?.jsonPrimitive?.longOrNull ?: 0L,
+                            title = bmObj["title"]?.jsonPrimitive?.contentOrNull,
+                            notes = bmObj["notes"]?.jsonPrimitive?.contentOrNull,
+                            createdAt = bmObj["createdAt"]?.jsonPrimitive?.contentOrNull ?: "",
+                            device = bmObj["device"]?.jsonPrimitive?.contentOrNull ?: "",
+                        ))
+                    }
                 }
+                results
             }
-            results
+        }
+    }
+
+    private suspend fun <T> record(action: String, block: suspend () -> T): T {
+        return try {
+            val result = block()
+            syncLogger.log(action = action, success = true)
+            result
+        } catch (e: Exception) {
+            syncLogger.log(action = action, success = false, detail = e.message ?: e.javaClass.simpleName)
+            throw e
         }
     }
 

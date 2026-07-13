@@ -28,6 +28,7 @@ interface SettingsListener {
   fun toggleAnalytics()
   fun openFolderPicker()
   fun onAppVersionClick()
+  fun clearSyncLog()
 
   fun openDeveloperMenu()
 
@@ -56,6 +57,7 @@ interface SettingsListener {
       override fun toggleAnalytics() {}
       override fun openFolderPicker() {}
       override fun onAppVersionClick() {}
+      override fun clearSyncLog() {}
       override fun openDeveloperMenu() {}
     }
   }
