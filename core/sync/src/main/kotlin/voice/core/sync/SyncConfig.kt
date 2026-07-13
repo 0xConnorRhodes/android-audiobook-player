@@ -1,5 +1,6 @@
 package voice.core.sync
 
+import android.net.Uri
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
@@ -19,16 +20,37 @@ public data class SyncConfig(
         val uri = chapterId.value
         val davPrefix = davBaseUrl.trimEnd('/')
         if (uri.startsWith(davPrefix)) {
-            return uri.removePrefix(davPrefix).trimStart('/')
+            return decode(uri.removePrefix(davPrefix).trimStart('/'))
         }
         val localRoot = File(
             android.os.Environment.getExternalStorageDirectory(),
             "Music/Audiobooks",
         ).absolutePath
         if (uri.startsWith("file://$localRoot/")) {
-            return uri.removePrefix("file://$localRoot/")
+            return decode(uri.removePrefix("file://$localRoot/"))
+        }
+        if (uri.startsWith("content://com.android.externalstorage.documents/")) {
+            return safRelpath(uri, localRoot)
         }
         return null
+    }
+
+    private fun decode(relpath: String): String {
+        return try {
+            Uri.decode(relpath)
+        } catch (e: Exception) {
+            relpath
+        }
+    }
+
+    private fun safRelpath(uriString: String, localRoot: String): String? {
+        val parsed = Uri.parse(uriString)
+        val doc = parsed.lastPathSegment ?: return null
+        val decoded = Uri.decode(doc)
+        val afterVolume = decoded.substringAfter(':', decoded)
+        val rootName = File(localRoot).name
+        val relpath = afterVolume.removePrefix("/$rootName/").removePrefix("$rootName/")
+        return relpath.ifEmpty { null }
     }
 }
 
@@ -47,7 +69,7 @@ public interface SyncConfigModule {
         )
         return SyncConfig(
             couchUrl = "https://db.example.invalid",
-            couchDb = "media-audiobook_playback",
+            couchDb = "audiobook-player-sync",
             couchAuth = "Basic $couchCred",
             davBaseUrl = "https://dav.example.invalid",
             davAuth = "Basic $davCred",

@@ -91,9 +91,9 @@ public class CouchSyncImpl(
         speed: Float,
         finished: Boolean,
     ) {
+        val relpath = relpathOrSkip("Push progress", chapterId) ?: return
         record("Push progress") {
             withContext(Dispatchers.IO) {
-                val relpath = config.relpathFor(chapterId) ?: return@withContext
                 val now = Instant.now().toString()
                 val existing = findDoc(relpath)
                 val bookmarks = existing?.get("bookmarks")?.jsonArray ?: JsonArray(emptyList())
@@ -120,12 +120,34 @@ public class CouchSyncImpl(
         }
     }
 
+    private fun relpathOrSkip(action: String, chapterId: ChapterId): String? {
+        val relpath = config.relpathFor(chapterId)
+        if (relpath == null) {
+            syncLogger.log(
+                action = action,
+                success = false,
+                detail = "no relpath for $chapterId",
+            )
+        }
+        return relpath
+    }
+
     override suspend fun pullProgress(chapters: List<ChapterId>): Map<ChapterId, ProgressResult> {
+        val relpaths: Map<ChapterId, String> = chapters.mapNotNull { ch ->
+            config.relpathFor(ch)?.let { ch to it }
+        }.toMap()
+        if (relpaths.isEmpty()) {
+            syncLogger.log(
+                action = "Pull progress",
+                success = false,
+                detail = "no relpaths for ${chapters.size} chapters",
+            )
+            return emptyMap()
+        }
         return record("Pull progress") {
             withContext(Dispatchers.IO) {
                 val results = mutableMapOf<ChapterId, ProgressResult>()
-                for (chapter in chapters) {
-                    val relpath = config.relpathFor(chapter) ?: continue
+                for ((chapter, relpath) in relpaths) {
                     val doc = findDoc(relpath) ?: continue
                     results[chapter] = ProgressResult(
                         positionMs = doc["positionMs"]?.jsonPrimitive?.longOrNull ?: 0L,
@@ -145,9 +167,9 @@ public class CouchSyncImpl(
         chapterId: ChapterId,
         bookmark: Bookmark,
     ) {
+        val relpath = relpathOrSkip("Push bookmark", chapterId) ?: return
         record("Push bookmark") {
             withContext(Dispatchers.IO) {
-                val relpath = config.relpathFor(chapterId) ?: return@withContext
                 val now = Instant.now().toString()
                 val existing = findDoc(relpath)
                 val newBookmark = buildJsonObject {
@@ -185,11 +207,21 @@ public class CouchSyncImpl(
         bookId: BookId,
         chapters: List<ChapterId>,
     ): List<PulledBookmark> {
+        val relpaths: Map<ChapterId, String> = chapters.mapNotNull { ch ->
+            config.relpathFor(ch)?.let { ch to it }
+        }.toMap()
+        if (relpaths.isEmpty()) {
+            syncLogger.log(
+                action = "Pull bookmarks",
+                success = false,
+                detail = "no relpaths for ${chapters.size} chapters",
+            )
+            return emptyList()
+        }
         return record("Pull bookmarks") {
             withContext(Dispatchers.IO) {
                 val results = mutableListOf<PulledBookmark>()
-                for (chapter in chapters) {
-                    val relpath = config.relpathFor(chapter) ?: continue
+                for ((chapter, relpath) in relpaths) {
                     val doc = findDoc(relpath) ?: continue
                     for (bm in doc["bookmarks"]?.jsonArray ?: emptyList()) {
                         val bmObj = bm.jsonObject
