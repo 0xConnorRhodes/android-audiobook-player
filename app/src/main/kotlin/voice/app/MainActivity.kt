@@ -1,12 +1,17 @@
 package voice.app
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -16,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.datastore.core.DataStore
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -34,6 +40,7 @@ import voice.core.data.ThemeMode
 import voice.core.data.store.ThemeColorSchemeStore
 import voice.core.data.store.ThemeModeStore
 import voice.core.logging.api.Logger
+import voice.core.scanner.MediaScanTrigger
 import voice.core.ui.LocalSharedTransitionScope
 import voice.core.ui.VoiceTheme
 import voice.features.review.ReviewFeature
@@ -68,12 +75,23 @@ class MainActivity : AppCompatActivity() {
   @ThemeColorSchemeStore
   private lateinit var themeColorSchemeStore: DataStore<ThemeColorScheme>
 
+  @Inject
+  private lateinit var mediaScanTrigger: MediaScanTrigger
+
+  private val requestPermissionLauncher: ActivityResultLauncher<String> =
+    registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      if (granted) {
+        mediaScanTrigger.scan(restartIfScanning = true)
+      }
+    }
+
   @OptIn(ExperimentalSharedTransitionApi::class)
   override fun onCreate(savedInstanceState: Bundle?) {
     rootGraphAs<MainActivityGraph>().inject(this)
     super.onCreate(savedInstanceState)
 
     enableEdgeToEdge()
+    requestStoragePermissionIfNeeded()
 
     setContent {
       @Suppress("UNCHECKED_CAST")
@@ -162,6 +180,17 @@ class MainActivity : AppCompatActivity() {
 
         ReviewFeature()
       }
+    }
+  }
+
+  private fun requestStoragePermissionIfNeeded() {
+    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+      Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
+      requestPermissionLauncher.launch(permission)
     }
   }
 

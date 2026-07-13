@@ -123,7 +123,7 @@ public interface StoreModule {
   ): DataStore<GridMode> {
     return factory.create(
       GridMode.serializer(),
-      GridMode.FOLLOW_DEVICE,
+      GridMode.LIST,
       "gridMode",
       migrations = listOf(
         PrefsDataMigration(

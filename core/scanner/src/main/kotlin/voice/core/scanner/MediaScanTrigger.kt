@@ -3,6 +3,7 @@ package voice.core.scanner
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import android.os.Environment
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,7 +17,9 @@ import voice.core.data.folders.FolderType
 import voice.core.data.repo.BookRepository
 import voice.core.documentfile.CachedDocumentFile
 import voice.core.documentfile.CachedDocumentFileFactory
+import voice.core.documentfile.FileBasedDocumentFile
 import voice.core.logging.api.Logger
+import java.io.File
 import kotlin.time.measureTime
 
 @SingleIn(AppScope::class)
@@ -52,6 +55,21 @@ internal constructor(
           .mapValues { (_, documentFilesWithUri) ->
             documentFilesWithUri.map {
               documentFileFactory.create(it.documentFile.uri)
+            }
+          }
+          .let { safFolders ->
+            if (safFolders.values.all { it.isEmpty() }) {
+              val defaultFolder = File(Environment.getExternalStorageDirectory(), "Music/Audiobooks")
+              if (defaultFolder.isDirectory) {
+                val withDefault = safFolders.toMutableMap()
+                withDefault[FolderType.Root] =
+                  withDefault.getOrDefault(FolderType.Root, emptyList()) + FileBasedDocumentFile(defaultFolder)
+                withDefault.toMap()
+              } else {
+                safFolders
+              }
+            } else {
+              safFolders
             }
           }
         scanner.scan(folders)
