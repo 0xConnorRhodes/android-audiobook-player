@@ -5,6 +5,7 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import voice.core.data.ChapterId
+import java.io.File
 
 public data class SyncConfig(
     val couchUrl: String,
@@ -16,9 +17,18 @@ public data class SyncConfig(
 ) {
     public fun relpathFor(chapterId: ChapterId): String? {
         val uri = chapterId.value
-        val prefix = davBaseUrl.trimEnd('/')
-        if (!uri.startsWith(prefix)) return null
-        return uri.removePrefix(prefix).trimStart('/')
+        val davPrefix = davBaseUrl.trimEnd('/')
+        if (uri.startsWith(davPrefix)) {
+            return uri.removePrefix(davPrefix).trimStart('/')
+        }
+        val localRoot = File(
+            android.os.Environment.getExternalStorageDirectory(),
+            "Music/Audiobooks",
+        ).absolutePath
+        if (uri.startsWith("file://$localRoot/")) {
+            return uri.removePrefix("file://$localRoot/")
+        }
+        return null
     }
 }
 

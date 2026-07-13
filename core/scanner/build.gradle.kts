@@ -10,6 +10,7 @@ kotlin {
 dependencies {
   implementation(projects.core.data.api)
   implementation(projects.core.initializer)
+  implementation(projects.core.sync)
 
   implementation(libs.slf4j.noop)
   implementation(libs.jebml)

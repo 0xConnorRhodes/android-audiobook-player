@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import voice.core.data.Book
 import voice.core.data.folders.AudiobookFolders
 import voice.core.data.folders.FolderType
 import voice.core.data.repo.BookRepository
@@ -19,7 +20,9 @@ import voice.core.documentfile.CachedDocumentFile
 import voice.core.documentfile.CachedDocumentFileFactory
 import voice.core.documentfile.FileBasedDocumentFile
 import voice.core.logging.api.Logger
+import voice.core.sync.CouchSync
 import java.io.File
+import java.time.Instant
 import kotlin.time.measureTime
 
 @SingleIn(AppScope::class)
@@ -31,6 +34,7 @@ internal constructor(
   private val coverScanner: CoverScanner,
   private val bookRepo: BookRepository,
   private val documentFileFactory: CachedDocumentFileFactory,
+  private val couchSync: CouchSync,
 ) {
 
   public val scannerActive: Flow<Boolean>
@@ -80,6 +84,32 @@ internal constructor(
 
       val books = bookRepo.all()
       coverScanner.scan(books)
+      pullRemoteProgress(books)
+    }
+  }
+
+  private suspend fun pullRemoteProgress(books: List<Book>) {
+    for (book in books) {
+      try {
+        val remote = couchSync.pullProgress(book.chapters.map { it.id })
+        val latest = remote.entries
+          .filter { it.value.updatedAt > book.content.lastPlayedAt.toString() }
+          .maxByOrNull { it.value.updatedAt }
+        if (latest != null && (latest.value.positionMs > book.content.positionInChapter ||
+            latest.key != book.content.currentChapter)) {
+          val (chapterId, prog) = latest
+          bookRepo.updateBook(book.id) { content ->
+            content.copy(
+              currentChapter = chapterId,
+              positionInChapter = prog.positionMs,
+              lastPlayedAt = Instant.now(),
+            )
+          }
+          Logger.i("CouchDB sync: restored '${book.content.name}' to ${prog.positionMs}ms in $chapterId")
+        }
+      } catch (e: Exception) {
+        Logger.w("CouchDB sync failed for '${book.content.name}': ${e.message}")
+      }
     }
   }
 }
