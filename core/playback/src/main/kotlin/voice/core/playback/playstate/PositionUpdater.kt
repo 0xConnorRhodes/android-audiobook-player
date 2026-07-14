@@ -108,7 +108,6 @@ class PositionUpdater(
     val bookId = mediaId.bookId ?: return
     val chapterId = mediaId.realChapterId ?: return
     val positionInChapter = mediaId.positionInChapter(currentPosition) ?: return
-    val duration = player.duration.takeIf { it > 0 } ?: 0L
     val speed = player.playbackParameters.speed
     bookRepo.updateBook(bookId) { content ->
       if (chapterId in content.chapters) {
@@ -128,7 +127,6 @@ class PositionUpdater(
         bookId = bookId,
         chapterId = chapterId,
         positionMs = positionInChapter,
-        durationMs = duration,
         speed = speed,
         finished = false,
       )

@@ -22,15 +22,16 @@ public data class SyncConfig(
         if (uri.startsWith(davPrefix)) {
             return decode(uri.removePrefix(davPrefix).trimStart('/'))
         }
-        val localRoot = File(
-            android.os.Environment.getExternalStorageDirectory(),
-            "Music/Audiobooks",
-        ).absolutePath
+        val externalRoot = android.os.Environment.getExternalStorageDirectory()
+        val localRoot = File(externalRoot, "Music/Audiobooks").absolutePath
         if (uri.startsWith("file://$localRoot/")) {
             return decode(uri.removePrefix("file://$localRoot/"))
         }
         if (uri.startsWith("content://com.android.externalstorage.documents/")) {
-            return safRelpath(uri, localRoot)
+            // The SAF document segment is volume-relative (e.g. "primary:Music/Audiobooks/<book>/<file>"),
+            // so strip the full volume-relative root — not just its last path component.
+            val relRoot = localRoot.removePrefix(externalRoot.absolutePath).trimStart('/')
+            return safRelpath(uri, relRoot)
         }
         return null
     }
@@ -43,13 +44,12 @@ public data class SyncConfig(
         }
     }
 
-    private fun safRelpath(uriString: String, localRoot: String): String? {
+    private fun safRelpath(uriString: String, relRoot: String): String? {
         val parsed = Uri.parse(uriString)
         val doc = parsed.lastPathSegment ?: return null
         val decoded = Uri.decode(doc)
         val afterVolume = decoded.substringAfter(':', decoded)
-        val rootName = File(localRoot).name
-        val relpath = afterVolume.removePrefix("/$rootName/").removePrefix("$rootName/")
+        val relpath = afterVolume.removePrefix("/$relRoot/").removePrefix("$relRoot/")
         return relpath.ifEmpty { null }
     }
 }

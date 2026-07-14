@@ -33,7 +33,6 @@ public interface CouchSync {
         bookId: BookId,
         chapterId: ChapterId,
         positionMs: Long,
-        durationMs: Long,
         speed: Float,
         finished: Boolean,
     )
@@ -56,7 +55,6 @@ public interface CouchSync {
 
 public data class ProgressResult(
     val positionMs: Long,
-    val durationMs: Long,
     val speed: Float,
     val finished: Boolean,
     val updatedAt: String,
@@ -90,7 +88,6 @@ public class CouchSyncImpl(
         bookId: BookId,
         chapterId: ChapterId,
         positionMs: Long,
-        durationMs: Long,
         speed: Float,
         finished: Boolean,
     ) {
@@ -108,7 +105,6 @@ public class CouchSyncImpl(
                         }
                         put("relpath", relpath)
                         put("positionMs", positionMs)
-                        put("durationMs", durationMs)
                         put("speed", speed)
                         put("device", config.device)
                         put("updatedAt", now)
@@ -156,7 +152,6 @@ public class CouchSyncImpl(
                     val doc = findDoc(relpath) ?: continue
                     results[chapter] = ProgressResult(
                         positionMs = doc["positionMs"]?.jsonPrimitive?.longOrNull ?: 0L,
-                        durationMs = doc["durationMs"]?.jsonPrimitive?.longOrNull ?: 0L,
                         speed = doc["speed"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull() ?: 1f,
                         finished = doc["finished"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
                         updatedAt = doc["updatedAt"]?.jsonPrimitive?.contentOrNull ?: "",
@@ -192,7 +187,6 @@ public class CouchSyncImpl(
                             val existingBookmarks = existing["bookmarks"]?.jsonArray ?: JsonArray(emptyList())
                             put("relpath", relpath)
                             put("positionMs", existing["positionMs"]?.jsonPrimitive?.longOrNull ?: 0L)
-                            put("durationMs", existing["durationMs"]?.jsonPrimitive?.longOrNull ?: 0L)
                             put("speed", existing["speed"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull() ?: 1f)
                             put("device", config.device)
                             put("updatedAt", now)
@@ -201,7 +195,6 @@ public class CouchSyncImpl(
                         } else {
                             put("relpath", relpath)
                             put("positionMs", 0)
-                            put("durationMs", 0)
                             put("speed", 1f)
                             put("device", config.device)
                             put("updatedAt", now)
