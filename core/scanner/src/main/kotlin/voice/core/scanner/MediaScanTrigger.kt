@@ -84,6 +84,7 @@ internal constructor(
 
       val books = bookRepo.all()
       coverScanner.scan(books)
+      couchSync.reconcileLegacyDocs()
       pullRemoteProgress(books)
     }
   }

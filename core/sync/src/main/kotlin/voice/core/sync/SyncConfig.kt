@@ -17,7 +17,29 @@ public data class SyncConfig(
     val device: String,
 ) {
     public fun relpathFor(chapterId: ChapterId): String? {
-        val uri = chapterId.value
+        val raw = computeRawRelpath(chapterId.value) ?: return null
+        return canonicalize(raw)
+    }
+
+    public fun docId(relpath: String): String {
+        return ID_PREFIX + Uri.encode(canonicalize(relpath))
+    }
+
+    public fun canonicalRelpath(relpath: String): String {
+        return canonicalize(relpath)
+    }
+
+    private fun canonicalize(relpath: String): String {
+        var out = relpath
+        for (prefix in LEAKED_ROOT_PREFIXES) {
+            if (out.startsWith(prefix)) {
+                out = out.removePrefix(prefix)
+            }
+        }
+        return out.trimStart('/').ifEmpty { relpath.trimStart('/') }
+    }
+
+    private fun computeRawRelpath(uri: String): String? {
         val davPrefix = davBaseUrl.trimEnd('/')
         if (uri.startsWith(davPrefix)) {
             return decode(uri.removePrefix(davPrefix).trimStart('/'))
@@ -51,6 +73,14 @@ public data class SyncConfig(
         val afterVolume = decoded.substringAfter(':', decoded)
         val relpath = afterVolume.removePrefix("/$relRoot/").removePrefix("$relRoot/")
         return relpath.ifEmpty { null }
+    }
+
+    private companion object {
+        const val ID_PREFIX = "relpath:"
+        val LEAKED_ROOT_PREFIXES = listOf(
+            "Music/Audiobooks/",
+            "Audiobooks/",
+        )
     }
 }
 

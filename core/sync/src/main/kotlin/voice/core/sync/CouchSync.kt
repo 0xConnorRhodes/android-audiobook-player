@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -51,6 +52,8 @@ public interface CouchSync {
         bookId: BookId,
         chapters: List<ChapterId>,
     ): List<PulledBookmark>
+
+    public suspend fun reconcileLegacyDocs()
 }
 
 public data class ProgressResult(
@@ -92,15 +95,15 @@ public class CouchSyncImpl(
         finished: Boolean,
     ) {
         val relpath = relpathOrSkip("Push progress", chapterId) ?: return
+        val id = config.docId(relpath)
         record("Push progress") {
             withContext(Dispatchers.IO) {
                 syncMutex.withLock {
                     val now = Instant.now().toString()
-                    val existing = findDoc(relpath)
+                    val existing = getDoc(id)
                     val bookmarks = existing?.get("bookmarks")?.jsonArray ?: JsonArray(emptyList())
                     val body = buildJsonObject {
                         if (existing != null) {
-                            put("_id", existing["_id"]!!.jsonPrimitive.content)
                             put("_rev", existing["_rev"]!!.jsonPrimitive.content)
                         }
                         put("relpath", relpath)
@@ -111,11 +114,7 @@ public class CouchSyncImpl(
                         put("finished", finished)
                         put("bookmarks", bookmarks)
                     }.toString()
-                    if (existing != null) {
-                        putRequest("$dbUrl/${existing["_id"]!!.jsonPrimitive.content}", body)
-                    } else {
-                        postRequest(dbUrl, body)
-                    }
+                    putRequest("$dbUrl/$id", body)
                 }
             }
         }
@@ -149,7 +148,7 @@ public class CouchSyncImpl(
             withContext(Dispatchers.IO) {
                 val results = mutableMapOf<ChapterId, ProgressResult>()
                 for ((chapter, relpath) in relpaths) {
-                    val doc = findDoc(relpath) ?: continue
+                    val doc = getDoc(config.docId(relpath)) ?: continue
                     results[chapter] = ProgressResult(
                         positionMs = doc["positionMs"]?.jsonPrimitive?.longOrNull ?: 0L,
                         speed = doc["speed"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull() ?: 1f,
@@ -168,11 +167,12 @@ public class CouchSyncImpl(
         bookmark: Bookmark,
     ) {
         val relpath = relpathOrSkip("Push bookmark", chapterId) ?: return
+        val id = config.docId(relpath)
         record("Push bookmark") {
             withContext(Dispatchers.IO) {
                 syncMutex.withLock {
                     val now = Instant.now().toString()
-                    val existing = findDoc(relpath)
+                    val existing = getDoc(id)
                     val newBookmark = buildJsonObject {
                         put("positionMs", bookmark.time)
                         put("title", bookmark.title ?: "")
@@ -182,7 +182,6 @@ public class CouchSyncImpl(
                     }
                     val body = buildJsonObject {
                         if (existing != null) {
-                            put("_id", existing["_id"]!!.jsonPrimitive.content)
                             put("_rev", existing["_rev"]!!.jsonPrimitive.content)
                             val existingBookmarks = existing["bookmarks"]?.jsonArray ?: JsonArray(emptyList())
                             put("relpath", relpath)
@@ -202,11 +201,7 @@ public class CouchSyncImpl(
                             put("bookmarks", JsonArray(listOf(newBookmark)))
                         }
                     }.toString()
-                    if (existing != null) {
-                        putRequest("$dbUrl/${existing["_id"]!!.jsonPrimitive.content}", body)
-                    } else {
-                        postRequest(dbUrl, body)
-                    }
+                    putRequest("$dbUrl/$id", body)
                 }
             }
         }
@@ -231,7 +226,7 @@ public class CouchSyncImpl(
             withContext(Dispatchers.IO) {
                 val results = mutableListOf<PulledBookmark>()
                 for ((chapter, relpath) in relpaths) {
-                    val doc = findDoc(relpath) ?: continue
+                    val doc = getDoc(config.docId(relpath)) ?: continue
                     for (bm in doc["bookmarks"]?.jsonArray ?: emptyList()) {
                         val bmObj = bm.jsonObject
                         results.add(PulledBookmark(
@@ -249,57 +244,77 @@ public class CouchSyncImpl(
         }
     }
 
-    private suspend fun <T> record(action: String, block: suspend () -> T): T {
-        return try {
-            val result = block()
-            syncLogger.log(action = action, success = true)
-            result
-        } catch (e: Exception) {
-            syncLogger.log(action = action, success = false, detail = e.message ?: e.javaClass.simpleName)
-            throw e
-        }
-    }
-
-    private fun findDoc(relpath: String): JsonObject? {
-        val body = """{"selector":{"relpath":"$relpath"},"limit":10}""".toRequestBody(jsonMedia)
-        val req = Request.Builder()
-            .url("$dbUrl/_find")
-            .post(body)
-            .addHeader("Authorization", config.couchAuth)
-            .build()
-        client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return null
-            val root = json.parseToJsonElement(resp.body.string()).jsonObject
-            val docs = root["docs"]?.jsonArray ?: return null
-            if (docs.isEmpty()) return null
-            if (docs.size == 1) return docs.first().jsonObject
-            // Multiple docs for one relpath are orphaned leftovers from
-            // find-then-POST races. Pick a deterministic winner and delete
-            // the rest so future reads/writes converge on a single doc.
-            val winner = pickWinner(docs.map { it.jsonObject })
-            val winnerId = winner["_id"]!!.jsonPrimitive.content
-            var deleted = 0
-            for (doc in docs) {
-                val id = doc.jsonObject["_id"]!!.jsonPrimitive.content
-                if (id != winnerId) {
-                    val rev = doc.jsonObject["_rev"]!!.jsonPrimitive.content
-                    runCatching { deleteDoc(id, rev) }
-                        .onSuccess { deleted++ }
-                        .onFailure {
-                            syncLogger.log(
-                                action = "Reconcile duplicates",
-                                success = false,
-                                detail = "failed to delete $id: ${it.message}",
-                            )
+    override suspend fun reconcileLegacyDocs() {
+        record("Reconcile legacy docs") {
+            withContext(Dispatchers.IO) {
+                syncMutex.withLock {
+                    val all = allDocs()
+                    if (all.isEmpty()) return@withLock
+                    // Group every doc by the canonical _id its relpath maps to.
+                    val byCanonicalId = mutableMapOf<String, MutableList<JsonObject>>()
+                    for (doc in all) {
+                        val currentId = doc["_id"]!!.jsonPrimitive.content
+                        if (currentId.startsWith("_design/")) continue
+                        val relpath = doc["relpath"]?.jsonPrimitive?.contentOrNull
+                        if (relpath == null) continue
+                        val canonicalId = config.docId(relpath)
+                        byCanonicalId.getOrPut(canonicalId) { mutableListOf() }.add(doc)
+                    }
+                    var migrated = 0
+                    var deleted = 0
+                    for ((canonicalId, group) in byCanonicalId) {
+                        val alreadyCanonical = group.any { it["_id"]!!.jsonPrimitive.content == canonicalId }
+                        if (alreadyCanonical && group.size == 1) continue
+                        val winner = pickWinner(group)
+                        val canonicalRelpath = config.canonicalRelpath(
+                            winner["relpath"]?.jsonPrimitive?.contentOrNull ?: "",
+                        )
+                        // PUT the winner under the canonical _id. If a canonical doc
+                        // already exists, fetch its rev so the PUT updates rather
+                        // than conflicts.
+                        val canonicalExisting = getDoc(canonicalId)
+                        val body = winner.toString().let {
+                            val obj = json.parseToJsonElement(it).jsonObject.toMutableMap()
+                            obj.remove("_id")
+                            obj["relpath"] = JsonPrimitive(canonicalRelpath)
+                            if (canonicalExisting != null) {
+                                obj["_rev"] = canonicalExisting["_rev"]!!
+                            } else {
+                                obj.remove("_rev")
+                            }
+                            JsonObject(obj).toString()
                         }
+                        runCatching { putRequest("$dbUrl/$canonicalId", body) }
+                            .onSuccess { migrated++ }
+                            .onFailure {
+                                syncLogger.log(
+                                    action = "Reconcile legacy docs",
+                                    success = false,
+                                    detail = "failed to migrate to $canonicalId: ${it.message}",
+                                )
+                            }
+                        // Delete every doc in the group whose _id is not the
+                        // canonical _id (these are the legacy UUID docs).
+                        for (doc in group) {
+                            val id = doc["_id"]!!.jsonPrimitive.content
+                            if (id == canonicalId) continue
+                            val rev = doc["_rev"]!!.jsonPrimitive.content
+                            runCatching { deleteDoc(id, rev) }
+                                .onSuccess { deleted++ }
+                                .onFailure {
+                                    // 404 means another caller already deleted it; treat as success.
+                                }
+                        }
+                    }
+                    if (migrated > 0 || deleted > 0) {
+                        syncLogger.log(
+                            action = "Reconcile legacy docs",
+                            success = true,
+                            detail = "migrated $migrated doc(s), deleted $deleted legacy doc(s)",
+                        )
+                    }
                 }
             }
-            syncLogger.log(
-                action = "Reconcile duplicates",
-                success = true,
-                detail = "deleted $deleted of ${docs.size} dup(s) for $relpath, kept $winnerId",
-            )
-            return winner
         }
     }
 
@@ -313,6 +328,32 @@ public class CouchSyncImpl(
                 { it["_id"]?.jsonPrimitive?.contentOrNull ?: "" },
             ),
         ) ?: docs.first()
+    }
+
+    private fun allDocs(): List<JsonObject> {
+        val req = Request.Builder()
+            .url("$dbUrl/_all_docs?include_docs=true&limit=10000")
+            .addHeader("Authorization", config.couchAuth)
+            .build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return emptyList()
+            val root = json.parseToJsonElement(resp.body.string()).jsonObject
+            return root["rows"]?.jsonArray
+                ?.mapNotNull { it.jsonObject["doc"]?.jsonObject }
+                ?: emptyList()
+        }
+    }
+
+    private fun getDoc(id: String): JsonObject? {
+        val req = Request.Builder()
+            .url("$dbUrl/$id")
+            .addHeader("Authorization", config.couchAuth)
+            .build()
+        client.newCall(req).execute().use { resp ->
+            if (resp.code == 404) return null
+            if (!resp.isSuccessful) return null
+            return json.parseToJsonElement(resp.body.string()).jsonObject
+        }
     }
 
     private fun deleteDoc(id: String, rev: String) {
@@ -333,12 +374,14 @@ public class CouchSyncImpl(
         client.newCall(req).execute().use { }
     }
 
-    private fun postRequest(url: String, body: String) {
-        val req = Request.Builder()
-            .url(url)
-            .post(body.toRequestBody(jsonMedia))
-            .addHeader("Authorization", config.couchAuth)
-            .build()
-        client.newCall(req).execute().use { }
+    private suspend fun <T> record(action: String, block: suspend () -> T): T {
+        return try {
+            val result = block()
+            syncLogger.log(action = action, success = true)
+            result
+        } catch (e: Exception) {
+            syncLogger.log(action = action, success = false, detail = e.message ?: e.javaClass.simpleName)
+            throw e
+        }
     }
 }
