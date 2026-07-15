@@ -84,7 +84,11 @@ internal constructor(
 
       val books = bookRepo.all()
       coverScanner.scan(books)
-      couchSync.reconcileLegacyDocs()
+      try {
+        couchSync.reconcileLegacyDocs()
+      } catch (e: Exception) {
+        Logger.w("CouchDB legacy doc reconcile failed: ${e.message}")
+      }
       pullRemoteProgress(books)
     }
   }
