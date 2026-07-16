@@ -1,5 +1,6 @@
 package voice.core.sync
 
+import android.net.Uri
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -13,6 +14,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -20,6 +22,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -345,14 +348,31 @@ public class CouchSyncImpl(
     }
 
     private fun getDoc(id: String): JsonObject? {
+        // Resolve via POST /db/_all_docs (id in the body) instead of GET /db/{id}.
+        // The reverse proxy in front of CouchDB decodes %2F in the URL path, so
+        // GET-by-_id 404s for the relpath:... ids (every chapter id contains an
+        // encoded '/'); pushes then PUT without a _rev and 409. The stored _id is
+        // the URL-decoded form, so decode and pass it in the request body. See
+        // apps/tui/audiobook_player/learnings/caddy-decodes-percent-encoded-slashes.md.
+        val storedId = Uri.decode(id)
+        val body = buildJsonObject {
+            putJsonArray("keys") {
+                add(storedId)
+            }
+        }.toString()
         val req = Request.Builder()
-            .url("$dbUrl/$id")
+            .url("$dbUrl/_all_docs?include_docs=true")
+            .post(body.toRequestBody(jsonMedia))
             .addHeader("Authorization", config.couchAuth)
             .build()
         client.newCall(req).execute().use { resp ->
-            if (resp.code == 404) return null
             if (!resp.isSuccessful) return null
-            return json.parseToJsonElement(resp.body.string()).jsonObject
+            val row = json.parseToJsonElement(resp.body.string())
+                .jsonObject["rows"]
+                ?.jsonArray
+                ?.firstOrNull()
+                ?.jsonObject ?: return null
+            return row["doc"]?.jsonObject
         }
     }
 
