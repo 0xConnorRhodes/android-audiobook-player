@@ -24,6 +24,30 @@
 - Create and register a new module: `./scripts/new_module.main.kts :features:<name>`.
 - Discover available Gradle tasks with `./gradlew tasks --all` when unsure.
 
+### Building on the server
+
+This is an AGP 9.x app — it needs **JDK 21**, not the JDK 17 default. Build
+inside the shared shell (`shell.nix`, which provides
+`temurin-bin-21`) with JAVA_HOME pointed at 21:
+
+```sh
+cd audiobook_player
+nix-shell ../shell.nix --run 'env JAVA_HOME=$(dirname $(dirname $(readlink -f $(which java)))) ./gradlew :app:assembleFreeDebug --no-daemon -Dorg.gradle.workers.max=1'
+```
+
+(or set `org.gradle.java.home` to the temurin-21 nix store path in
+`gradle.properties`). `gradle.properties` is gitignored (holds
+`voice.versionCode`/`versionName` + heap/isolated-projects settings) —
+recreate it if absent; the build falls back to `versionCode=Int.MAX_VALUE`
+otherwise.
+
+**OOM risk.** This 40+ module fork is the known-OOM case on the 8 GB box
+(see `learnings/oom-kill-on-release-build.md`): the kernel OOM-kills the
+gradle daemon when swap fills, not a JVM heap error. Always build with
+`--no-daemon`, `workers.max=1`, and the heap capped at 2g, and free other
+memory first. Prefer `the release script audiobook_player` (it caps
+the heap on the server automatically).
+
 ## Architecture Rules
 
 - Put user-facing screens and flows in `:features:*`.
