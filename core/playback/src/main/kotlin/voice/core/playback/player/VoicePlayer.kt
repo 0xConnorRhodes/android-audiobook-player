@@ -86,6 +86,14 @@ class VoicePlayer(
     player.addListener(endOfChapterSleepTimerListener)
   }
 
+  /**
+   * Wall-clock time of the last CouchDB reconcile for the current book. Used to
+   * gate resume-time pulls so we don't double-pull immediately after a load
+   * (which already reconciled in [setBook]) while still catching a fresher
+   * remote position written by another device while this app sat paused.
+   */
+  private var lastReconciledAt: Instant = Instant.EPOCH
+
   fun forceSeekToNext() {
     scope.launch {
       val nextMediaItemIndex = player.nextMediaItemIndex.takeUnless { it == C.INDEX_UNSET }
@@ -221,6 +229,7 @@ class VoicePlayer(
     analytics.event(if (playWhenReady) "play" else "pause")
 
     if (playWhenReady) {
+      reconcileBeforeResume()
       updateLastPlayedAt()
     } else {
       val currentPosition = player.currentPosition.takeUnless { it == C.TIME_UNSET }?.milliseconds ?: ZERO
@@ -320,6 +329,7 @@ class VoicePlayer(
               book.content
             }
           }
+          lastReconciledAt = Instant.now()
           player.setPlaybackSpeed(content.playbackSpeed)
           setSkipSilenceEnabled(content.skipSilence)
           volumeGain.gain = Decibel(content.gain)
@@ -377,6 +387,50 @@ class VoicePlayer(
     )
   }
 
+  /**
+   * Called on every play/resume. If we haven't reconciled with CouchDB recently
+   * (i.e. the book has been sitting paused long enough that another device
+   * could have advanced it), pull the freshest remote position and seek the
+   * player there before playback resumes — otherwise the player keeps playing
+   * the stale paused position and the PositionUpdater flush clobbers the remote
+   * doc with it. Skipped within [RECONCILE_MIN_INTERVAL] of the last reconcile
+   * (e.g. right after a load) to avoid a redundant pull on the load→play hop.
+   */
+  private fun reconcileBeforeResume() {
+    if (!Instant.now().isAfter(lastReconciledAt.plus(RECONCILE_MIN_INTERVAL))) return
+    val pair = runBlocking {
+      val id = currentBookStoreId.data.first() ?: return@runBlocking null
+      val b = repo.get(id) ?: return@runBlocking null
+      val c = try {
+        withTimeout(REMOTE_PULL_TIMEOUT_MS.milliseconds) { reconcileWithRemote(b) }
+      } catch (e: Exception) {
+        Logger.w("CouchDB pull on resume failed: ${e.message}")
+        b.content
+      }
+      b to c
+    } ?: return
+    val book = pair.first
+    val content = pair.second
+    lastReconciledAt = Instant.now()
+    // reconcileWithRemote only returns changed content when the remote was
+    // newer AND ahead, so a difference here means we must move the player.
+    if (content.currentChapter != book.content.currentChapter ||
+      content.positionInChapter != book.content.positionInChapter
+    ) {
+      val playbackItem = book.playbackItemForPosition(
+        chapterId = content.currentChapter,
+        positionInChapterMs = content.positionInChapter,
+      )
+      if (playbackItem != null && player.currentMediaItem != null) {
+        player.seekTo(
+          playbackItem.index,
+          playbackItem.positionInMediaItem(content.positionInChapter),
+        )
+        Logger.d("CouchDB resume reconcile: seeked to ${content.positionInChapter}ms in ${content.currentChapter}")
+      }
+    }
+  }
+
   override fun setPlaybackSpeed(speed: Float) {
     super.setPlaybackSpeed(speed)
     scope.launch {
@@ -408,3 +462,4 @@ class VoicePlayer(
 
 private const val THRESHOLD_FOR_BACK_SEEK_MS = 2000
 private const val REMOTE_PULL_TIMEOUT_MS = 2000L
+private val RECONCILE_MIN_INTERVAL: java.time.Duration = java.time.Duration.ofSeconds(5)
