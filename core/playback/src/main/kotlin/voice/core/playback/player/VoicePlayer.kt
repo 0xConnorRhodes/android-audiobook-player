@@ -11,7 +11,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import voice.core.analytics.api.Analytics
+import voice.core.data.Book
 import voice.core.data.BookContent
 import voice.core.data.BookId
 import voice.core.data.repo.BookRepository
@@ -29,6 +31,8 @@ import voice.core.playback.session.toMediaIdOrNull
 import voice.core.sleeptimer.SleepTimer
 import voice.core.sleeptimer.SleepTimerState
 import voice.core.sync.CouchSync
+import voice.core.sync.isRemoteNewer
+import voice.core.sync.parseSyncTimestamp
 import java.time.Instant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.ZERO
@@ -303,44 +307,74 @@ class VoicePlayer(
           repo.get(mediaId.id)
         }
         if (book != null) {
-          player.setPlaybackSpeed(book.content.playbackSpeed)
-          setSkipSilenceEnabled(book.content.skipSilence)
-          volumeGain.gain = Decibel(book.content.gain)
+          // Pull the freshest remote progress BEFORE positioning the player.
+          // Otherwise the player starts at the (possibly stale) local position
+          // and the periodic PositionUpdater flush clobbers the remote doc with
+          // that stale position before the pull lands. The pull is bounded by a
+          // timeout so a slow/dead network can't hang the main thread forever.
+          val content = runBlocking {
+            try {
+              withTimeout(REMOTE_PULL_TIMEOUT_MS.milliseconds) { reconcileWithRemote(book) }
+            } catch (e: Exception) {
+              Logger.w("CouchDB pull on setBook failed: ${e.message}")
+              book.content
+            }
+          }
+          player.setPlaybackSpeed(content.playbackSpeed)
+          setSkipSilenceEnabled(content.skipSilence)
+          volumeGain.gain = Decibel(content.gain)
           val currentPlaybackItem = book.playbackItemForPosition(
-            chapterId = book.content.currentChapter,
-            positionInChapterMs = book.content.positionInChapter,
+            chapterId = content.currentChapter,
+            positionInChapterMs = content.positionInChapter,
           ) ?: return
           val mediaItems = mediaItemProvider.playbackItems(book)
           player.setMediaItems(
             mediaItems,
             currentPlaybackItem.index,
-            currentPlaybackItem.positionInMediaItem(book.content.positionInChapter),
+            currentPlaybackItem.positionInMediaItem(content.positionInChapter),
           )
-          scope.launch {
-            try {
-              val remote = couchSync.pullProgress(book.chapters.map { it.id })
-              for ((chapterId, prog) in remote) {
-                if (prog.updatedAt > book.content.lastPlayedAt.toString() &&
-                    prog.positionMs > book.content.positionInChapter) {
-                  repo.updateBook(mediaId.id) { content ->
-                    content.copy(
-                      currentChapter = chapterId,
-                      positionInChapter = prog.positionMs,
-                      lastPlayedAt = Instant.now(),
-                    )
-                  }
-                  Logger.d("CouchDB pull: updated position to ${prog.positionMs}ms for $chapterId")
-                }
-              }
-            } catch (e: Exception) {
-              Logger.w("CouchDB pull failed: ${e.message}")
-            }
-          }
         }
       } else {
         Logger.w("Unexpected mediaId=$mediaId")
       }
     }
+  }
+
+  /**
+   * Pull the freshest remote progress for [book] and, if it's newer than what we
+   * have locally, persist it and return the reconciled [BookContent]. Returns
+   * [Book.content] unchanged when the remote is missing, older, or behind.
+   */
+  private suspend fun reconcileWithRemote(book: Book): BookContent {
+    val remote = try {
+      couchSync.pullProgress(book.chapters.map { it.id })
+    } catch (e: Exception) {
+      Logger.w("CouchDB pull failed: ${e.message}")
+      return book.content
+    }
+    val latest = remote.entries
+      .filter { isRemoteNewer(it.value.updatedAt, book.content.lastPlayedAt) }
+      .maxByOrNull { parseSyncTimestamp(it.value.updatedAt) ?: Instant.EPOCH }
+      ?: return book.content
+    if (latest.value.positionMs <= book.content.positionInChapter &&
+      latest.key == book.content.currentChapter
+    ) {
+      return book.content
+    }
+    val remoteAt = parseSyncTimestamp(latest.value.updatedAt) ?: Instant.now()
+    repo.updateBook(book.id) {
+      it.copy(
+        currentChapter = latest.key,
+        positionInChapter = latest.value.positionMs,
+        lastPlayedAt = remoteAt,
+      )
+    }
+    Logger.d("CouchDB pull: '${book.content.name}' -> ${latest.value.positionMs}ms in ${latest.key}")
+    return book.content.copy(
+      currentChapter = latest.key,
+      positionInChapter = latest.value.positionMs,
+      lastPlayedAt = remoteAt,
+    )
   }
 
   override fun setPlaybackSpeed(speed: Float) {
@@ -373,3 +407,4 @@ class VoicePlayer(
 }
 
 private const val THRESHOLD_FOR_BACK_SEEK_MS = 2000
+private const val REMOTE_PULL_TIMEOUT_MS = 2000L
