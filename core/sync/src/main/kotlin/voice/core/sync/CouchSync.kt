@@ -83,6 +83,7 @@ public class CouchSyncImpl(
     private val client: OkHttpClient,
     private val config: SyncConfig,
     private val syncLogger: SyncLogger,
+    private val telemetry: Telemetry,
 ) : CouchSync {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -99,28 +100,35 @@ public class CouchSyncImpl(
     ) {
         val relpath = relpathOrSkip("Push progress", chapterId) ?: return
         val id = config.docId(relpath)
-        record("Push progress") {
-            withContext(Dispatchers.IO) {
-                syncMutex.withLock {
-                    val now = Instant.now().toString()
-                    val existing = getDoc(id)
-                    val bookmarks = existing?.get("bookmarks")?.jsonArray ?: JsonArray(emptyList())
-                    val body = buildJsonObject {
-                        if (existing != null) {
-                            put("_rev", existing["_rev"]!!.jsonPrimitive.content)
-                        }
-                        put("relpath", relpath)
-                        put("positionMs", positionMs)
-                        put("speed", speed)
-                        put("device", config.device)
-                        put("updatedAt", now)
-                        put("finished", finished)
-                        put("bookmarks", bookmarks)
-                    }.toString()
-                    putRequest("$dbUrl/$id", body)
+        val started = System.nanoTime()
+        val ok = try {
+            record("Push progress") {
+                withContext(Dispatchers.IO) {
+                    syncMutex.withLock {
+                        val now = Instant.now().toString()
+                        val existing = getDoc(id)
+                        val bookmarks = existing?.get("bookmarks")?.jsonArray ?: JsonArray(emptyList())
+                        val body = buildJsonObject {
+                            if (existing != null) {
+                                put("_rev", existing["_rev"]!!.jsonPrimitive.content)
+                            }
+                            put("relpath", relpath)
+                            put("positionMs", positionMs)
+                            put("speed", speed)
+                            put("device", config.device)
+                            put("updatedAt", now)
+                            put("finished", finished)
+                            put("bookmarks", bookmarks)
+                        }.toString()
+                        putRequest("$dbUrl/$id", body)
+                    }
                 }
             }
+            true
+        } catch (e: Exception) {
+            false
         }
+        telemetry.recordSyncPush((System.nanoTime() - started) / 1_000_000L, ok)
     }
 
     private fun relpathOrSkip(action: String, chapterId: ChapterId): String? {
