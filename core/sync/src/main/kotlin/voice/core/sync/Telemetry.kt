@@ -69,12 +69,14 @@ public class Telemetry(
   /** Create the DB if missing (idempotent; 412 if it already exists). */
   public fun ensureDb() {
     scope.launch {
-      runCatching {
+      // Best-effort, fire-and-forget: swallow network errors so telemetry never hangs playback.
+      try {
         val req = Request.Builder().url(endpoint)
           .header("Authorization", auth)
           .put(EMPTY_BODY.toRequestBody(JSON))
           .build()
         client.newCall(req).execute().close()
+      } catch (e: Exception) {
       }
     }
   }
@@ -183,13 +185,15 @@ public class Telemetry(
   }
 
   private fun post(url: String, doc: JSONObject) {
-    runCatching {
+    // Best-effort, fire-and-forget: swallow network errors so telemetry never hangs playback.
+    try {
       val req = Request.Builder().url(url)
         .header("Authorization", auth)
         .header("Content-Type", "application/json; charset=utf-8")
         .post(doc.toString().toRequestBody(JSON))
         .build()
       client.newCall(req).execute().close()
+    } catch (e: Exception) {
     }
   }
 
