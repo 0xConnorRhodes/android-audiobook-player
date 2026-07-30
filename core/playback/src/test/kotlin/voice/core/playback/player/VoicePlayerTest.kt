@@ -42,6 +42,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 @RunWith(AndroidJUnit4::class)
@@ -111,6 +112,32 @@ class VoicePlayerTest {
     sleepTimer = sleepTimer,
     analytics = mockk(relaxed = true),
   )
+
+  @Test
+  fun `getAvailableCommands drops seek in current media item to hide the notification seek bar`() =
+    scope.runTest {
+      setMediaItems(
+        listOf(
+          chapter(
+            ChapterMark(startMs = 0, endMs = 20_000, name = null),
+          ),
+        ),
+      )
+
+      player.prepare()
+      awaitReady()
+
+      // The wrapped ExoPlayer advertises seek-within-item for a seekable window,
+      // which the system maps to PlaybackState ACTION_SEEK_TO (the notification bar).
+      assertTrue(
+        internalPlayer.getAvailableCommands().contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
+      )
+      // VoicePlayer strips it so no draggable seek bar is shown on the media
+      // notification, while seekTo(index, position) (SEEK_TO_MEDIA_ITEM) still works.
+      assertFalse(
+        player.getAvailableCommands().contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
+      )
+    }
 
   @Test
   fun `seekToNext does not clip`() = scope.runTest {

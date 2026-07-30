@@ -134,6 +134,13 @@ class VoicePlayer(
         COMMAND_SEEK_TO_NEXT,
         COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
       )
+      // Hide the draggable seek bar on the media notification. The system
+      // renders it whenever COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM is advertised
+      // (mapped to PlaybackState ACTION_SEEK_TO). Dropping it here removes the
+      // bar while leaving seeking intact: in-app seeking goes through
+      // seekTo(index, position) (COMMAND_SEEK_TO_MEDIA_ITEM), and rewind /
+      // fast-forward use COMMAND_SEEK_BACK / COMMAND_SEEK_FORWARD.
+      .remove(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
       .build()
   }
 
