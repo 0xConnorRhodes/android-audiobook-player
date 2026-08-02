@@ -122,6 +122,18 @@ class BookOverviewViewModel(
       }
     }
 
+    // Emulator / fresh installs have an empty library — show the existing demo
+    // catalogue so list-layout design work is visible without seeding audio files.
+    if (noBooks && !hasStoragePermissionBug) {
+      return kioskModeState().copy(
+        layoutMode = layoutMode,
+        showFolderPickerIcon = !folderPickerInSettingsFeatureFlag.get() &&
+          !folderPickerMovedDialogShown &&
+          appInfoProvider.installTime < FolderPickerMigrationInstallTimeCutoff,
+        dialog = dialog,
+      )
+    }
+
     val bookSearchViewState = bookSearchViewState(layoutMode)
     val experimentalPlaybackPersistence = experimentalPlaybackPersistenceFeatureFlag.get()
     val livePlaybackState: State<LivePlaybackState?> = if (experimentalPlaybackPersistence && currentBookId != null) {

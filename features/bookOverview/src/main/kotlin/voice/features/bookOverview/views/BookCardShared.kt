@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import voice.core.data.BookId
 
 @Composable
@@ -42,6 +43,7 @@ internal fun BookRemainingProgressRow(
   modifier: Modifier = Modifier,
   remainingTimeMaxLines: Int = Int.MAX_VALUE,
   progressMaxLines: Int = Int.MAX_VALUE,
+  textStyle: TextStyle = MaterialTheme.typography.labelMedium,
 ) {
   Row(
     modifier = modifier.fillMaxWidth(),
@@ -50,14 +52,14 @@ internal fun BookRemainingProgressRow(
   ) {
     Text(
       text = remainingTime,
-      style = MaterialTheme.typography.labelMedium,
+      style = textStyle,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       maxLines = remainingTimeMaxLines,
     )
     if (progress > 0f) {
       Text(
         text = "${(progress * 100).toInt()}%",
-        style = MaterialTheme.typography.labelMedium,
+        style = textStyle,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = progressMaxLines,
       )

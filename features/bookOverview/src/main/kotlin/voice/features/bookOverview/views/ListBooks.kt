@@ -45,7 +45,7 @@ internal fun ListBooks(
   onPermissionBugCardClick: () -> Unit,
 ) {
   LazyColumn(
-    verticalArrangement = Arrangement.spacedBy(8.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
     contentPadding = PaddingValues(top = 24.dp, start = 8.dp, end = 8.dp, bottom = 16.dp),
   ) {
     if (showPermissionBugCard) {
@@ -98,19 +98,22 @@ internal fun ListBookRow(
     onBookLongClick = onBookLongClick,
     modifier = modifier,
   ) {
-    Column(Modifier.padding()) {
+    Column(Modifier.padding(bottom = 4.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         CoverImage(book.id, book.cover)
 
         Column(
           Modifier
-            .padding(start = 12.dp)
+            .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)
             .weight(1f),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
           if (book.author != null) {
             Text(
               text = book.author.toUpperCase(LocaleList.current),
-              style = MaterialTheme.typography.labelSmall,
+              style = MaterialTheme.typography.labelLarge.let { style ->
+                style.copy(fontSize = style.fontSize * 1.25f)
+              },
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               maxLines = 1,
             )
@@ -118,30 +121,33 @@ internal fun ListBookRow(
 
           Text(
             text = book.name,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleLarge.let { style ->
+              style.copy(fontSize = style.fontSize * 1.4f)
+            },
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
           )
 
           BookRemainingProgressRow(
-            modifier = Modifier
-              .padding(end = 12.dp),
             remainingTime = book.remainingTime,
             progress = book.progress,
             remainingTimeMaxLines = 1,
             progressMaxLines = 1,
+            textStyle = MaterialTheme.typography.bodyLarge.let { style ->
+              style.copy(fontSize = style.fontSize * 1.6f)
+            },
           )
         }
       }
 
       if (book.progress > 0.05f) {
-        Spacer(Modifier.size(0.dp))
         BookProgressIndicator(
           progress = book.progress,
           modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 8.dp)
             .clip(MaterialTheme.shapes.small)
-            .height(4.dp),
+            .height(6.dp),
           color = MaterialTheme.colorScheme.primary,
           trackColor = MaterialTheme.colorScheme.surfaceVariant,
         )
@@ -159,8 +165,8 @@ private fun CoverImage(
   val endPadding = 16.dp
   AsyncImage(
     modifier = Modifier
-      .padding(top = 8.dp, start = 8.dp, bottom = 8.dp)
-      .size(76.dp)
+      .padding(top = 10.dp, start = 10.dp, bottom = 10.dp)
+      .size(96.dp)
       .sharedCoverElementModifier(bookId)
       .clip(RoundedCornerShape(topStart = startPadding, bottomStart = startPadding, topEnd = endPadding, bottomEnd = endPadding)),
     model = cover,
