@@ -1,6 +1,7 @@
 package voice.features.playbackScreen.view
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,18 +32,15 @@ internal fun PlaybackRow(
   } else {
     0F
   }
-  Row(
+  val fontSize = MaterialTheme.typography.labelMedium.fontSize * 2F
+  Box(
     modifier = Modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.SpaceBetween,
+    contentAlignment = Alignment.Center,
   ) {
-    Text(
-      text = "${bookPosition.formatHours()}|${remaining.formatHours()}",
-      style = MaterialTheme.typography.labelMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.padding(start = 16.dp),
-    )
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.Center,
+    ) {
       SkipButton(forward = false, onClick = onRewindClick)
       Spacer(modifier = Modifier.size(16.dp))
 
@@ -57,10 +55,22 @@ internal fun PlaybackRow(
       SkipButton(forward = true, onClick = onFastForwardClick)
     }
     Text(
+      text = "${bookPosition.formatHours()} pl\n${remaining.formatHours()} rm",
+      style = MaterialTheme.typography.labelMedium,
+      fontSize = fontSize,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier
+        .align(Alignment.CenterStart)
+        .padding(start = 16.dp),
+    )
+    Text(
       text = "${(progress * 100).toInt()}%",
       style = MaterialTheme.typography.labelMedium,
+      fontSize = fontSize,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.padding(end = 16.dp),
+      modifier = Modifier
+        .align(Alignment.CenterEnd)
+        .padding(end = 16.dp),
     )
   }
 }
