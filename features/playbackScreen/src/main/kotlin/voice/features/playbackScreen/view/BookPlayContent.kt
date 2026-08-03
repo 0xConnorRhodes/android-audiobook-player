@@ -66,14 +66,11 @@ internal fun BookPlayContent(
         Spacer(modifier = Modifier.size(16.dp))
         PlaybackRow(
           playing = viewState.playing,
+          bookPosition = viewState.bookPosition,
+          bookDuration = viewState.bookDuration,
           onPlayClick = onPlayClick,
           onRewindClick = onRewindClick,
           onFastForwardClick = onFastForwardClick,
-        )
-        Spacer(modifier = Modifier.size(12.dp))
-        BookPlayProgressRow(
-          bookPosition = viewState.bookPosition,
-          bookDuration = viewState.bookDuration,
         )
       }
     }
@@ -108,16 +105,13 @@ internal fun BookPlayContent(
       Spacer(modifier = Modifier.size(16.dp))
       PlaybackRow(
         playing = viewState.playing,
+        bookPosition = viewState.bookPosition,
+        bookDuration = viewState.bookDuration,
         onPlayClick = onPlayClick,
         onRewindClick = onRewindClick,
         onFastForwardClick = onFastForwardClick,
       )
-      Spacer(modifier = Modifier.size(12.dp))
-      BookPlayProgressRow(
-        bookPosition = viewState.bookPosition,
-        bookDuration = viewState.bookDuration,
-      )
-      Spacer(modifier = Modifier.size(16.dp))
+      Spacer(modifier = Modifier.size(24.dp))
     }
   }
 }
