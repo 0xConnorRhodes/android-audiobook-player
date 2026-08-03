@@ -1,7 +1,5 @@
 package voice.core.playback.session
 
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.cache.Cache
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import dev.zacsweers.metro.Inject
@@ -10,7 +8,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import voice.core.common.rootGraphAs
 import voice.core.logging.api.Logger
-import voice.core.playback.di.PlaybackCache
 import voice.core.playback.di.PlaybackGraph
 import voice.core.playback.player.VoicePlayer
 import voice.core.playback.playstate.PositionUpdater
@@ -32,10 +29,6 @@ class PlaybackService : MediaLibraryService() {
   @Inject
   lateinit var voiceNotificationProvider: VoiceMediaNotificationProvider
 
-  @Inject
-  @PlaybackCache
-  lateinit var cache: Cache
-
   override fun onCreate() {
     super.onCreate()
     rootGraphAs<PlaybackGraph.Provider>()
@@ -45,7 +38,6 @@ class PlaybackService : MediaLibraryService() {
     setMediaNotificationProvider(voiceNotificationProvider)
   }
 
-  @UnstableApi
   private fun release() {
     runBlocking {
       positionUpdater.flushPositionNow()
@@ -53,8 +45,6 @@ class PlaybackService : MediaLibraryService() {
     positionUpdater.release()
     player.release()
     session.release()
-    runCatching { cache.release() }
-      .onFailure { Logger.w(it, "Failed to release playback cache") }
     scope.cancel()
   }
 
