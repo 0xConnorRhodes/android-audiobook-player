@@ -26,13 +26,18 @@ internal fun PlaybackRow(
   onFastForwardClick: () -> Unit,
 ) {
   val remaining = (bookDuration - bookPosition).coerceAtLeast(Duration.ZERO)
+  val progress = if (bookDuration > Duration.ZERO) {
+    (bookPosition / bookDuration).toFloat().coerceIn(0F, 1F)
+  } else {
+    0F
+  }
   Row(
     modifier = Modifier.fillMaxWidth(),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.SpaceBetween,
   ) {
     Text(
-      text = bookPosition.formatHours(),
+      text = "${bookPosition.formatHours()}|${remaining.formatHours()}",
       style = MaterialTheme.typography.labelMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       modifier = Modifier.padding(start = 16.dp),
@@ -52,7 +57,7 @@ internal fun PlaybackRow(
       SkipButton(forward = true, onClick = onFastForwardClick)
     }
     Text(
-      text = remaining.formatHours(),
+      text = "${(progress * 100).toInt()}%",
       style = MaterialTheme.typography.labelMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       modifier = Modifier.padding(end = 16.dp),
