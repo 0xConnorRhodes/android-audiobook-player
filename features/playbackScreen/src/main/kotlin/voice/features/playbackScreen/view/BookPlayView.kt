@@ -107,6 +107,8 @@ private class BookPlayViewStatePreviewProvider : PreviewParameterProvider<BookPl
       cover = null,
       duration = 10.minutes,
       playedTime = 3.minutes,
+      bookPosition = 3.minutes,
+      bookDuration = 10.minutes,
       playing = true,
       skipSilence = true,
       sleepTimerState = BookPlayViewState.SleepTimerViewState.Disabled,

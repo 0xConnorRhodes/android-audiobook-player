@@ -135,6 +135,8 @@ class BookPlayViewModel(
       chapterName = currentMark.name.takeIf { hasMoreThanOneChapter },
       duration = currentMark.durationMs.milliseconds,
       playedTime = positionInCurrentMark.milliseconds,
+      bookPosition = book.position.milliseconds,
+      bookDuration = book.duration.milliseconds,
       cover = book.content.coverUrl,
       skipSilence = book.content.skipSilence,
     )
@@ -151,6 +153,8 @@ class BookPlayViewModel(
       chapterName = currentlyPlaying.chapter,
       duration = 14.hours + 27.minutes,
       playedTime = 10.hours + 24.minutes,
+      bookPosition = 10.hours + 24.minutes,
+      bookDuration = 14.hours + 27.minutes,
       cover = book.coverUrl,
       skipSilence = false,
     )

@@ -271,7 +271,10 @@ class BookPlayViewModelTest {
       viewModel.viewState()
     }.test {
       assertEquals(expected = null, actual = awaitItem())
-      assertEquals(expected = 30.seconds, actual = awaitItem()!!.playedTime)
+      val initialState = awaitItem()!!
+      assertEquals(expected = 30.seconds, actual = initialState.playedTime)
+      assertEquals(expected = 7.5.minutes, actual = initialState.bookPosition)
+      assertEquals(expected = 10.minutes, actual = initialState.bookDuration)
 
       livePlaybackFlow.value = LivePlaybackState(
         bookId = persistedBook.id,
