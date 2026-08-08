@@ -1,11 +1,13 @@
 package voice.core.playback.player
 
+import android.os.Looper
 import androidx.datastore.core.DataStore
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.PlayerMessage
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -16,6 +18,7 @@ import voice.core.analytics.api.Analytics
 import voice.core.data.Book
 import voice.core.data.BookContent
 import voice.core.data.BookId
+import voice.core.data.markForPosition
 import voice.core.data.repo.BookRepository
 import voice.core.data.store.AutoRewindAmountStore
 import voice.core.data.store.CurrentBookStore
@@ -23,8 +26,10 @@ import voice.core.data.store.SeekTimeStore
 import voice.core.logging.api.Logger
 import voice.core.playback.misc.Decibel
 import voice.core.playback.misc.VolumeGain
+import voice.core.playback.session.FlatMark
 import voice.core.playback.session.MediaId
 import voice.core.playback.session.MediaItemProvider
+import voice.core.playback.session.flattenedMarks
 import voice.core.playback.session.playbackItemForPosition
 import voice.core.playback.session.positionInMediaItem
 import voice.core.playback.session.toMediaIdOrNull
@@ -57,33 +62,105 @@ class VoicePlayer(
   private val couchSync: CouchSync,
 ) : ForwardingPlayer(player) {
 
+  /**
+   * End-of-chapter sleep timer support.
+   *
+   * With the file-based playlist (one media item per file) there is no media-item
+   * transition at an embedded chapter-mark boundary, so we can't ride
+   * `DISCONTINUITY_REASON_AUTO_TRANSITION` anymore. Instead, whenever the timer
+   * is armed and playback is active, we schedule an ExoPlayer [PlayerMessage] at
+   * the start of the *next* mark; when playback reaches it, we pause there.
+   * [PlayerMessage]s fire on the player's application looper (the same looper
+   * `onPlaybackStateChanged(STATE_ENDED)` below uses), so this needs no polling.
+   */
+  private var endOfChapterMessage: PlayerMessage? = null
+
   private val endOfChapterSleepTimerListener = object : Player.Listener {
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+      if (playWhenReady) scheduleEndOfChapterBoundary()
+    }
+
     override fun onPositionDiscontinuity(
       oldPosition: Player.PositionInfo,
       newPosition: Player.PositionInfo,
       reason: Int,
     ) {
-      if (reason == DISCONTINUITY_REASON_AUTO_TRANSITION) {
-        pauseAndDisableSleepTimerIfEndOfChapter()
+      // Reschedule only on a user seek. A natural AUTO_TRANSITION is exactly
+      // the boundary the scheduled message targets, so we must NOT cancel it
+      // here (doing so could race the message delivery and miss the pause).
+      if (reason != DISCONTINUITY_REASON_AUTO_TRANSITION) {
+        scheduleEndOfChapterBoundary()
       }
     }
 
     override fun onPlaybackStateChanged(playbackState: Int) {
+      // Last chapter of the book: no next mark to schedule, so pause at end.
       if (playbackState == STATE_ENDED) {
         pauseAndDisableSleepTimerIfEndOfChapter()
       }
-    }
-
-    private fun pauseAndDisableSleepTimerIfEndOfChapter() {
-      if (sleepTimer.state.value !is SleepTimerState.Enabled.WithEndOfChapter) return
-      Logger.v("Pausing due to EndOfChapter")
-      sleepTimer.disable()
-      player.pause()
     }
   }
 
   init {
     player.addListener(endOfChapterSleepTimerListener)
+    // Arm the boundary the moment the end-of-chapter timer is enabled, even if
+    // playback is already underway (play()/onPlayWhenReadyChanged won't fire).
+    scope.launch {
+      sleepTimer.state.collect { state ->
+        if (state is SleepTimerState.Enabled.WithEndOfChapter) {
+          scheduleEndOfChapterBoundary()
+        }
+      }
+    }
+  }
+
+  private fun pauseAndDisableSleepTimerIfEndOfChapter() {
+    if (sleepTimer.state.value !is SleepTimerState.Enabled.WithEndOfChapter) return
+    Logger.v("Pausing due to EndOfChapter")
+    sleepTimer.disable()
+    player.pause()
+  }
+
+  private fun scheduleEndOfChapterBoundary() {
+    val exo = player as? ExoPlayer ?: return
+    endOfChapterMessage?.cancel()
+    endOfChapterMessage = null
+    if (sleepTimer.state.value !is SleepTimerState.Enabled.WithEndOfChapter) return
+    val book = runBlocking { currentBook() } ?: return
+    val fileIndex = player.currentMediaItemIndex.takeUnless { it == C.INDEX_UNSET } ?: return
+    val position = player.currentPosition.takeUnless { it == C.TIME_UNSET } ?: return
+    val chapter = book.chapters.getOrNull(fileIndex) ?: return
+    val currentMark = chapter.markForPosition(position)
+    val nextMarkInFile = chapter.chapterMarks.getOrNull(
+      chapter.chapterMarks.indexOf(currentMark) + 1,
+    )
+    // Next mark in the same file, else the start of the next file, else nothing
+    // (the last mark of the book pauses via STATE_ENDED above).
+    val targetIndex: Int
+    val targetPositionMs: Long
+    when {
+      nextMarkInFile != null -> {
+        targetIndex = fileIndex
+        targetPositionMs = nextMarkInFile.startMs
+      }
+      fileIndex + 1 < book.chapters.size -> {
+        targetIndex = fileIndex + 1
+        targetPositionMs = 0L
+      }
+      else -> return
+    }
+    endOfChapterMessage = exo
+      .createMessage { _, _ ->
+        if (sleepTimer.state.value is SleepTimerState.Enabled.WithEndOfChapter) {
+          Logger.v("Pausing due to EndOfChapter at mark boundary")
+          sleepTimer.disable()
+          player.seekTo(targetIndex, targetPositionMs)
+          player.pause()
+        }
+      }
+      .setPosition(targetIndex, targetPositionMs)
+      .setLooper(Looper.getMainLooper())
+      .send()
   }
 
   /**
@@ -96,26 +173,45 @@ class VoicePlayer(
 
   fun forceSeekToNext() {
     scope.launch {
-      val nextMediaItemIndex = player.nextMediaItemIndex.takeUnless { it == C.INDEX_UNSET }
-        ?: return@launch
-      player.seekTo(nextMediaItemIndex, 0)
+      val book = currentBook() ?: return@launch
+      val marks = book.flattenedMarks()
+      val current = currentFlatMarkIndex(book, marks) ?: return@launch
+      val next = marks.getOrNull(current + 1) ?: return@launch
+      player.seekTo(next.chapterIndex, next.mark.startMs)
     }
   }
 
   fun forceSeekToPrevious() {
     scope.launch {
-      val currentPosition = player.currentPosition
-      if (currentPosition > THRESHOLD_FOR_BACK_SEEK_MS) {
-        player.seekTo(0)
+      val book = currentBook() ?: return@launch
+      val marks = book.flattenedMarks()
+      val current = currentFlatMarkIndex(book, marks) ?: return@launch
+      val currentMark = marks[current].mark
+      val position = player.currentPosition
+      // Restart the current mark if we're past its first couple of seconds;
+      // otherwise jump to the previous mark's start (or the first mark).
+      if (position - currentMark.startMs > THRESHOLD_FOR_BACK_SEEK_MS) {
+        player.seekTo(marks[current].chapterIndex, currentMark.startMs)
       } else {
-        val previousMediaItemIndex = player.previousMediaItemIndex.takeUnless { it == C.INDEX_UNSET }
-        if (previousMediaItemIndex != null) {
-          player.seekTo(previousMediaItemIndex, 0)
-        } else {
-          player.seekTo(0)
-        }
+        val previous = marks.getOrNull(current - 1)
+        val target = previous ?: marks[current]
+        player.seekTo(target.chapterIndex, target.mark.startMs)
       }
     }
+  }
+
+  private suspend fun currentBook(): Book? {
+    val id = currentBookStoreId.data.first() ?: return null
+    return repo.get(id)
+  }
+
+  private fun currentFlatMarkIndex(book: Book, marks: List<FlatMark>): Int? {
+    val fileIndex = player.currentMediaItemIndex.takeUnless { it == C.INDEX_UNSET } ?: return null
+    val position = player.currentPosition.takeUnless { it == C.TIME_UNSET } ?: return null
+    val chapter = book.chapters.getOrNull(fileIndex) ?: return null
+    val currentMark = chapter.markForPosition(position)
+    return marks.indexOfFirst { it.chapterIndex == fileIndex && it.mark == currentMark }
+      .takeUnless { it == -1 }
   }
 
   override fun getAvailableCommands(): Player.Commands {
@@ -239,13 +335,21 @@ class VoicePlayer(
       reconcileBeforeResume()
       updateLastPlayedAt()
     } else {
-      val currentPosition = player.currentPosition.takeUnless { it == C.TIME_UNSET }?.milliseconds ?: ZERO
-      if (currentPosition > ZERO) {
+      val currentPosition = player.currentPosition.takeUnless { it == C.TIME_UNSET } ?: 0L
+      if (currentPosition > 0) {
         scope.launch {
-          seekBackBy(
-            skipAmount = autoRewindAmountStore.data.first().seconds,
-            crossMediaItems = false,
-          )
+          val fileIndex = player.currentMediaItemIndex.takeUnless { it == C.INDEX_UNSET }
+            ?: return@launch
+          val skipMs = autoRewindAmountStore.data.first().seconds.inWholeMilliseconds
+          // Clamp the auto-rewind to the start of the current chapter mark so
+          // pausing near a mark boundary doesn't drop you into the previous one.
+          val markFloor = currentBook()
+            ?.chapters
+            ?.getOrNull(fileIndex)
+            ?.markForPosition(currentPosition)
+            ?.startMs
+            ?: 0L
+          player.seekTo(fileIndex, (currentPosition - skipMs).coerceAtLeast(markFloor))
         }
       }
     }

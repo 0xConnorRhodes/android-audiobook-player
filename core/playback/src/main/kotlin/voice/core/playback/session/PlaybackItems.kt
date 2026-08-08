@@ -5,38 +5,42 @@ import voice.core.data.BookId
 import voice.core.data.Chapter
 import voice.core.data.ChapterId
 import voice.core.data.ChapterMark
-import voice.core.data.durationMs
-import voice.core.data.markForPosition
 
+/**
+ * A playable playlist entry = one physical audio file ([Chapter]), NOT one
+ * embedded chapter mark. Collapsing a single-file `.m4b` (many embedded marks,
+ * one file) to a single un-clipped [MediaItem][androidx.media3.common.MediaItem]
+ * is what makes playback gapless: Media3 no longer tears down and re-opens the
+ * source at every chapter-mark boundary (which intermittently failed and always
+ * rebuffered from zero — see `learnings/chapter-boundary-pause-clipped-source-reopen.md`).
+ *
+ * Chapter marks survive as pure seek / navigation / display aids; see
+ * [flattenedMarks] and [voice.core.playback.player.VoicePlayer].
+ */
 internal data class PlaybackItem(
   val index: Int,
   val bookId: BookId,
   val chapter: Chapter,
-  val markIndex: Int,
-  val mark: ChapterMark,
 ) {
-  val mediaId: MediaId.ChapterMark
-    get() = MediaId.ChapterMark(
-      bookId = bookId,
-      chapterId = chapter.id,
-      markIndex = markIndex,
-      startMs = mark.startMs,
-      endMs = mark.endMs,
-    )
+  val mediaId: MediaId.Chapter
+    get() = MediaId.Chapter(bookId = bookId, chapterId = chapter.id)
+}
+
+/**
+ * The media item spans the whole file, so a file-absolute position maps
+ * 1:1 onto the media-item position (clamped to the last playable ms).
+ */
+internal fun PlaybackItem.positionInMediaItem(positionInChapterMs: Long): Long {
+  return positionInChapterMs.coerceIn(0L, (chapter.duration - 1).coerceAtLeast(0L))
 }
 
 internal fun Book.playbackItems(): List<PlaybackItem> {
-  var index = 0
-  return chapters.flatMap { chapter ->
-    chapter.chapterMarks.mapIndexed { markIndex, mark ->
-      PlaybackItem(
-        index = index++,
-        bookId = id,
-        chapter = chapter,
-        markIndex = markIndex,
-        mark = mark,
-      )
-    }
+  return chapters.mapIndexed { index, chapter ->
+    PlaybackItem(
+      index = index,
+      bookId = id,
+      chapter = chapter,
+    )
   }
 }
 
@@ -44,10 +48,29 @@ internal fun Book.playbackItemForPosition(
   chapterId: ChapterId,
   positionInChapterMs: Long,
 ): PlaybackItem? {
-  val chapter = chapters.firstOrNull { it.id == chapterId } ?: return null
-  val mark = chapter.markForPosition(positionInChapterMs)
-  return playbackItems().firstOrNull {
-    it.chapter.id == chapterId && it.mark == mark
+  val index = chapters.indexOfFirst { it.id == chapterId }
+  if (index == -1) return null
+  return PlaybackItem(
+    index = index,
+    bookId = id,
+    chapter = chapters[index],
+  )
+}
+
+/**
+ * Every chapter mark in the book, in playback order, paired with the playlist
+ * ([PlaybackItem.index]) of the file it lives in. Used by mark-based navigation
+ * (skip-to-next/previous chapter) and the end-of-chapter sleep timer, which
+ * previously rode on per-mark AUTO media-item transitions.
+ */
+internal data class FlatMark(
+  val chapterIndex: Int,
+  val mark: ChapterMark,
+)
+
+internal fun Book.flattenedMarks(): List<FlatMark> {
+  return chapters.flatMapIndexed { chapterIndex, chapter ->
+    chapter.chapterMarks.map { mark -> FlatMark(chapterIndex, mark) }
   }
 }
 
@@ -73,15 +96,15 @@ internal val MediaId.realChapterId: ChapterId?
 
 internal fun MediaId.positionInChapter(positionInCurrentMediaItemMs: Long): Long? {
   return when (this) {
+    // A playlist media item is one whole file, so the media-item position is
+    // already file-absolute (= positionInChapter).
     is MediaId.Chapter -> positionInCurrentMediaItemMs
+    // ChapterMark media items are clipped browse entries (Android Auto); keep
+    // translating their in-clip offset back to file-absolute for safety.
     is MediaId.ChapterMark -> startMs + positionInCurrentMediaItemMs
     is MediaId.Book,
     MediaId.Recent,
     MediaId.Root,
     -> null
   }
-}
-
-internal fun PlaybackItem.positionInMediaItem(positionInChapterMs: Long): Long {
-  return (positionInChapterMs - mark.startMs).coerceIn(0L, mark.durationMs)
 }

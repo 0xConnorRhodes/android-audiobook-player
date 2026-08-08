@@ -12,7 +12,28 @@ import kotlin.uuid.Uuid
 class PlaybackItemsTest {
 
   @Test
-  fun `maps file chapter position to clipped playback item`() {
+  fun `playback playlist has one item per file, not per mark`() {
+    // The gapless-playback fix: a single file with many embedded marks collapses
+    // to a single playlist entry so Media3 never re-opens the source at a mark
+    // boundary. Marks survive only as navigation/display aids.
+    val singleFileWithManyMarks = chapter(
+      duration = 20_000,
+      MarkData(startMs = 0, name = "Intro"),
+      MarkData(startMs = 12_000, name = "Chapter 1"),
+    )
+    val book = book(listOf(singleFileWithManyMarks))
+
+    val playlist = book.playbackItems()
+
+    assertEquals(expected = 1, actual = playlist.size)
+    assertEquals(
+      expected = MediaId.Chapter(bookId = book.id, chapterId = singleFileWithManyMarks.id),
+      actual = playlist.single().mediaId,
+    )
+  }
+
+  @Test
+  fun `maps file position to the file playback item 1to1`() {
     val chapter = chapter(
       duration = 20_000,
       MarkData(startMs = 0, name = "Intro"),
@@ -25,13 +46,14 @@ class PlaybackItemsTest {
       positionInChapterMs = 15_000,
     )
 
-    assertEquals(expected = 1, actual = playbackItem?.index)
-    assertEquals(expected = 3_000, actual = playbackItem?.positionInMediaItem(15_000))
-    assertEquals(expected = 15_000, actual = playbackItem?.mediaId?.positionInChapter(3_000))
+    // The media item spans the whole file, so a file-absolute position maps 1:1.
+    assertEquals(expected = 0, actual = playbackItem?.index)
+    assertEquals(expected = 15_000, actual = playbackItem?.positionInMediaItem(15_000))
+    assertEquals(expected = 15_000, actual = playbackItem?.mediaId?.positionInChapter(15_000))
   }
 
   @Test
-  fun `maps chapter duration position to last playback item`() {
+  fun `maps chapter duration position clamps to last ms`() {
     val chapter = chapter(
       duration = 20_000,
       MarkData(startMs = 0, name = "Intro"),
@@ -44,12 +66,12 @@ class PlaybackItemsTest {
       positionInChapterMs = chapter.duration,
     )
 
-    assertEquals(expected = 1, actual = playbackItem?.index)
-    assertEquals(expected = 7_999, actual = playbackItem?.positionInMediaItem(chapter.duration))
+    assertEquals(expected = 0, actual = playbackItem?.index)
+    assertEquals(expected = 19_999, actual = playbackItem?.positionInMediaItem(chapter.duration))
   }
 
   @Test
-  fun `indexes marks across file chapters`() {
+  fun `indexes files across chapters`() {
     val firstChapter = chapter(
       duration = 20_000,
       MarkData(startMs = 0, name = "One"),
@@ -67,9 +89,9 @@ class PlaybackItemsTest {
       positionInChapterMs = 8_000,
     )
 
-    assertEquals(expected = 3, actual = playbackItem?.index)
+    assertEquals(expected = 1, actual = playbackItem?.index)
     assertEquals(expected = secondChapter.id, actual = playbackItem?.mediaId?.realChapterId)
-    assertEquals(expected = 1_000, actual = playbackItem?.positionInMediaItem(8_000))
+    assertEquals(expected = 8_000, actual = playbackItem?.positionInMediaItem(8_000))
   }
 
   private fun chapter(

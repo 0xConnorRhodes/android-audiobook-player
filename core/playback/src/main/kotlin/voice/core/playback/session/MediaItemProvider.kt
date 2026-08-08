@@ -15,6 +15,7 @@ import voice.core.data.BookComparator
 import voice.core.data.BookContent
 import voice.core.data.BookId
 import voice.core.data.Chapter
+import voice.core.data.ChapterMark
 import voice.core.data.durationMs
 import voice.core.data.repo.BookContentRepo
 import voice.core.data.repo.BookRepository
@@ -44,7 +45,7 @@ class MediaItemProvider(
   )
 
   fun recent(): MediaItem? = MediaItem(
-    title = application.getString(StringsR.string.media_session_library_recent),
+    title = application.getString(StringsR.string.media_session_recent),
     browsable = true,
     isPlayable = false,
     mediaId = MediaId.Recent,
@@ -65,19 +66,13 @@ class MediaItemProvider(
         }
       }
       is MediaId.ChapterMark -> {
+        // Browse-only entry (Android Auto chapter list): a clipped item scoped to
+        // one embedded mark. The playback playlist is file-based (see
+        // [playbackItems]); these clipped items are never the current media item.
         val content = contentRepo.get(mediaId.bookId) ?: return null
         val chapter = chapterRepo.get(mediaId.chapterId) ?: return null
         val mark = chapter.chapterMarks.getOrNull(mediaId.markIndex) ?: return null
-        mediaItem(
-          playbackItem = PlaybackItem(
-            index = 0,
-            bookId = mediaId.bookId,
-            chapter = chapter,
-            markIndex = mediaId.markIndex,
-            mark = mark,
-          ),
-          content = content,
-        )
+        browseMarkItem(content, chapter, mark)
       }
       MediaId.Recent -> recent()
     }
@@ -101,14 +96,26 @@ class MediaItemProvider(
     }
   }
 
+  /**
+   * The chapter list shown when browsing a book (e.g. Android Auto). Kept at
+   * mark granularity so a single-file `.m4b` still exposes its embedded
+   * chapters in the browser — independent of the file-based playback playlist.
+   */
   suspend fun chapters(bookId: BookId): List<MediaItem>? {
     val book = bookRepository.get(bookId) ?: return null
-    return playbackItems(book)
+    return browseMarkItems(book)
   }
 
+  /**
+   * The playback playlist: **one un-clipped [MediaItem] per file** ([Chapter]).
+   * One physical `.m4b` is therefore a single media item regardless of how many
+   * embedded marks it has, so Media3 never tears down / re-opens the source at a
+   * chapter-mark boundary — playback is gapless. (See
+   * `learnings/chapter-boundary-pause-clipped-source-reopen.md`.)
+   */
   internal fun playbackItems(book: Book): List<MediaItem> {
-    return book.playbackItems().map { playbackItem ->
-      mediaItem(playbackItem, book.content)
+    return book.chapters.map { chapter ->
+      mediaItem(chapter, book.content)
     }
   }
 
@@ -152,26 +159,45 @@ class MediaItemProvider(
     sourceUri = chapter.id.toUri(),
     imageUri = content.cover?.toProvidedUri(),
     artist = content.author,
+    // Exposed via mediaMetadata.durationMs so rewind that crosses into the
+    // previous file knows each file's length (see VoicePlayer.seekBackBy).
+    durationMs = chapter.duration,
     mediaType = MediaType.AudioBookChapter,
   )
 
-  private fun mediaItem(
-    playbackItem: PlaybackItem,
+  private fun browseMarkItems(book: Book): List<MediaItem> {
+    return book.chapters.flatMap { chapter ->
+      chapter.chapterMarks.mapIndexed { markIndex, mark ->
+        browseMarkItem(book.content, chapter, markIndex, mark)
+      }
+    }
+  }
+
+  private fun browseMarkItem(
     content: BookContent,
+    chapter: Chapter,
+    markIndex: Int,
+    mark: ChapterMark,
   ) = MediaItem(
-    title = playbackItem.mark.name
-      ?: playbackItem.chapter.name
-      ?: playbackItem.chapter.id.value,
-    mediaId = playbackItem.mediaId,
+    title = mark.name
+      ?: chapter.name
+      ?: chapter.id.value,
+    mediaId = MediaId.ChapterMark(
+      bookId = content.id,
+      chapterId = chapter.id,
+      markIndex = markIndex,
+      startMs = mark.startMs,
+      endMs = mark.endMs,
+    ),
     browsable = false,
     isPlayable = true,
-    sourceUri = playbackItem.chapter.id.toUri(),
+    sourceUri = chapter.id.toUri(),
     imageUri = content.cover?.toProvidedUri(),
     artist = content.author,
-    durationMs = playbackItem.mark.durationMs,
+    durationMs = mark.durationMs,
     clippingConfiguration = ClippingConfiguration.Builder()
-      .setStartPositionMs(playbackItem.mark.startMs)
-      .setEndPositionMs(playbackItem.mark.endMs)
+      .setStartPositionMs(mark.startMs)
+      .setEndPositionMs(mark.endMs)
       .build(),
     mediaType = MediaType.AudioBookChapter,
   )

@@ -111,6 +111,7 @@ class VoicePlayerTest {
     volumeGain = mockk(relaxed = true),
     sleepTimer = sleepTimer,
     analytics = mockk(relaxed = true),
+    couchSync = mockk(relaxed = true),
   )
 
   @Test
@@ -141,6 +142,8 @@ class VoicePlayerTest {
 
   @Test
   fun `seekToNext does not clip`() = scope.runTest {
+    // One media item per file (each 30_000ms); fast-forward crosses files at the
+    // file boundary, never at an embedded mark boundary.
     setMediaItems(
       listOf(
         chapter(
@@ -196,20 +199,22 @@ class VoicePlayerTest {
 
     seekTimeStore.updateData { 5 }
 
-    player.seekTo(1, 12_000)
+    player.seekTo(1, 11_000)
     player.prepare()
     awaitReady()
-
-    player.shouldHavePosition(1, 11_999)
-
-    player.seekToPrevious()
-    player.shouldHavePosition(1, 6_999)
+    player.shouldHavePosition(1, 11_000)
 
     player.seekToPrevious()
-    player.shouldHavePosition(1, 1_999)
+    player.shouldHavePosition(1, 6_000)
 
     player.seekToPrevious()
-    player.shouldHavePosition(0, 1_998)
+    player.shouldHavePosition(1, 1_000)
+
+    player.seekToPrevious()
+    player.shouldHavePosition(0, 8_000)
+
+    player.seekToPrevious()
+    player.shouldHavePosition(0, 3_000)
 
     player.seekToPrevious()
     player.shouldHavePosition(0, 0)
@@ -219,7 +224,9 @@ class VoicePlayerTest {
   }
 
   @Test
-  fun `forceSeekToNext jumps to chapters`() = scope.runTest {
+  fun `forceSeekToNext jumps to chapter marks`() = scope.runTest {
+    // Two files, two marks each -> four marks total. Skip-to-next jumps
+    // mark-to-mark even though the playlist is only two (file) media items.
     setMediaItems(
       listOf(
         chapter(
@@ -238,20 +245,21 @@ class VoicePlayerTest {
     player.shouldHavePosition(0, 0)
 
     player.forceSeekToNext()
+    player.shouldHavePosition(0, 12_000)
+
+    player.forceSeekToNext()
     player.shouldHavePosition(1, 0)
 
     player.forceSeekToNext()
-    player.shouldHavePosition(2, 0)
+    player.shouldHavePosition(1, 12_000)
 
+    // Past the last mark: no-op.
     player.forceSeekToNext()
-    player.shouldHavePosition(3, 0)
-
-    player.forceSeekToNext()
-    player.shouldHavePosition(3, 0)
+    player.shouldHavePosition(1, 12_000)
   }
 
   @Test
-  fun `forceSeekToPrevious jumps to chapters`() = scope.runTest {
+  fun `forceSeekToPrevious jumps to chapter marks`() = scope.runTest {
     setMediaItems(
       listOf(
         chapter(
@@ -265,19 +273,20 @@ class VoicePlayerTest {
       ),
     )
 
-    player.seekTo(3, 6_000)
+    player.seekTo(1, 18_000)
     player.prepare()
     awaitReady()
-    player.shouldHavePosition(3, 6_000)
+    player.shouldHavePosition(1, 18_000)
 
+    // >2s into the current mark: restart it.
     player.forceSeekToPrevious()
-    player.shouldHavePosition(3, 0)
-
-    player.forceSeekToPrevious()
-    player.shouldHavePosition(2, 0)
+    player.shouldHavePosition(1, 12_000)
 
     player.forceSeekToPrevious()
     player.shouldHavePosition(1, 0)
+
+    player.forceSeekToPrevious()
+    player.shouldHavePosition(0, 12_000)
 
     player.forceSeekToPrevious()
     player.shouldHavePosition(0, 0)
@@ -298,17 +307,47 @@ class VoicePlayerTest {
       ),
     )
 
-    player.seekTo(2, 1_000)
+    player.seekTo(1, 1_000)
     player.prepare()
     awaitReady()
-    player.shouldHavePosition(2, 1_000)
+    player.shouldHavePosition(1, 1_000)
 
+    // Within 2s of the current mark start -> jump to the previous mark.
+    player.forceSeekToPrevious()
+    player.shouldHavePosition(0, 12_000)
+
+    player.seekTo(0, 1_000)
+    player.forceSeekToPrevious()
+    player.shouldHavePosition(0, 0)
+  }
+
+  @Test
+  fun `forceSeekToPrevious jumps to chapter start when outside the 2s window`() = scope.runTest {
+    setMediaItems(
+      listOf(
+        chapter(
+          ChapterMark(startMs = 0, endMs = 11_999, name = null),
+          ChapterMark(startMs = 12_000, endMs = 20_000, name = null),
+        ),
+        chapter(
+          ChapterMark(startMs = 0, endMs = 11_999, name = null),
+          ChapterMark(startMs = 12_000, endMs = 20_000, name = null),
+        ),
+      ),
+    )
+
+    player.seekTo(1, 3_000)
+    player.prepare()
+    awaitReady()
+    player.shouldHavePosition(1, 3_000)
+
+    // >2s into the current mark -> restart it.
     player.forceSeekToPrevious()
     player.shouldHavePosition(1, 0)
 
     player.seekTo(1, 1_000)
     player.forceSeekToPrevious()
-    player.shouldHavePosition(0, 0)
+    player.shouldHavePosition(0, 12_000)
   }
 
   @Test
@@ -326,7 +365,9 @@ class VoicePlayerTest {
     player.prepare()
     awaitReady()
 
-    player.shouldHavePosition(1, 3_000)
+    // The file media item spans the whole file, so a file-absolute resume
+    // position maps 1:1 onto the media-item position.
+    player.shouldHavePosition(0, 15_000)
   }
 
   @Test
@@ -346,7 +387,9 @@ class VoicePlayerTest {
 
     TestPlayerRunHelper.play(internalPlayer).untilPlayWhenReadyIs(false)
 
-    player.shouldHavePosition(1, 0)
+    // Paused at the start of the second mark (still inside the single file media
+    // item), detected via a PlayerMessage rather than a media-item transition.
+    player.shouldHavePosition(0, 1_000)
     assertFalse(player.playWhenReady)
     assertEquals(expected = SleepTimerState.Disabled, actual = sleepTimer.state.value)
   }
@@ -372,7 +415,7 @@ class VoicePlayerTest {
   }
 
   @Test
-  fun `auto rewind clamps to current chapter start`() = scope.runTest {
+  fun `auto rewind clamps to current chapter mark start`() = scope.runTest {
     setMediaItems(
       listOf(
         chapter(
@@ -384,14 +427,16 @@ class VoicePlayerTest {
 
     autoRewindAmountStore.updateData { 5 }
 
-    player.seekTo(1, 3_000)
+    player.seekTo(0, 15_000)
     player.prepare()
     awaitReady()
-    player.shouldHavePosition(1, 3_000)
+    player.shouldHavePosition(0, 15_000)
 
     player.pause()
 
-    player.shouldHavePosition(1, 0)
+    // 5s rewind from 15_000 would land at 10_000 (previous mark); clamped to the
+    // start of the current mark (12_000) instead.
+    player.shouldHavePosition(0, 12_000)
   }
 
   private fun TestScope.setMediaItems(
@@ -407,34 +452,6 @@ class VoicePlayerTest {
     }
     player.setMediaItem(mediaItemProvider.mediaItem(currentBook))
     runCurrent()
-  }
-
-  @Test
-  fun `forceSeekToPrevious jumps to chapter start when outside the 2s window`() = scope.runTest {
-    setMediaItems(
-      listOf(
-        chapter(
-          ChapterMark(startMs = 0, endMs = 11_999, name = null),
-          ChapterMark(startMs = 12_000, endMs = 20_000, name = null),
-        ),
-        chapter(
-          ChapterMark(startMs = 0, endMs = 11_999, name = null),
-          ChapterMark(startMs = 12_000, endMs = 20_000, name = null),
-        ),
-      ),
-    )
-
-    player.seekTo(2, 3_000)
-    player.prepare()
-    awaitReady()
-    player.shouldHavePosition(2, 3_000)
-
-    player.forceSeekToPrevious()
-    player.shouldHavePosition(2, 0)
-
-    player.seekTo(2, 1_000)
-    player.forceSeekToPrevious()
-    player.shouldHavePosition(1, 0)
   }
 
   private fun chapter(vararg marks: ChapterMark): Chapter {
@@ -454,7 +471,6 @@ class VoicePlayerTest {
     TestPlayerRunHelper.runUntilPlaybackState(internalPlayer, Player.STATE_READY)
   }
 
-  @IgnorableReturnValue
   private fun Player.shouldHavePosition(
     currentMediaItemIndex: Int,
     currentPosition: Long,
