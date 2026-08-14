@@ -58,7 +58,9 @@ import voice.features.bookOverview.bottomSheet.BottomSheetItem
 import voice.features.bookOverview.deleteBook.DeleteBookDialog
 import voice.features.bookOverview.di.BookOverviewGraph
 import voice.features.bookOverview.editTitle.EditBookTitleDialog
+import voice.core.sync.OnDeckBook
 import voice.features.bookOverview.onDeck.OnDeckPane
+import voice.features.bookOverview.onDeck.OnDeckViewState
 import voice.features.bookOverview.overview.BookOverviewCategory
 import voice.features.bookOverview.overview.BookOverviewItemViewState
 import voice.features.bookOverview.overview.BookOverviewLayoutMode
@@ -147,6 +149,10 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
     libraryPage = libraryPage,
     onLibraryPageSelected = libraryPageController::setPage,
     snackbarHostState = snackbarHostState,
+    onDeckViewState = onDeckViewState,
+    onDeckCoverUrl = onDeckViewModel::coverUrl,
+    onDeckApiKey = onDeckViewModel.apiKey(),
+    onDeckSyncClick = onDeckViewModel::syncToPhone,
     onDeckContent = {
       OnDeckPane(
         viewState = onDeckViewState,
@@ -230,6 +236,10 @@ internal fun BookOverview(
   libraryPage: LibraryPage = LibraryPage.OnPhone,
   onLibraryPageSelected: (LibraryPage) -> Unit = {},
   snackbarHostState: SnackbarHostState = SnackbarHostState(),
+  onDeckViewState: OnDeckViewState = OnDeckViewState(loading = false),
+  onDeckCoverUrl: (OnDeckBook) -> String? = { null },
+  onDeckApiKey: String = "",
+  onDeckSyncClick: (OnDeckBook) -> Unit = {},
   onDeckContent: @Composable () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
@@ -256,11 +266,16 @@ internal fun BookOverview(
     topBar = {
       BookOverviewTopBar(
         viewState = viewState,
+        libraryPage = libraryPage,
         onBookFolderClick = onBookFolderClick,
         onSettingsClick = onSettingsClick,
         onActiveChange = onSearchActiveChange,
         onQueryChange = onSearchQueryChange,
         onSearchBookClick = onSearchBookClick,
+        onDeckViewState = onDeckViewState,
+        onDeckCoverUrl = onDeckCoverUrl,
+        onDeckApiKey = onDeckApiKey,
+        onDeckSyncClick = onDeckSyncClick,
       )
     },
     floatingActionButton = {
@@ -311,6 +326,7 @@ internal fun BookOverview(
         .padding(contentPadding)
         .consumeWindowInsets(contentPadding)
         .fillMaxSize(),
+      beyondViewportPageCount = 1,
       userScrollEnabled = !viewState.searchActive,
     ) { page ->
       when (page) {

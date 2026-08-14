@@ -5,11 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import voice.core.common.DispatcherProvider
 import voice.core.common.MainScope
 import voice.core.logging.api.Logger
 import voice.core.sync.OnDeckApi
 import voice.core.sync.OnDeckBook
+import voice.core.sync.OnDeckCatalog
 import voice.features.bookOverview.di.BookOverviewScope
 
 data class OnDeckViewState(
@@ -24,13 +26,22 @@ data class OnDeckViewState(
 @Inject
 class OnDeckViewModel(
   private val api: OnDeckApi,
+  private val catalog: OnDeckCatalog,
   dispatcherProvider: DispatcherProvider,
 ) {
   private val scope = MainScope(dispatcherProvider)
   internal val state: MutableState<OnDeckViewState> = mutableStateOf(OnDeckViewState())
 
   init {
-    refresh()
+    scope.launch {
+      catalog.snapshot.collect { snap ->
+        state.value = state.value.copy(
+          books = snap.books,
+          loading = snap.loading,
+          error = snap.error,
+        )
+      }
+    }
   }
 
   fun coverUrl(book: OnDeckBook): String? = api.absoluteCoverUrl(book.coverUrl)
@@ -38,19 +49,7 @@ class OnDeckViewModel(
   fun apiKey(): String = api.apiKey
 
   fun refresh() {
-    scope.launch {
-      state.value = state.value.copy(loading = true, error = null)
-      try {
-        val books = api.listOnDeck()
-        state.value = state.value.copy(books = books, loading = false, error = null)
-      } catch (e: Exception) {
-        Logger.e(e, "Failed to list on-deck books")
-        state.value = state.value.copy(
-          loading = false,
-          error = e.message ?: e::class.java.simpleName,
-        )
-      }
-    }
+    catalog.refresh()
   }
 
   fun syncToPhone(book: OnDeckBook) {
@@ -59,9 +58,8 @@ class OnDeckViewModel(
       state.value = state.value.copy(pendingFolder = book.folderName, error = null, message = null)
       try {
         api.setOnPhone(book.folderName, true)
-        val books = api.listOnDeck()
+        catalog.refreshNow()
         state.value = state.value.copy(
-          books = books,
           pendingFolder = null,
           message = "${book.title} will appear on this phone after the file sync tool copies it.",
         )
@@ -77,5 +75,17 @@ class OnDeckViewModel(
 
   fun consumeMessage() {
     state.value = state.value.copy(message = null)
+  }
+}
+
+internal fun List<OnDeckBook>.matching(query: String): List<OnDeckBook> {
+  val needle = query.trim()
+  if (needle.isEmpty()) return this
+  return filter { book ->
+    book.title.contains(needle, ignoreCase = true) ||
+      book.author.contains(needle, ignoreCase = true) ||
+      book.folderName.contains(needle, ignoreCase = true) ||
+      book.phoneName.contains(needle, ignoreCase = true) ||
+      (book.series?.name?.contains(needle, ignoreCase = true) == true)
   }
 }

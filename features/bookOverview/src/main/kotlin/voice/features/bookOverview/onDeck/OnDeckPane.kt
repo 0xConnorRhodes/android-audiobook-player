@@ -1,5 +1,6 @@
 package voice.features.bookOverview.onDeck
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +16,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,9 +39,6 @@ internal fun OnDeckPane(
   onRefreshClick: () -> Unit,
   onSyncClick: (OnDeckBook) -> Unit,
 ) {
-  LaunchedEffect(Unit) {
-    onRefreshClick()
-  }
   when {
     viewState.loading && viewState.books.isEmpty() -> {
       Box(
@@ -92,6 +90,57 @@ internal fun OnDeckPane(
           )
         }
       }
+    }
+  }
+}
+
+@Composable
+internal fun OnDeckSearchContent(
+  query: String,
+  books: List<OnDeckBook>,
+  coverUrl: (OnDeckBook) -> String?,
+  apiKey: String,
+  pendingFolder: String?,
+  onQueryChange: (String) -> Unit,
+  onSyncClick: (OnDeckBook) -> Unit,
+) {
+  val filtered = remember(query, books) { books.matching(query) }
+  if (query.isBlank()) {
+    val authors = remember(books) {
+      books.map { it.author }.filter { it.isNotBlank() }.distinct()
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+      items(authors, key = { it }) { author ->
+        ListItem(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onQueryChange(author) },
+          headlineContent = { Text(author) },
+        )
+      }
+    }
+    return
+  }
+  if (filtered.isEmpty()) {
+    Box(
+      Modifier
+        .padding(24.dp)
+        .fillMaxSize(),
+    ) {
+      Text(text = stringResource(StringsR.string.on_deck_search_empty))
+    }
+    return
+  }
+  LazyColumn(modifier = Modifier.fillMaxSize()) {
+    items(filtered, key = { it.folderName }) { book ->
+      OnDeckRow(
+        book = book,
+        coverUrl = coverUrl(book),
+        apiKey = apiKey,
+        pending = pendingFolder == book.folderName,
+        enabled = pendingFolder == null,
+        onSyncClick = { onSyncClick(book) },
+      )
     }
   }
 }

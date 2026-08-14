@@ -129,6 +129,8 @@
     <string name="on_deck.title">On deck</string>
     <!-- Empty-state for the on-deck catalog. -->
     <string name="on_deck.empty">No books on deck. Finished phone books can be returned here from the book menu.</string>
+    <!-- Empty-state when on-deck search matches nothing. -->
+    <string name="on_deck.search.empty">No matching on-deck books</string>
     <!-- Button that moves an on-deck book into the the file sync tool folder. -->
     <string name="on_deck.action.sync">Sync to phone</string>
     <!-- Settings row summary for the on-deck catalog. -->

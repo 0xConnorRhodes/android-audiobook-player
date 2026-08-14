@@ -16,10 +16,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import voice.core.data.BookId
+import voice.core.sync.OnDeckBook
 import voice.core.ui.VoiceTheme
+import voice.features.bookOverview.onDeck.OnDeckViewState
 import voice.features.bookOverview.overview.BookOverviewLayoutMode
 import voice.features.bookOverview.overview.BookOverviewViewState
 import voice.features.bookOverview.search.BookSearchViewState
+import voice.navigation.LibraryPage
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -30,6 +33,11 @@ internal fun BookOverviewTopBar(
   onActiveChange: (Boolean) -> Unit,
   onQueryChange: (String) -> Unit,
   onSearchBookClick: (BookId) -> Unit,
+  libraryPage: LibraryPage = LibraryPage.OnPhone,
+  onDeckViewState: OnDeckViewState = OnDeckViewState(loading = false),
+  onDeckCoverUrl: (OnDeckBook) -> String? = { null },
+  onDeckApiKey: String = "",
+  onDeckSyncClick: (OnDeckBook) -> Unit = {},
 ) {
   Column {
     val horizontalPadding by animateDpAsState(
@@ -47,6 +55,11 @@ internal fun BookOverviewTopBar(
       showAddBookHint = viewState.showAddBookHint,
       showFolderPickerIcon = viewState.showFolderPickerIcon,
       searchViewState = viewState.searchViewState,
+      libraryPage = libraryPage,
+      onDeckViewState = onDeckViewState,
+      onDeckCoverUrl = onDeckCoverUrl,
+      onDeckApiKey = onDeckApiKey,
+      onDeckSyncClick = onDeckSyncClick,
     )
     var showLoading by remember { mutableStateOf(false) }
     LaunchedEffect(viewState.isLoading) {

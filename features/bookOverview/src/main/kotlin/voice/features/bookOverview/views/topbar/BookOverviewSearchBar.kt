@@ -10,8 +10,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import voice.core.data.BookId
+import voice.core.sync.OnDeckBook
+import voice.features.bookOverview.onDeck.OnDeckSearchContent
+import voice.features.bookOverview.onDeck.OnDeckViewState
 import voice.features.bookOverview.search.BookSearchContent
 import voice.features.bookOverview.search.BookSearchViewState
+import voice.navigation.LibraryPage
 
 @Composable
 internal fun ColumnScope.BookOverviewSearchBar(
@@ -25,6 +29,11 @@ internal fun ColumnScope.BookOverviewSearchBar(
   showAddBookHint: Boolean,
   showFolderPickerIcon: Boolean,
   searchViewState: BookSearchViewState,
+  libraryPage: LibraryPage = LibraryPage.OnPhone,
+  onDeckViewState: OnDeckViewState = OnDeckViewState(loading = false),
+  onDeckCoverUrl: (OnDeckBook) -> String? = { null },
+  onDeckApiKey: String = "",
+  onDeckSyncClick: (OnDeckBook) -> Unit = {},
 ) {
   SearchBar(
     inputField = {
@@ -61,12 +70,24 @@ internal fun ColumnScope.BookOverviewSearchBar(
       .fillMaxWidth()
       .padding(horizontal = horizontalPadding),
     content = {
-      BookSearchContent(
-        viewState = searchViewState,
-        contentPadding = PaddingValues(),
-        onQueryChange = onQueryChange,
-        onBookClick = onSearchBookClick,
-      )
+      if (libraryPage == LibraryPage.OnDeck) {
+        OnDeckSearchContent(
+          query = searchViewState.query,
+          books = onDeckViewState.books,
+          coverUrl = onDeckCoverUrl,
+          apiKey = onDeckApiKey,
+          pendingFolder = onDeckViewState.pendingFolder,
+          onQueryChange = onQueryChange,
+          onSyncClick = onDeckSyncClick,
+        )
+      } else {
+        BookSearchContent(
+          viewState = searchViewState,
+          contentPadding = PaddingValues(),
+          onQueryChange = onQueryChange,
+          onBookClick = onSearchBookClick,
+        )
+      }
     },
   )
 }
