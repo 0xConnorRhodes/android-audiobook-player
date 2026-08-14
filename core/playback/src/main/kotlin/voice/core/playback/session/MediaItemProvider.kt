@@ -45,7 +45,7 @@ class MediaItemProvider(
   )
 
   fun recent(): MediaItem? = MediaItem(
-    title = application.getString(StringsR.string.media_session_recent),
+    title = application.getString(StringsR.string.media_session_library_recent),
     browsable = true,
     isPlayable = false,
     mediaId = MediaId.Recent,
@@ -72,7 +72,7 @@ class MediaItemProvider(
         val content = contentRepo.get(mediaId.bookId) ?: return null
         val chapter = chapterRepo.get(mediaId.chapterId) ?: return null
         val mark = chapter.chapterMarks.getOrNull(mediaId.markIndex) ?: return null
-        browseMarkItem(content, chapter, mark)
+        browseMarkItem(content, chapter, mediaId.markIndex, mark)
       }
       MediaId.Recent -> recent()
     }

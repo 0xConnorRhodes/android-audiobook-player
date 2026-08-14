@@ -91,6 +91,7 @@ public class OnDeckApi(
       .build(),
   )
 
+  @IgnorableReturnValue
   private suspend fun post(
     path: String,
     payload: String,
@@ -104,7 +105,7 @@ public class OnDeckApi(
 
   private suspend fun execute(request: Request): String = withContext(Dispatchers.IO) {
     client.newCall(request).execute().use { resp ->
-      val body = resp.body?.string().orEmpty()
+      val body = resp.body.string()
       if (!resp.isSuccessful) {
         Logger.e("OnDeckApi ${request.method} ${request.url} failed: ${resp.code} $body")
         throw OnDeckApiException(resp.code, body.ifBlank { "HTTP ${resp.code}" })
