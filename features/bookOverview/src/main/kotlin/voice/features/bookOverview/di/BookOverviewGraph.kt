@@ -8,6 +8,7 @@ import voice.features.bookOverview.deleteBook.DeleteBookViewModel
 import voice.features.bookOverview.editTitle.EditBookTitleViewModel
 import voice.features.bookOverview.fileCover.FileCoverViewModel
 import voice.features.bookOverview.overview.BookOverviewViewModel
+import voice.features.bookOverview.returnToOnDeck.ReturnToOnDeckViewModel
 
 abstract class BookOverviewScope private constructor()
 
@@ -17,6 +18,7 @@ interface BookOverviewGraph {
   val editBookTitleViewModel: EditBookTitleViewModel
   val bottomSheetViewModel: BottomSheetViewModel
   val deleteBookViewModel: DeleteBookViewModel
+  val returnToOnDeckViewModel: ReturnToOnDeckViewModel
   val fileCoverViewModel: FileCoverViewModel
 
   @GraphExtension.Factory

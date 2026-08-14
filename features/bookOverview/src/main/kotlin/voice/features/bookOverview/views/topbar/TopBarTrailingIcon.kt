@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import voice.features.bookOverview.views.BookFolderIcon
+import voice.features.bookOverview.views.OnDeckIcon
 import voice.features.bookOverview.views.SettingsIcon
 
 @Composable
@@ -15,6 +16,7 @@ internal fun ColumnScope.TopBarTrailingIcon(
   showAddBookHint: Boolean,
   showFolderPickerIcon: Boolean,
   onBookFolderClick: () -> Unit,
+  onOnDeckClick: () -> Unit,
   onSettingsClick: () -> Unit,
 ) {
   AnimatedVisibility(
@@ -23,6 +25,7 @@ internal fun ColumnScope.TopBarTrailingIcon(
     exit = fadeOut(),
   ) {
     Row {
+      OnDeckIcon(onClick = onOnDeckClick)
       if (showFolderPickerIcon) {
         BookFolderIcon(withHint = showAddBookHint, onClick = onBookFolderClick)
       }

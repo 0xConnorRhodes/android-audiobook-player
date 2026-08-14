@@ -33,7 +33,6 @@ import voice.core.playback.playstate.PlaybackTelemetry
 import voice.core.playback.playstate.PositionUpdater
 import voice.core.playback.session.LibrarySessionCallback
 import voice.core.playback.session.PlaybackService
-import voice.core.sync.SyncConfig
 import voice.core.strings.R as StringsR
 
 @ContributesTo(PlaybackScope::class)
@@ -41,9 +40,8 @@ interface PlaybackModule {
 
   @Provides
   @SingleIn(PlaybackScope::class)
-  fun mediaSourceFactory(context: Context, syncConfig: SyncConfig): MediaSource.Factory {
+  fun mediaSourceFactory(context: Context): MediaSource.Factory {
     val httpFactory = DefaultHttpDataSource.Factory()
-      .setDefaultRequestProperties(mapOf("Authorization" to syncConfig.davAuth))
     val dataSourceFactory = DefaultDataSource.Factory(context, httpFactory)
     val extractorsFactory = DefaultExtractorsFactory()
       .setConstantBitrateSeekingEnabled(true)

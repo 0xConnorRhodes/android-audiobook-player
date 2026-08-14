@@ -15,6 +15,7 @@ enum class BottomSheetItem(
   InternetCover(StringsR.string.book_edit_cover_internet, VoiceIcons.Download),
   FileCover(StringsR.string.book_edit_cover_file, VoiceIcons.Image),
   DeleteBook(StringsR.string.book_delete_bottom_sheet_title, VoiceIcons.Delete),
+  ReturnToOnDeck(StringsR.string.book_return_to_on_deck_bottom_sheet_title, VoiceIcons.LibraryBooks),
   BookCategoryMarkAsNotStarted(StringsR.string.book_category_action_mark_not_started, VoiceIcons.HourglassEmpty),
   BookCategoryMarkAsCurrent(StringsR.string.book_category_action_mark_current, VoiceIcons.NotStarted),
   BookCategoryMarkAsCompleted(StringsR.string.book_category_action_mark_completed, VoiceIcons.Done),

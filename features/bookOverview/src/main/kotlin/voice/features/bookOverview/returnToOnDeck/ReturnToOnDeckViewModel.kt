@@ -1,0 +1,67 @@
+package voice.features.bookOverview.returnToOnDeck
+
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import voice.core.data.BookId
+import voice.core.logging.api.Logger
+import voice.core.scanner.MediaScanTrigger
+import voice.core.sync.OnDeckApi
+import voice.features.bookOverview.bottomSheet.BottomSheetItem
+import voice.features.bookOverview.bottomSheet.BottomSheetItemViewModel
+import voice.features.bookOverview.di.BookOverviewScope
+
+@SingleIn(BookOverviewScope::class)
+@ContributesIntoSet(BookOverviewScope::class)
+class ReturnToOnDeckViewModel(
+  private val api: OnDeckApi,
+  private val mediaScanTrigger: MediaScanTrigger,
+) : BottomSheetItemViewModel {
+
+  private val scope = MainScope()
+
+  private val _state = mutableStateOf<ReturnToOnDeckViewState?>(null)
+  internal val state: State<ReturnToOnDeckViewState?> get() = _state
+
+  override suspend fun items(bookId: BookId): List<BottomSheetItem> {
+    return if (OnDeckApi.phoneFolderName(bookId) == null) {
+      emptyList()
+    } else {
+      listOf(BottomSheetItem.ReturnToOnDeck)
+    }
+  }
+
+  override suspend fun onItemClick(
+    bookId: BookId,
+    item: BottomSheetItem,
+  ) {
+    if (item != BottomSheetItem.ReturnToOnDeck) return
+    val folderName = OnDeckApi.phoneFolderName(bookId) ?: return
+    _state.value = ReturnToOnDeckViewState(id = bookId, folderName = folderName)
+  }
+
+  internal fun onDismiss() {
+    _state.value = null
+  }
+
+  internal fun onConfirm() {
+    val state = _state.value ?: return
+    _state.value = null
+    scope.launch {
+      try {
+        api.setOnPhone(state.folderName, false)
+        mediaScanTrigger.scan(restartIfScanning = true)
+      } catch (e: Exception) {
+        Logger.e(e, "Failed to return ${state.folderName} to on-deck")
+      }
+    }
+  }
+}
+
+data class ReturnToOnDeckViewState(
+  val id: BookId,
+  val folderName: String,
+)

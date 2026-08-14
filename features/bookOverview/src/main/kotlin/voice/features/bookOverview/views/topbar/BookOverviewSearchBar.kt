@@ -19,6 +19,7 @@ internal fun ColumnScope.BookOverviewSearchBar(
   onQueryChange: (String) -> Unit,
   onActiveChange: (Boolean) -> Unit,
   onBookFolderClick: () -> Unit,
+  onOnDeckClick: () -> Unit,
   onSettingsClick: () -> Unit,
   onSearchBookClick: (BookId) -> Unit,
   searchActive: Boolean,
@@ -50,6 +51,7 @@ internal fun ColumnScope.BookOverviewSearchBar(
             showAddBookHint = showAddBookHint,
             showFolderPickerIcon = showFolderPickerIcon,
             onBookFolderClick = onBookFolderClick,
+            onOnDeckClick = onOnDeckClick,
             onSettingsClick = onSettingsClick,
           )
         },

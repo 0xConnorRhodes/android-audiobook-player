@@ -108,6 +108,23 @@ private fun Settings(
         )
       }
       item {
+        ListItem(
+          modifier = Modifier.clickable { listener.openOnDeck() },
+          leadingContent = {
+            Icon(
+              imageVector = VoiceIcons.LibraryBooks,
+              contentDescription = stringResource(StringsR.string.on_deck_title),
+            )
+          },
+          headlineContent = {
+            Text(stringResource(StringsR.string.on_deck_title))
+          },
+          supportingContent = {
+            Text(stringResource(StringsR.string.settings_on_deck_summary))
+          },
+        )
+      }
+      item {
         ThemeModeRow(viewState.themeMode, listener::onThemeModeRowClick)
       }
       if (viewState.showThemeColorSchemePref) {

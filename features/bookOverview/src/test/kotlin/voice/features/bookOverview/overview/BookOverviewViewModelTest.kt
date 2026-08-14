@@ -251,6 +251,18 @@ class BookOverviewViewModelTest {
   }
 
   @Test
+  fun `on-deck click navigates to on-deck catalog`() = runTest {
+    val navigator = mockk<Navigator>(relaxed = true)
+    val viewModel = viewModel(navigator = navigator)
+
+    viewModel.onOnDeckClick()
+
+    verify(exactly = 1) {
+      navigator.goTo(Destination.OnDeck)
+    }
+  }
+
+  @Test
   fun `dismissing moved dialog marks it shown and hides folder picker icon`() = runTest {
     val folderPickerMovedDialogShownStore = MemoryDataStore(false)
     val viewModel = viewModel(

@@ -196,6 +196,15 @@ class SettingsViewModelTest {
   }
 
   @Test
+  fun `openOnDeck navigates to on-deck catalog`() {
+    viewModel.openOnDeck()
+
+    verify(exactly = 1) {
+      navigator.goTo(Destination.OnDeck)
+    }
+  }
+
+  @Test
   fun `view state shows support development when included`() = scope.runTest {
     every { appInfoProvider.supportDevelopmentIncluded } returns true
 

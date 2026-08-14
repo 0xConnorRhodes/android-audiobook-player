@@ -27,6 +27,7 @@ interface SettingsListener {
   fun setAutoSleepTimerEnd(time: LocalTime)
   fun toggleAnalytics()
   fun openFolderPicker()
+  fun openOnDeck()
   fun onAppVersionClick()
   fun clearSyncLog()
 
@@ -56,6 +57,7 @@ interface SettingsListener {
       override fun setAutoSleepTimerEnd(time: LocalTime) {}
       override fun toggleAnalytics() {}
       override fun openFolderPicker() {}
+      override fun openOnDeck() {}
       override fun onAppVersionClick() {}
       override fun clearSyncLog() {}
       override fun openDeveloperMenu() {}

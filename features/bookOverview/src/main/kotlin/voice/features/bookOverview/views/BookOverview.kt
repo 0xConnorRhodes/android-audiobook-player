@@ -54,6 +54,7 @@ import voice.features.bookOverview.overview.BookOverviewCategory
 import voice.features.bookOverview.overview.BookOverviewItemViewState
 import voice.features.bookOverview.overview.BookOverviewLayoutMode
 import voice.features.bookOverview.overview.BookOverviewViewState
+import voice.features.bookOverview.returnToOnDeck.ReturnToOnDeckDialog
 import voice.features.bookOverview.search.BookSearchViewState
 import voice.features.bookOverview.views.topbar.BookOverviewTopBar
 import voice.navigation.Destination
@@ -83,6 +84,7 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
   val editBookTitleViewModel = bookGraph.editBookTitleViewModel
   val bottomSheetViewModel = bookGraph.bottomSheetViewModel
   val deleteBookViewModel = bookGraph.deleteBookViewModel
+  val returnToOnDeckViewModel = bookGraph.returnToOnDeckViewModel
   val fileCoverViewModel = bookGraph.fileCoverViewModel
 
   LaunchedEffect(Unit) {
@@ -111,6 +113,7 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
       showBottomSheet = true
     },
     onBookFolderClick = bookOverviewViewModel::onBookFolderClick,
+    onOnDeckClick = bookOverviewViewModel::onOnDeckClick,
     onFolderPickerMovedDialogDismiss = bookOverviewViewModel::onFolderPickerMovedDialogDismiss,
     onPlayButtonClick = bookOverviewViewModel::playPause,
     onSearchActiveChange = bookOverviewViewModel::onSearchActiveChange,
@@ -125,6 +128,14 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
       onDismiss = deleteBookViewModel::onDismiss,
       onConfirmDeletion = deleteBookViewModel::onConfirmDeletion,
       onDeleteCheckBoxCheck = deleteBookViewModel::onDeleteCheckBoxCheck,
+    )
+  }
+  val returnToOnDeckViewState = returnToOnDeckViewModel.state.value
+  if (returnToOnDeckViewState != null) {
+    ReturnToOnDeckDialog(
+      viewState = returnToOnDeckViewState,
+      onDismiss = returnToOnDeckViewModel::onDismiss,
+      onConfirm = returnToOnDeckViewModel::onConfirm,
     )
   }
   val editBookTitleState = editBookTitleViewModel.state.value
@@ -174,6 +185,7 @@ internal fun BookOverview(
   onBookClick: (BookId) -> Unit,
   onBookLongClick: (BookId) -> Unit,
   onBookFolderClick: () -> Unit,
+  onOnDeckClick: () -> Unit,
   onFolderPickerMovedDialogDismiss: () -> Unit,
   onPlayButtonClick: () -> Unit,
   onSearchActiveChange: (Boolean) -> Unit,
@@ -189,6 +201,7 @@ internal fun BookOverview(
       BookOverviewTopBar(
         viewState = viewState,
         onBookFolderClick = onBookFolderClick,
+        onOnDeckClick = onOnDeckClick,
         onSettingsClick = onSettingsClick,
         onActiveChange = onSearchActiveChange,
         onQueryChange = onSearchQueryChange,
@@ -289,6 +302,7 @@ fun BookOverviewPreview(
       onBookClick = {},
       onBookLongClick = {},
       onBookFolderClick = {},
+      onOnDeckClick = {},
       onFolderPickerMovedDialogDismiss = {},
       onPlayButtonClick = {},
       onSearchActiveChange = {},
