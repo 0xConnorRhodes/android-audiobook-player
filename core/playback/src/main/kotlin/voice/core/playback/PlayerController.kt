@@ -94,6 +94,15 @@ class PlayerController(
     }
   }
 
+  fun pauseIfCurrentBook(id: BookId) {
+    scope.launch {
+      val controller = awaitConnect() ?: return@launch
+      if (controller.currentBookId() == id) {
+        controller.pause()
+      }
+    }
+  }
+
   fun skipSilence(skip: Boolean) = executeAfterPrepare { controller ->
     controller.sendCustomCommand(CustomCommand.SetSkipSilence(skip))
   }

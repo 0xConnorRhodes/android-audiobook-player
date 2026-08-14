@@ -263,10 +263,6 @@ class BookOverviewViewModel(
     navigator.goTo(Destination.Settings)
   }
 
-  fun onOnDeckClick() {
-    navigator.goTo(Destination.OnDeck)
-  }
-
   fun onBookClick(id: BookId) {
     navigator.goTo(Destination.Playback(id))
   }

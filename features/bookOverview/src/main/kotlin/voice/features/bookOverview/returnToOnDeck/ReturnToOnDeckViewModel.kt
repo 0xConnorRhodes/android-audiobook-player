@@ -8,17 +8,21 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import voice.core.data.BookId
 import voice.core.logging.api.Logger
+import voice.core.playback.PlayerController
 import voice.core.scanner.MediaScanTrigger
 import voice.core.sync.OnDeckApi
 import voice.features.bookOverview.bottomSheet.BottomSheetItem
 import voice.features.bookOverview.bottomSheet.BottomSheetItemViewModel
 import voice.features.bookOverview.di.BookOverviewScope
+import voice.features.bookOverview.onDeck.OnDeckViewModel
 
 @SingleIn(BookOverviewScope::class)
 @ContributesIntoSet(BookOverviewScope::class)
 class ReturnToOnDeckViewModel(
   private val api: OnDeckApi,
   private val mediaScanTrigger: MediaScanTrigger,
+  private val playerController: PlayerController,
+  private val onDeckViewModel: OnDeckViewModel,
 ) : BottomSheetItemViewModel {
 
   private val scope = MainScope()
@@ -53,7 +57,9 @@ class ReturnToOnDeckViewModel(
     scope.launch {
       try {
         api.setOnPhone(state.folderName, false)
-        mediaScanTrigger.scan(restartIfScanning = true)
+        playerController.pauseIfCurrentBook(state.id)
+        mediaScanTrigger.hideUntilGone(state.id)
+        onDeckViewModel.refresh()
       } catch (e: Exception) {
         Logger.e(e, "Failed to return ${state.folderName} to on-deck")
       }

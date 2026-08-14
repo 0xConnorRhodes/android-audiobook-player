@@ -1,15 +1,16 @@
-package voice.features.onDeck
+package voice.features.bookOverview.onDeck
 
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.launch
 import voice.core.common.DispatcherProvider
 import voice.core.common.MainScope
 import voice.core.logging.api.Logger
 import voice.core.sync.OnDeckApi
 import voice.core.sync.OnDeckBook
-import voice.navigation.Navigator
+import voice.features.bookOverview.di.BookOverviewScope
 
 data class OnDeckViewState(
   val books: List<OnDeckBook> = emptyList(),
@@ -19,10 +20,10 @@ data class OnDeckViewState(
   val message: String? = null,
 )
 
+@SingleIn(BookOverviewScope::class)
 @Inject
 class OnDeckViewModel(
   private val api: OnDeckApi,
-  private val navigator: Navigator,
   dispatcherProvider: DispatcherProvider,
 ) {
   private val scope = MainScope(dispatcherProvider)
@@ -76,9 +77,5 @@ class OnDeckViewModel(
 
   fun consumeMessage() {
     state.value = state.value.copy(message = null)
-  }
-
-  fun onCloseClick() {
-    navigator.goBack()
   }
 }

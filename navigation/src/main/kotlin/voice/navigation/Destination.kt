@@ -71,11 +71,6 @@ sealed interface Destination {
   }
 
   @Serializable
-  data object OnDeck : Compose {
-    override val trackingName: String get() = "OnDeck"
-  }
-
-  @Serializable
   data class SelectFolderType(
     val uri:
     @Serializable(with = UriSerializer::class)

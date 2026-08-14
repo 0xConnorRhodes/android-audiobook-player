@@ -7,6 +7,7 @@ import voice.features.bookOverview.bottomSheet.BottomSheetViewModel
 import voice.features.bookOverview.deleteBook.DeleteBookViewModel
 import voice.features.bookOverview.editTitle.EditBookTitleViewModel
 import voice.features.bookOverview.fileCover.FileCoverViewModel
+import voice.features.bookOverview.onDeck.OnDeckViewModel
 import voice.features.bookOverview.overview.BookOverviewViewModel
 import voice.features.bookOverview.returnToOnDeck.ReturnToOnDeckViewModel
 
@@ -20,6 +21,7 @@ interface BookOverviewGraph {
   val deleteBookViewModel: DeleteBookViewModel
   val returnToOnDeckViewModel: ReturnToOnDeckViewModel
   val fileCoverViewModel: FileCoverViewModel
+  val onDeckViewModel: OnDeckViewModel
 
   @GraphExtension.Factory
   @ContributesTo(AppScope::class)

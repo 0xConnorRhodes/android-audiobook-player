@@ -33,6 +33,8 @@ import voice.core.featureflag.KioskModeFeatureFlagQualifier
 import voice.core.ui.DynamicColorAvailability
 import voice.core.ui.GridCount
 import voice.navigation.Destination
+import voice.navigation.LibraryPage
+import voice.navigation.LibraryPageController
 import voice.navigation.Navigator
 import voice.core.sync.SyncLogger
 import java.time.LocalTime
@@ -48,6 +50,7 @@ class SettingsViewModel(
   @SeekTimeStore
   private val seekTimeStore: DataStore<Int>,
   private val navigator: Navigator,
+  private val libraryPageController: LibraryPageController,
   private val appInfoProvider: AppInfoProvider,
   @GridModeStore
   private val gridModeStore: DataStore<GridMode>,
@@ -220,7 +223,8 @@ class SettingsViewModel(
   }
 
   override fun openOnDeck() {
-    navigator.goTo(Destination.OnDeck)
+    libraryPageController.setPage(LibraryPage.OnDeck)
+    navigator.goBack()
   }
 
   override fun setAutoSleepTimer(checked: Boolean) {

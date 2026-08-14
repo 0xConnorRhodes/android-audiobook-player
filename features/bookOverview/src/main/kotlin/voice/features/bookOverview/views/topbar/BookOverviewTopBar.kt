@@ -26,7 +26,6 @@ import kotlin.time.Duration.Companion.seconds
 internal fun BookOverviewTopBar(
   viewState: BookOverviewViewState,
   onBookFolderClick: () -> Unit,
-  onOnDeckClick: () -> Unit,
   onSettingsClick: () -> Unit,
   onActiveChange: (Boolean) -> Unit,
   onQueryChange: (String) -> Unit,
@@ -42,7 +41,6 @@ internal fun BookOverviewTopBar(
       onQueryChange = onQueryChange,
       onActiveChange = onActiveChange,
       onBookFolderClick = onBookFolderClick,
-      onOnDeckClick = onOnDeckClick,
       onSettingsClick = onSettingsClick,
       onSearchBookClick = onSearchBookClick,
       searchActive = viewState.searchActive,
@@ -90,7 +88,6 @@ private fun BookOverviewTopBarPreview() {
         dialog = null,
       ),
       onBookFolderClick = {},
-      onOnDeckClick = {},
       onSettingsClick = {},
       onActiveChange = {},
       onQueryChange = {},

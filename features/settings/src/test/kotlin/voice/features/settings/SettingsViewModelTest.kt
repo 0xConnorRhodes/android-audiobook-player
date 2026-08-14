@@ -25,6 +25,8 @@ import voice.core.ui.DynamicColorAvailability
 import voice.core.ui.GridCount
 import voice.core.sync.SyncLogger
 import voice.navigation.Destination
+import voice.navigation.LibraryPage
+import voice.navigation.LibraryPageController
 import voice.navigation.Navigator
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,7 +46,9 @@ class SettingsViewModelTest {
   private val developerMenuUnlockedStore = MemoryDataStore(false)
   private val navigator = mockk<Navigator> {
     every { goTo(any()) } just Runs
+    every { goBack() } just Runs
   }
+  private val libraryPageController = LibraryPageController()
   private val appInfoProvider = mockk<AppInfoProvider> {
     every { versionName } returns "1.2.3"
     every { analyticsIncluded } returns true
@@ -65,6 +69,7 @@ class SettingsViewModelTest {
     autoRewindAmountStore = autoRewindAmountStore,
     seekTimeStore = seekTimeStore,
     navigator = navigator,
+    libraryPageController = libraryPageController,
     appInfoProvider = appInfoProvider,
     gridModeStore = gridModeStore,
     sleepTimerPreferenceStore = sleepTimerPreferenceStore,
@@ -196,11 +201,12 @@ class SettingsViewModelTest {
   }
 
   @Test
-  fun `openOnDeck navigates to on-deck catalog`() {
+  fun `openOnDeck switches to the on-deck library tab`() {
     viewModel.openOnDeck()
 
+    assertEquals(LibraryPage.OnDeck, libraryPageController.page.value)
     verify(exactly = 1) {
-      navigator.goTo(Destination.OnDeck)
+      navigator.goBack()
     }
   }
 

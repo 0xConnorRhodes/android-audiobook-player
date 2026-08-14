@@ -54,6 +54,23 @@ class MediaScannerTest {
   }
 
   @Test
+  fun hiddenBookStaysInactiveWhileFolderRemains() = test {
+    val audiobookFolder = folder("audiobooks")
+    val book1 = File(audiobookFolder, "book1")
+    audioFile(book1, "1.mp3")
+    val book2 = File(audiobookFolder, "book2")
+    audioFile(book2, "1.mp3")
+    val book1Id = BookId(book1.toUri())
+
+    scan(FolderType.Root, audiobookFolder)
+    assertEquals(true, bookContentRepo.get(book1Id)!!.isActive)
+
+    scan(FolderType.Root, audiobookFolder, hiddenUntilGone = setOf(book1Id))
+    assertEquals(false, bookContentRepo.get(book1Id)!!.isActive)
+    assertEquals(true, bookContentRepo.get(BookId(book2.toUri()))!!.isActive)
+  }
+
+  @Test
   fun metadataPreservedOnDeletion() = test {
     val audiobookFolder = folder("audiobooks")
 
@@ -228,8 +245,9 @@ class MediaScannerTest {
     suspend fun scan(
       type: FolderType = FolderType.Root,
       vararg roots: File,
+      hiddenUntilGone: Set<BookId> = emptySet(),
     ) {
-      scanner.scan(mapOf(type to roots.map(::FileBasedDocumentFile)))
+      scanner.scan(mapOf(type to roots.map(::FileBasedDocumentFile)), hiddenUntilGone)
     }
 
     @IgnorableReturnValue

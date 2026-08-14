@@ -1,9 +1,11 @@
 package voice.core.scanner
 
+import android.app.Application
+import android.os.Environment
+import androidx.documentfile.provider.DocumentFile
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import android.os.Environment
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import voice.core.data.Book
+import voice.core.data.BookId
 import voice.core.data.folders.AudiobookFolders
 import voice.core.data.folders.FolderType
 import voice.core.data.repo.BookRepository
@@ -25,12 +28,14 @@ import voice.core.sync.isRemoteNewer
 import voice.core.sync.parseSyncTimestamp
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.measureTime
 
 @SingleIn(AppScope::class)
 @Inject
 public class MediaScanTrigger
 internal constructor(
+  private val application: Application,
   private val audiobookFolders: AudiobookFolders,
   private val scanner: MediaScanner,
   private val coverScanner: CoverScanner,
@@ -44,6 +49,16 @@ internal constructor(
 
   private val scope = CoroutineScope(Dispatchers.IO)
   private var scanningJob: Job? = null
+  private val hiddenUntilGone: MutableSet<BookId> = ConcurrentHashMap.newKeySet()
+
+  // the file sync tool has not deleted the folder yet, so a scan would revive the book.
+  public fun hideUntilGone(bookId: BookId) {
+    hiddenUntilGone.add(bookId)
+    scope.launch {
+      bookRepo.updateBook(bookId) { it.copy(isActive = false) }
+      deleteLocalFiles(bookId)
+    }
+  }
 
   public fun scan(restartIfScanning: Boolean = false) {
     Logger.i("scanForFiles with restartIfScanning=$restartIfScanning")
@@ -78,7 +93,8 @@ internal constructor(
               safFolders
             }
           }
-        scanner.scan(folders)
+        scanner.scan(folders, hiddenUntilGone.toSet())
+        enforceHiddenUntilGone()
       }.also {
         Logger.i("scan took $it")
       }
@@ -92,6 +108,43 @@ internal constructor(
         Logger.w("CouchDB legacy doc reconcile failed: ${e.message}")
       }
       pullRemoteProgress(books)
+    }
+  }
+
+  private suspend fun enforceHiddenUntilGone() {
+    val gone = mutableListOf<BookId>()
+    for (id in hiddenUntilGone) {
+      bookRepo.updateBook(id) { it.copy(isActive = false) }
+      if (!localBookExists(id)) {
+        gone.add(id)
+      }
+    }
+    hiddenUntilGone.removeAll(gone.toSet())
+  }
+
+  private fun deleteLocalFiles(bookId: BookId) {
+    val uri = bookId.toUri()
+    when (uri.scheme) {
+      "file" -> {
+        val path = uri.path ?: return
+        val file = File(path)
+        if (file.exists()) {
+          val deleted = file.deleteRecursively()
+          Logger.i("hideUntilGone deleted $path: $deleted")
+        }
+      }
+      else -> {
+        val deleted = DocumentFile.fromSingleUri(application, uri)?.delete() == true
+        Logger.i("hideUntilGone deleted $uri: $deleted")
+      }
+    }
+  }
+
+  private fun localBookExists(bookId: BookId): Boolean {
+    val uri = bookId.toUri()
+    return when (uri.scheme) {
+      "file" -> uri.path?.let { File(it).exists() } == true
+      else -> DocumentFile.fromSingleUri(application, uri)?.exists() == true
     }
   }
 

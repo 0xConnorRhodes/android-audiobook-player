@@ -13,7 +13,7 @@
     <!-- Title for the return-to-on-deck confirmation dialog. -->
     <string name="book.return_to_on_deck.dialog.title">Return to on-deck?</string>
     <!-- Body for the return-to-on-deck confirmation dialog. -->
-    <string name="book.return_to_on_deck.dialog.message">This book will leave the phone after the file sync tool catches up, and go back to the on-deck catalog.</string>
+    <string name="book.return_to_on_deck.dialog.message">This book will leave this phone now and go back to the on-deck catalog.</string>
     <!-- Confirm button for moving a book off the phone. -->
     <string name="book.return_to_on_deck.dialog.confirm">Return</string>
     <!-- Checkbox label confirming that book files should be deleted. -->
@@ -121,16 +121,18 @@
     <string name="library.category.not_started.title">Not started Yet</string>
     <!-- Library empty-state prompt shown before the first audiobook is added. -->
     <string name="library.empty.add_first_book">Let\'s add your audiobook folder so you can start listening!</string>
+    <!-- Library tab for books already copied onto this phone. -->
+    <string name="library.tab.on_phone">On phone</string>
+    <!-- Library tab for the on-deck catalog. -->
+    <string name="library.tab.on_deck">On deck</string>
     <!-- Title for the on-deck catalog screen. -->
     <string name="on_deck.title">On deck</string>
     <!-- Empty-state for the on-deck catalog. -->
     <string name="on_deck.empty">No books on deck. Finished phone books can be returned here from the book menu.</string>
     <!-- Button that moves an on-deck book into the the file sync tool folder. -->
     <string name="on_deck.action.sync">Sync to phone</string>
-    <!-- Content description for the library-screen shortcut to the on-deck catalog. -->
-    <string name="on_deck.action.open">On deck</string>
     <!-- Settings row summary for the on-deck catalog. -->
-    <string name="settings.on_deck.summary">Choose which books the file sync tool copies to this phone</string>
+    <string name="settings.on_deck.summary">Switch to the On deck tab to choose which books the file sync tool copies to this phone</string>
     <!-- Title for screens and rows that manage audiobook folders. -->
     <string name="library.folders.title">Audiobook folders</string>
     <!-- Title for the one-time dialog shown from the old audiobook folders shortcut. -->

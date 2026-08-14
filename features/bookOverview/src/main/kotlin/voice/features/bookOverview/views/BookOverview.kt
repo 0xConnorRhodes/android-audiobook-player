@@ -6,20 +6,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue.Expanded
 import androidx.compose.material3.SheetValue.Hidden
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +58,7 @@ import voice.features.bookOverview.bottomSheet.BottomSheetItem
 import voice.features.bookOverview.deleteBook.DeleteBookDialog
 import voice.features.bookOverview.di.BookOverviewGraph
 import voice.features.bookOverview.editTitle.EditBookTitleDialog
+import voice.features.bookOverview.onDeck.OnDeckPane
 import voice.features.bookOverview.overview.BookOverviewCategory
 import voice.features.bookOverview.overview.BookOverviewItemViewState
 import voice.features.bookOverview.overview.BookOverviewLayoutMode
@@ -58,6 +67,8 @@ import voice.features.bookOverview.returnToOnDeck.ReturnToOnDeckDialog
 import voice.features.bookOverview.search.BookSearchViewState
 import voice.features.bookOverview.views.topbar.BookOverviewTopBar
 import voice.navigation.Destination
+import voice.navigation.LibraryPage
+import voice.navigation.LibraryPageGraph
 import voice.navigation.NavEntryProvider
 import kotlin.uuid.Uuid
 import voice.core.strings.R as StringsR
@@ -86,6 +97,20 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
   val deleteBookViewModel = bookGraph.deleteBookViewModel
   val returnToOnDeckViewModel = bookGraph.returnToOnDeckViewModel
   val fileCoverViewModel = bookGraph.fileCoverViewModel
+  val onDeckViewModel = bookGraph.onDeckViewModel
+  val libraryPageController = remember {
+    rootGraphAs<LibraryPageGraph>().libraryPageController
+  }
+  val libraryPage by libraryPageController.page.collectAsState()
+  val onDeckViewState by onDeckViewModel.state
+  val snackbarHostState = remember { SnackbarHostState() }
+  val onDeckMessage = onDeckViewState.message
+  LaunchedEffect(onDeckMessage) {
+    if (onDeckMessage != null) {
+      snackbarHostState.showSnackbar(onDeckMessage)
+      onDeckViewModel.consumeMessage()
+    }
+  }
 
   LaunchedEffect(Unit) {
     bookOverviewViewModel.attach()
@@ -113,13 +138,24 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
       showBottomSheet = true
     },
     onBookFolderClick = bookOverviewViewModel::onBookFolderClick,
-    onOnDeckClick = bookOverviewViewModel::onOnDeckClick,
     onFolderPickerMovedDialogDismiss = bookOverviewViewModel::onFolderPickerMovedDialogDismiss,
     onPlayButtonClick = bookOverviewViewModel::playPause,
     onSearchActiveChange = bookOverviewViewModel::onSearchActiveChange,
     onSearchQueryChange = bookOverviewViewModel::onSearchQueryChange,
     onSearchBookClick = bookOverviewViewModel::onSearchBookClick,
     onPermissionBugCardClick = bookOverviewViewModel::onPermissionBugCardClick,
+    libraryPage = libraryPage,
+    onLibraryPageSelected = libraryPageController::setPage,
+    snackbarHostState = snackbarHostState,
+    onDeckContent = {
+      OnDeckPane(
+        viewState = onDeckViewState,
+        coverUrl = onDeckViewModel::coverUrl,
+        apiKey = onDeckViewModel.apiKey(),
+        onRefreshClick = onDeckViewModel::refresh,
+        onSyncClick = onDeckViewModel::syncToPhone,
+      )
+    },
   )
   val deleteBookViewState = deleteBookViewModel.state.value
   if (deleteBookViewState != null) {
@@ -185,23 +221,42 @@ internal fun BookOverview(
   onBookClick: (BookId) -> Unit,
   onBookLongClick: (BookId) -> Unit,
   onBookFolderClick: () -> Unit,
-  onOnDeckClick: () -> Unit,
   onFolderPickerMovedDialogDismiss: () -> Unit,
   onPlayButtonClick: () -> Unit,
   onSearchActiveChange: (Boolean) -> Unit,
   onSearchQueryChange: (String) -> Unit,
   onSearchBookClick: (BookId) -> Unit,
   onPermissionBugCardClick: () -> Unit,
+  libraryPage: LibraryPage = LibraryPage.OnPhone,
+  onLibraryPageSelected: (LibraryPage) -> Unit = {},
+  snackbarHostState: SnackbarHostState = SnackbarHostState(),
+  onDeckContent: @Composable () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+  val pagerState = rememberPagerState(
+    initialPage = libraryPage.ordinal,
+    pageCount = { 2 },
+  )
+  val scope = rememberCoroutineScope()
+  LaunchedEffect(libraryPage) {
+    if (pagerState.currentPage != libraryPage.ordinal) {
+      pagerState.animateScrollToPage(libraryPage.ordinal)
+    }
+  }
+  LaunchedEffect(pagerState.currentPage) {
+    val page = LibraryPage.entries[pagerState.currentPage]
+    if (page != libraryPage) {
+      onLibraryPageSelected(page)
+    }
+  }
   Scaffold(
     modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     topBar = {
       BookOverviewTopBar(
         viewState = viewState,
         onBookFolderClick = onBookFolderClick,
-        onOnDeckClick = onOnDeckClick,
         onSettingsClick = onSettingsClick,
         onActiveChange = onSearchActiveChange,
         onQueryChange = onSearchQueryChange,
@@ -209,9 +264,9 @@ internal fun BookOverview(
       )
     },
     floatingActionButton = {
-      if (viewState.playButtonState != null) {
+      if (pagerState.currentPage == 0 && viewState.playButtonState != null) {
         PlayButton(
-          modifier = Modifier.navigationBarsPadding(),
+          modifier = if (viewState.searchActive) Modifier.navigationBarsPadding() else Modifier,
           playing = viewState.playButtonState == BookOverviewViewState.PlayButtonState.Playing,
           fabSize = 56.dp,
           iconSize = 24.dp,
@@ -220,32 +275,70 @@ internal fun BookOverview(
         )
       }
     },
+    bottomBar = {
+      if (!viewState.searchActive) {
+        NavigationBar {
+          NavigationBarItem(
+            selected = pagerState.currentPage == 0,
+            onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
+            icon = {
+              Icon(
+                imageVector = VoiceIcons.ViewList,
+                contentDescription = null,
+              )
+            },
+            label = { Text(stringResource(StringsR.string.library_tab_on_phone)) },
+          )
+          NavigationBarItem(
+            selected = pagerState.currentPage == 1,
+            onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
+            icon = {
+              Icon(
+                imageVector = VoiceIcons.LibraryBooks,
+                contentDescription = null,
+              )
+            },
+            label = { Text(stringResource(StringsR.string.library_tab_on_deck)) },
+          )
+        }
+      }
+    },
     contentWindowInsets = WindowInsets(0, 0, 0, 0),
   ) { contentPadding ->
-    Box(
-      Modifier
+    HorizontalPager(
+      state = pagerState,
+      modifier = Modifier
         .padding(contentPadding)
-        .consumeWindowInsets(contentPadding),
-    ) {
-      when (viewState.layoutMode) {
-        BookOverviewLayoutMode.List -> {
-          ListBooks(
-            books = viewState.books,
-            onBookClick = onBookClick,
-            onBookLongClick = onBookLongClick,
-            showPermissionBugCard = viewState.showStoragePermissionBugCard,
-            onPermissionBugCardClick = onPermissionBugCardClick,
-          )
+        .consumeWindowInsets(contentPadding)
+        .fillMaxSize(),
+      userScrollEnabled = !viewState.searchActive,
+    ) { page ->
+      when (page) {
+        0 -> {
+          Box(Modifier.fillMaxSize()) {
+            when (viewState.layoutMode) {
+              BookOverviewLayoutMode.List -> {
+                ListBooks(
+                  books = viewState.books,
+                  onBookClick = onBookClick,
+                  onBookLongClick = onBookLongClick,
+                  showPermissionBugCard = viewState.showStoragePermissionBugCard,
+                  onPermissionBugCardClick = onPermissionBugCardClick,
+                )
+              }
+              BookOverviewLayoutMode.Grid -> {
+                GridBooks(
+                  books = viewState.books,
+                  onBookClick = onBookClick,
+                  onBookLongClick = onBookLongClick,
+                  showPermissionBugCard = viewState.showStoragePermissionBugCard,
+                  onPermissionBugCardClick = onPermissionBugCardClick,
+                )
+              }
+            }
+          }
         }
-        BookOverviewLayoutMode.Grid -> {
-          GridBooks(
-            books = viewState.books,
-            onBookClick = onBookClick,
-            onBookLongClick = onBookLongClick,
-            showPermissionBugCard = viewState.showStoragePermissionBugCard,
-            onPermissionBugCardClick = onPermissionBugCardClick,
-          )
-        }
+        else -> onDeckContent()
       }
     }
   }
@@ -302,7 +395,6 @@ fun BookOverviewPreview(
       onBookClick = {},
       onBookLongClick = {},
       onBookFolderClick = {},
-      onOnDeckClick = {},
       onFolderPickerMovedDialogDismiss = {},
       onPlayButtonClick = {},
       onSearchActiveChange = {},

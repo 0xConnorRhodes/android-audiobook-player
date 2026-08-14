@@ -18,7 +18,10 @@ internal class MediaScanner(
   private val deviceHasPermissionBug: DeviceHasStoragePermissionBug,
 ) {
 
-  suspend fun scan(folders: Map<FolderType, List<CachedDocumentFile>>) {
+  suspend fun scan(
+    folders: Map<FolderType, List<CachedDocumentFile>>,
+    hiddenUntilGone: Set<BookId> = emptySet(),
+  ) {
     val files = folders.flatMap { (folderType, files) ->
       when (folderType) {
         FolderType.SingleFile, FolderType.SingleFolder -> {
@@ -45,7 +48,8 @@ internal class MediaScanner(
       }
     }
 
-    contentRepo.setAllInactiveExcept(files.map { BookId(it.uri) })
+    val foundIds = files.map { BookId(it.uri) }
+    contentRepo.setAllInactiveExcept(foundIds.filterNot { it in hiddenUntilGone })
 
     val probeFile = folders.values.flatten().findProbeFile()
     if (probeFile != null) {
@@ -58,6 +62,7 @@ internal class MediaScanner(
     files
       .sortedBy { it.audioFileCount() }
       .forEach { file ->
+        if (BookId(file.uri) in hiddenUntilGone) return@forEach
         scan(file)
       }
   }
