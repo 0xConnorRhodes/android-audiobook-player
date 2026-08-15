@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import voice.core.data.ChapterId
 import voice.core.data.repo.BookRepository
 import voice.core.featureflag.ExperimentalPlaybackPersistenceQualifier
 import voice.core.featureflag.FeatureFlag
@@ -22,8 +23,8 @@ import voice.core.playback.session.positionInChapter
 import voice.core.playback.session.realChapterId
 import voice.core.playback.session.toMediaIdOrNull
 import java.time.Instant
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @Inject
 @SingleIn(PlaybackScope::class)
@@ -38,6 +39,9 @@ class PositionUpdater(
 
   private var player: Player? = null
   private var updateJob: Job? = null
+  private var lastPushedChapter: ChapterId? = null
+  private var lastPushedPositionMs: Long = -1L
+  private var lastPushedSpeed: Float = Float.NaN
 
   fun attachTo(player: Player) {
     this.player?.removeListener(this)
@@ -55,10 +59,10 @@ class PositionUpdater(
                 if (experimentalPlaybackPersistenceFeatureFlag.get()) {
                   5.minutes
                 } else {
-                  400.milliseconds
+                  5.seconds
                 },
               )
-              flushPositionNow()
+              flushPositionNow(force = false)
             }
           }
         }
@@ -95,11 +99,11 @@ class PositionUpdater(
 
   private fun flushPosition() {
     scope.launch {
-      flushPositionNow()
+      flushPositionNow(force = true)
     }
   }
 
-  suspend fun flushPositionNow() {
+  suspend fun flushPositionNow(force: Boolean = true) {
     val player = player ?: return
     val mediaItem = player.currentMediaItem ?: return
     val currentPosition = player.currentPosition
@@ -109,6 +113,14 @@ class PositionUpdater(
     val chapterId = mediaId.realChapterId ?: return
     val positionInChapter = mediaId.positionInChapter(currentPosition) ?: return
     val speed = player.playbackParameters.speed
+    if (
+      !force &&
+      chapterId == lastPushedChapter &&
+      kotlin.math.abs(positionInChapter - lastPushedPositionMs) < 1000L &&
+      speed == lastPushedSpeed
+    ) {
+      return
+    }
     bookRepo.updateBook(bookId) { content ->
       if (chapterId in content.chapters) {
         Logger.d("$positionInChapter is the new position!")
@@ -130,6 +142,9 @@ class PositionUpdater(
         speed = speed,
         finished = false,
       )
+      lastPushedChapter = chapterId
+      lastPushedPositionMs = positionInChapter
+      lastPushedSpeed = speed
     } catch (e: Exception) {
       Logger.w("CouchDB sync push failed: ${e.message}")
     }

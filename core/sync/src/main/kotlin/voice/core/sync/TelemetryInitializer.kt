@@ -7,8 +7,9 @@ import dev.zacsweers.metro.Inject
 import voice.core.initializer.AppInitializer
 
 /**
- * Ensures the telemetry DB exists and emits an `app_start` event on launch so
- * each session is identifiable in CouchDB by its `session` id.
+ * Ensures the telemetry DB exists, installs crash capture, and emits an
+ * `app_start` event on launch so each session is identifiable in CouchDB
+ * by its `session` id.
  */
 @ContributesIntoSet(AppScope::class)
 @Inject
@@ -17,6 +18,9 @@ public class TelemetryInitializer(
 ) : AppInitializer {
 
   override fun onAppStart(application: Application) {
+    telemetry.attachCrashStore(application.filesDir)
+    telemetry.installCrashHandler()
+    telemetry.flushPendingCrash()
     telemetry.ensureDb()
     val versionName = runCatching {
       application.packageManager
