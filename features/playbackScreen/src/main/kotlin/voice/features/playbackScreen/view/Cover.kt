@@ -11,6 +11,7 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -59,7 +60,7 @@ private suspend fun PointerInputScope.detectCoverPlayPauseGestures(
       onPlayPause()
       return@awaitEachGesture
     }
-    awaitSecondCoverTap(first.uptimeMillis) ?: return@awaitEachGesture
+    if (awaitSecondCoverTap(first.uptimeMillis) == null) return@awaitEachGesture
     onPlayPause()
   }
 }
@@ -75,13 +76,14 @@ private suspend fun AwaitPointerEventScope.awaitCoverTap(): CoverTap? {
 
 private suspend fun AwaitPointerEventScope.awaitSecondCoverTap(
   firstUpUptime: Long,
-): CoverTap? = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) {
+): CoverTap? {
   val minUptime = firstUpUptime + viewConfiguration.doubleTapMinTimeMillis
-  while (true) {
-    val event = awaitPointerEvent()
-    val down = event.changes.firstOrNull { it.changedToDown() } ?: continue
-    if (down.uptimeMillis < minUptime) continue
-    return@withTimeoutOrNull finishCoverTap(event)
+  return withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) {
+    var event: PointerEvent
+    do {
+      event = awaitPointerEvent()
+    } while (event.changes.none { it.changedToDown() && it.uptimeMillis >= minUptime })
+    finishCoverTap(event)
   }
 }
 
