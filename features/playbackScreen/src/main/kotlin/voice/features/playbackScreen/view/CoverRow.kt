@@ -25,7 +25,7 @@ internal fun CoverRow(
   modifier: Modifier = Modifier,
 ) {
   Box(modifier) {
-    Cover(bookId = bookId, onDoubleClick = onPlayClick, cover = cover)
+    Cover(bookId = bookId, onPlayPause = onPlayClick, cover = cover)
     when (sleepTimerState) {
       BookPlayViewState.SleepTimerViewState.Disabled -> {
       }
