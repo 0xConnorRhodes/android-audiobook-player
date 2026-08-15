@@ -1,8 +1,11 @@
 package voice.features.playbackScreen.view
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationEndReason
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
@@ -55,9 +58,11 @@ internal fun Cover(
   cover: String?,
 ) {
   var burstKey by remember { mutableIntStateOf(0) }
+  var coverPulseKey by remember { mutableIntStateOf(0) }
   var burstShowsPause by remember { mutableStateOf(false) }
   val overlayAlpha = remember { Animatable(0f) }
   val overlayScale = remember { Animatable(0.75f) }
+  val coverScale = remember { Animatable(1f) }
 
   LaunchedEffect(burstKey) {
     if (burstKey == 0) return@LaunchedEffect
@@ -85,13 +90,44 @@ internal fun Cover(
     }
   }
 
+  LaunchedEffect(coverPulseKey) {
+    if (coverPulseKey == 0) return@LaunchedEffect
+    coverScale.snapTo(1f)
+    val pressed = coverScale.animateTo(
+      targetValue = 0.92f,
+      animationSpec = tween(durationMillis = 80, easing = FastOutSlowInEasing),
+    )
+    if (pressed.endReason != AnimationEndReason.Finished) {
+      coverScale.snapTo(1f)
+      return@LaunchedEffect
+    }
+    val released = coverScale.animateTo(
+      targetValue = 1f,
+      animationSpec = spring(
+        dampingRatio = Spring.DampingRatioMediumBouncy,
+        stiffness = Spring.StiffnessMedium,
+      ),
+    )
+    if (released.endReason != AnimationEndReason.Finished) {
+      coverScale.snapTo(1f)
+    }
+  }
+
   Box(
     modifier = Modifier
       .fillMaxSize()
+      .graphicsLayer {
+        scaleX = coverScale.value
+        scaleY = coverScale.value
+      }
       .pointerInput(playing, onPlayPause) {
-        detectCoverPlayPauseGestures {
-          burstShowsPause = playing
-          burstKey += 1
+        detectCoverPlayPauseGestures { twoFinger ->
+          if (twoFinger) {
+            coverPulseKey += 1
+          } else {
+            burstShowsPause = playing
+            burstKey += 1
+          }
           onPlayPause()
         }
       }
@@ -140,16 +176,16 @@ private data class CoverTap(
 )
 
 private suspend fun PointerInputScope.detectCoverPlayPauseGestures(
-  onPlayPause: () -> Unit,
+  onPlayPause: (twoFinger: Boolean) -> Unit,
 ) {
   awaitEachGesture {
     val first = awaitCoverTap() ?: return@awaitEachGesture
     if (first.pointerCount >= 2) {
-      onPlayPause()
+      onPlayPause(true)
       return@awaitEachGesture
     }
     if (awaitSecondCoverTap(first.uptimeMillis) == null) return@awaitEachGesture
-    onPlayPause()
+    onPlayPause(false)
   }
 }
 
