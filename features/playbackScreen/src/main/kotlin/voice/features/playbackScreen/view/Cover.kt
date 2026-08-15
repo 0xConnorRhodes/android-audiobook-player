@@ -1,12 +1,33 @@
 package voice.features.playbackScreen.view
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.graphics.res.animatedVectorResource
+import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
+import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerId
@@ -18,6 +39,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import voice.core.data.BookId
 import voice.core.ui.sharedCoverElementModifier
@@ -27,23 +50,88 @@ import voice.core.ui.R as UiR
 @Composable
 internal fun Cover(
   bookId: BookId,
+  playing: Boolean,
   onPlayPause: () -> Unit,
   cover: String?,
 ) {
-  AsyncImage(
+  var burstKey by remember { mutableIntStateOf(0) }
+  var burstShowsPause by remember { mutableStateOf(false) }
+  val overlayAlpha = remember { Animatable(0f) }
+  val overlayScale = remember { Animatable(0.75f) }
+
+  LaunchedEffect(burstKey) {
+    if (burstKey == 0) return@LaunchedEffect
+    overlayAlpha.snapTo(0.95f)
+    overlayScale.snapTo(0.72f)
+    coroutineScope {
+      val scaleAnim = launch {
+        overlayScale.animateTo(
+          targetValue = 1.18f,
+          animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        )
+      }
+      val fadeAnim = launch {
+        overlayAlpha.animateTo(
+          targetValue = 0f,
+          animationSpec = tween(
+            durationMillis = 400,
+            delayMillis = 140,
+            easing = FastOutLinearInEasing,
+          ),
+        )
+      }
+      scaleAnim.join()
+      fadeAnim.join()
+    }
+  }
+
+  Box(
     modifier = Modifier
       .fillMaxSize()
-      .sharedCoverElementModifier(bookId)
-      .pointerInput(Unit) {
-        detectCoverPlayPauseGestures(onPlayPause)
+      .pointerInput(playing, onPlayPause) {
+        detectCoverPlayPauseGestures {
+          burstShowsPause = playing
+          burstKey += 1
+          onPlayPause()
+        }
       }
       .clip(RoundedCornerShape(20.dp)),
-    contentScale = ContentScale.Crop,
-    model = cover,
-    placeholder = painterResource(id = UiR.drawable.album_art),
-    error = painterResource(id = UiR.drawable.album_art),
-    contentDescription = stringResource(id = StringsR.string.cover_title),
-  )
+  ) {
+    AsyncImage(
+      modifier = Modifier
+        .fillMaxSize()
+        .sharedCoverElementModifier(bookId),
+      contentScale = ContentScale.Crop,
+      model = cover,
+      placeholder = painterResource(id = UiR.drawable.album_art),
+      error = painterResource(id = UiR.drawable.album_art),
+      contentDescription = stringResource(id = StringsR.string.cover_title),
+    )
+    Box(
+      modifier = Modifier
+        .align(Alignment.Center)
+        .size(88.dp)
+        .graphicsLayer {
+          alpha = overlayAlpha.value
+          scaleX = overlayScale.value
+          scaleY = overlayScale.value
+        }
+        .background(Color(0x99000000), CircleShape),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        modifier = Modifier.size(44.dp),
+        painter = rememberAnimatedVectorPainter(
+          animatedImageVector = AnimatedImageVector.animatedVectorResource(
+            id = UiR.drawable.avd_pause_to_play,
+          ),
+          atEnd = !burstShowsPause,
+        ),
+        contentDescription = null,
+        tint = Color.White,
+      )
+    }
+  }
 }
 
 private data class CoverTap(
