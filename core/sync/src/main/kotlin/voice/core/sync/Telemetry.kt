@@ -89,7 +89,10 @@ public class Telemetry(
   public fun installCrashHandler() {
     val previous = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-      runCatching { reportCrash(thread, throwable) }
+      try {
+        reportCrash(thread, throwable)
+      } catch (_: Exception) {
+      }
       previous?.uncaughtException(thread, throwable)
     }
   }
@@ -123,13 +126,14 @@ public class Telemetry(
     val doc = baseDoc("crash", Instant.now().toString(), payload).apply {
       put("_id", "crash-${System.currentTimeMillis()}-${newId()}")
     }
-    runCatching {
+    try {
       val f = File(filesDir, CRASH_FILE)
       f.parentFile?.mkdirs()
       f.writeText(doc.toString())
+    } catch (_: Exception) {
     }
     val id = doc.optString("_id")
-    runCatching { putDoc("$endpoint/${enc(id)}", doc) }
+    putDoc("$endpoint/${enc(id)}", doc)
     Log.e(TAG, "crash on ${thread.name}: $throwable")
   }
 
@@ -138,12 +142,14 @@ public class Telemetry(
     scope.launch {
       val f = File(dir, CRASH_FILE)
       if (!f.exists()) return@launch
-      runCatching {
+      try {
         val doc = JSONObject(f.readText())
         val id = doc.optString("_id", "crash-${newId()}")
         putDoc("$endpoint/${enc(id)}", doc)
+        f.delete()
+        return@launch
+      } catch (_: Exception) {
       }
-      runCatching { f.delete() }
     }
   }
 
@@ -303,6 +309,7 @@ public class Telemetry(
     }
   }
 
+  @IgnorableReturnValue
   private fun httpPost(url: String, doc: JSONObject): Int? {
     return try {
       val req = Request.Builder().url(url)
