@@ -77,15 +77,3 @@ class OnDeckViewModel(
     state.value = state.value.copy(message = null)
   }
 }
-
-internal fun List<OnDeckBook>.matching(query: String): List<OnDeckBook> {
-  val needle = query.trim()
-  if (needle.isEmpty()) return this
-  return filter { book ->
-    book.title.contains(needle, ignoreCase = true) ||
-      book.author.contains(needle, ignoreCase = true) ||
-      book.folderName.contains(needle, ignoreCase = true) ||
-      book.phoneName.contains(needle, ignoreCase = true) ||
-      (book.series?.name?.contains(needle, ignoreCase = true) == true)
-  }
-}

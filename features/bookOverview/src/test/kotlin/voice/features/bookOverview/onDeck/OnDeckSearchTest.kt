@@ -17,6 +17,14 @@ class OnDeckSearchTest {
       location = "server",
     ),
     OnDeckBook(
+      folderName = "2 Harborlight War",
+      phoneName = "Harborlight War",
+      title = "Harborlight War",
+      author = "Author Two",
+      series = OnDeckSeries(name = "The Harborlight Saga", place = 2),
+      location = "server",
+    ),
+    OnDeckBook(
       folderName = "Northbound",
       phoneName = "Northbound",
       title = "Northbound",
@@ -24,15 +32,82 @@ class OnDeckSearchTest {
       series = OnDeckSeries(name = "The Longshore Series", place = 12),
       location = "server",
     ),
+    OnDeckBook(
+      folderName = "Islandia",
+      phoneName = "Islandia",
+      title = "Islandia",
+      author = "Author Three",
+      location = "server",
+    ),
+    OnDeckBook(
+      folderName = "Viking Saga",
+      phoneName = "Viking Saga",
+      title = "Viking Saga",
+      author = "Unknown",
+      location = "server",
+    ),
   )
 
   @Test
-  fun `matches title author series and folder name`() {
-    assertEquals(listOf(books[0]), books.matching("harborlight"))
-    assertEquals(listOf(books[1]), books.matching("one"))
-    assertEquals(listOf(books[1]), books.matching("longshore"))
-    assertEquals(listOf(books[0]), books.matching("1 Harborlight"))
-    assertEquals(emptyList(), books.matching("nope"))
-    assertEquals(books, books.matching(" "))
+  fun `series name match returns whole series ordered first to last`() {
+    val entries = books.searchEntries("harborlight")
+
+    val series = entries.single() as OnDeckEntry.Series
+    assertEquals("The Harborlight Saga", series.name)
+    assertEquals(listOf("Harborlight Dawn", "Harborlight War"), series.books.map { it.title })
+  }
+
+  @Test
+  fun `series match has priority over title match`() {
+    val entries = books.searchEntries("saga")
+
+    assertEquals(2, entries.size)
+    val series = entries.first() as OnDeckEntry.Series
+    assertEquals("The Harborlight Saga", series.name)
+    assertEquals(listOf("Harborlight Dawn", "Harborlight War"), series.books.map { it.title })
+    val standalone = entries[1] as OnDeckEntry.Standalone
+    assertEquals("Viking Saga", standalone.book.title)
+  }
+
+  @Test
+  fun `title matches are grouped in series ordered first to last`() {
+    val entries = books.searchEntries("harborlight")
+
+    val series = entries.single() as OnDeckEntry.Series
+    assertEquals("The Harborlight Saga", series.name)
+    assertEquals(listOf("Harborlight Dawn", "Harborlight War"), series.books.map { it.title })
+  }
+
+  @Test
+  fun `author match is grouped in its series`() {
+    val entries = books.searchEntries("one")
+
+    val series = entries.single() as OnDeckEntry.Series
+    assertEquals("The Longshore Series", series.name)
+    assertEquals(listOf("Northbound"), series.books.map { it.title })
+  }
+
+  @Test
+  fun `folder name match is grouped in its series`() {
+    val entries = books.searchEntries("1 Harborlight")
+
+    val series = entries.single() as OnDeckEntry.Series
+    assertEquals("The Harborlight Saga", series.name)
+    assertEquals(listOf("Harborlight Dawn"), series.books.map { it.title })
+  }
+
+  @Test
+  fun `standalone title match is not grouped`() {
+    val entries = books.searchEntries("islandia")
+
+    val standalone = entries.single() as OnDeckEntry.Standalone
+    assertEquals("Islandia", standalone.book.title)
+  }
+
+  @Test
+  fun `blank and unmatched queries return empty`() {
+    assertEquals(emptyList(), books.searchEntries("nope"))
+    assertEquals(emptyList(), books.searchEntries(" "))
+    assertEquals(emptyList(), books.searchEntries(""))
   }
 }

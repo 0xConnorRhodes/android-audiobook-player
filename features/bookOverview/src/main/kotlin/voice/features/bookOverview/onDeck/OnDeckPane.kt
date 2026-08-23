@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -88,47 +89,21 @@ internal fun OnDeckPane(
             )
           }
         }
-        items(entries, key = { it.key }) { entry ->
-          when (entry) {
-            is OnDeckEntry.Series -> {
-              SeriesRow(
-                series = entry,
-                expanded = entry.name in expandedSeries,
-                onToggle = {
-                  expandedSeries = if (entry.name in expandedSeries) {
-                    expandedSeries - entry.name
-                  } else {
-                    expandedSeries + entry.name
-                  }
-                },
-              )
-              if (entry.name in expandedSeries) {
-                Column(Modifier.padding(start = 16.dp)) {
-                  entry.books.forEach { book ->
-                    OnDeckRow(
-                      book = book,
-                      coverUrl = coverUrl(book),
-                      apiKey = apiKey,
-                      pending = viewState.pendingFolder == book.folderName,
-                      enabled = viewState.pendingFolder == null,
-                      onSyncClick = { onSyncClick(book) },
-                    )
-                  }
-                }
-              }
+        entryItems(
+          entries = entries,
+          expandedSeries = expandedSeries,
+          onSeriesToggle = { name ->
+            expandedSeries = if (name in expandedSeries) {
+              expandedSeries - name
+            } else {
+              expandedSeries + name
             }
-            is OnDeckEntry.Standalone -> {
-              OnDeckRow(
-                book = entry.book,
-                coverUrl = coverUrl(entry.book),
-                apiKey = apiKey,
-                pending = viewState.pendingFolder == entry.book.folderName,
-                enabled = viewState.pendingFolder == null,
-                onSyncClick = { onSyncClick(entry.book) },
-              )
-            }
-          }
-        }
+          },
+          coverUrl = coverUrl,
+          apiKey = apiKey,
+          pendingFolder = viewState.pendingFolder,
+          onSyncClick = onSyncClick,
+        )
       }
     }
   }
@@ -144,7 +119,7 @@ internal fun OnDeckSearchContent(
   onQueryChange: (String) -> Unit,
   onSyncClick: (OnDeckBook) -> Unit,
 ) {
-  val filtered = remember(query, books) { books.matching(query) }
+  val entries = remember(query, books) { books.searchEntries(query) }
   if (query.isBlank()) {
     val authors = remember(books) {
       books.map { it.author }.filter { it.isNotBlank() }.distinct()
@@ -161,7 +136,7 @@ internal fun OnDeckSearchContent(
     }
     return
   }
-  if (filtered.isEmpty()) {
+  if (entries.isEmpty()) {
     Box(
       Modifier
         .padding(24.dp)
@@ -171,16 +146,70 @@ internal fun OnDeckSearchContent(
     }
     return
   }
+  var expandedSeries by remember(entries) {
+    mutableStateOf(entries.filterIsInstance<OnDeckEntry.Series>().map { it.name }.toSet())
+  }
   LazyColumn(modifier = Modifier.fillMaxSize()) {
-    items(filtered, key = { it.folderName }) { book ->
-      OnDeckRow(
-        book = book,
-        coverUrl = coverUrl(book),
-        apiKey = apiKey,
-        pending = pendingFolder == book.folderName,
-        enabled = pendingFolder == null,
-        onSyncClick = { onSyncClick(book) },
-      )
+    entryItems(
+      entries = entries,
+      expandedSeries = expandedSeries,
+      onSeriesToggle = { name ->
+        expandedSeries = if (name in expandedSeries) {
+          expandedSeries - name
+        } else {
+          expandedSeries + name
+        }
+      },
+      coverUrl = coverUrl,
+      apiKey = apiKey,
+      pendingFolder = pendingFolder,
+      onSyncClick = onSyncClick,
+    )
+  }
+}
+
+private fun LazyListScope.entryItems(
+  entries: List<OnDeckEntry>,
+  expandedSeries: Set<String>,
+  onSeriesToggle: (String) -> Unit,
+  coverUrl: (OnDeckBook) -> String?,
+  apiKey: String,
+  pendingFolder: String?,
+  onSyncClick: (OnDeckBook) -> Unit,
+) {
+  items(entries, key = { it.key }) { entry ->
+    when (entry) {
+      is OnDeckEntry.Series -> {
+        SeriesRow(
+          series = entry,
+          expanded = entry.name in expandedSeries,
+          onToggle = { onSeriesToggle(entry.name) },
+        )
+        if (entry.name in expandedSeries) {
+          Column(Modifier.padding(start = 16.dp)) {
+            entry.books.forEach { book ->
+              OnDeckRow(
+                book = book,
+                coverUrl = coverUrl(book),
+                apiKey = apiKey,
+                pending = pendingFolder == book.folderName,
+                enabled = pendingFolder == null,
+                onSyncClick = { onSyncClick(book) },
+              )
+            }
+          }
+        }
+      }
+      is OnDeckEntry.Standalone -> {
+        OnDeckRow(
+          book = entry.book,
+          coverUrl = coverUrl(entry.book),
+          apiKey = apiKey,
+          pending = pendingFolder == entry.book.folderName,
+          enabled = pendingFolder == null,
+          onSyncClick = { onSyncClick(entry.book),
+        )
+      }
     }
   }
 }

@@ -14,6 +14,22 @@ internal sealed interface OnDeckEntry {
   }
 }
 
+internal fun List<OnDeckBook>.searchEntries(query: String): List<OnDeckEntry> {
+  val needle = query.trim()
+  if (needle.isEmpty()) return emptyList()
+  val seriesMatches = filter { book ->
+    val name = book.series?.name?.trim()
+    !name.isNullOrEmpty() && name.contains(needle, ignoreCase = true)
+  }
+  val bookMatches = filter { book ->
+    book.title.contains(needle, ignoreCase = true) ||
+      book.author.contains(needle, ignoreCase = true) ||
+      book.folderName.contains(needle, ignoreCase = true) ||
+      book.phoneName.contains(needle, ignoreCase = true)
+  }
+  return seriesMatches.seriesEntries() + bookMatches.filterNot { it in seriesMatches }.seriesEntries()
+}
+
 internal fun List<OnDeckBook>.seriesEntries(): List<OnDeckEntry> {
   val displayNames = LinkedHashMap<String, String>()
   val grouped = LinkedHashMap<String, MutableList<OnDeckBook>>()
