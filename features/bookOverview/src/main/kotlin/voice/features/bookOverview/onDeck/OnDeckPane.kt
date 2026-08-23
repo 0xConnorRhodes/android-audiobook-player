@@ -207,7 +207,7 @@ private fun LazyListScope.entryItems(
           apiKey = apiKey,
           pending = pendingFolder == entry.book.folderName,
           enabled = pendingFolder == null,
-          onSyncClick = { onSyncClick(entry.book),
+          onSyncClick = { onSyncClick(entry.book) },
         )
       }
     }
