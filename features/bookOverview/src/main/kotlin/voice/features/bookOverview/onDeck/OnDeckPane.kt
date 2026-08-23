@@ -12,22 +12,29 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import voice.core.sync.OnDeckBook
+import voice.core.ui.icons.VoiceIcons
 import voice.core.strings.R as StringsR
 import voice.core.ui.R as UiR
 
@@ -70,6 +77,8 @@ internal fun OnDeckPane(
       }
     }
     else -> {
+      var expandedSeries by remember { mutableStateOf(setOf<String>()) }
+      val entries = remember(viewState.books) { viewState.books.seriesEntries() }
       LazyColumn(modifier = Modifier.fillMaxSize()) {
         if (viewState.error != null) {
           item {
@@ -79,15 +88,46 @@ internal fun OnDeckPane(
             )
           }
         }
-        items(viewState.books, key = { it.folderName }) { book ->
-          OnDeckRow(
-            book = book,
-            coverUrl = coverUrl(book),
-            apiKey = apiKey,
-            pending = viewState.pendingFolder == book.folderName,
-            enabled = viewState.pendingFolder == null,
-            onSyncClick = { onSyncClick(book) },
-          )
+        items(entries, key = { it.key }) { entry ->
+          when (entry) {
+            is OnDeckEntry.Series -> {
+              SeriesRow(
+                series = entry,
+                expanded = entry.name in expandedSeries,
+                onToggle = {
+                  expandedSeries = if (entry.name in expandedSeries) {
+                    expandedSeries - entry.name
+                  } else {
+                    expandedSeries + entry.name
+                  }
+                },
+              )
+              if (entry.name in expandedSeries) {
+                Column(Modifier.padding(start = 16.dp)) {
+                  entry.books.forEach { book ->
+                    OnDeckRow(
+                      book = book,
+                      coverUrl = coverUrl(book),
+                      apiKey = apiKey,
+                      pending = viewState.pendingFolder == book.folderName,
+                      enabled = viewState.pendingFolder == null,
+                      onSyncClick = { onSyncClick(book) },
+                    )
+                  }
+                }
+              }
+            }
+            is OnDeckEntry.Standalone -> {
+              OnDeckRow(
+                book = entry.book,
+                coverUrl = coverUrl(entry.book),
+                apiKey = apiKey,
+                pending = viewState.pendingFolder == entry.book.folderName,
+                enabled = viewState.pendingFolder == null,
+                onSyncClick = { onSyncClick(entry.book) },
+              )
+            }
+          }
         }
       }
     }
@@ -146,6 +186,48 @@ internal fun OnDeckSearchContent(
 }
 
 @Composable
+private fun SeriesRow(
+  series: OnDeckEntry.Series,
+  expanded: Boolean,
+  onToggle: () -> Unit,
+) {
+  val authors = remember(series) {
+    series.books.map { it.author }.filter { it.isNotBlank() }.distinct().joinToString(", ")
+  }
+  val subtitle = buildString {
+    if (authors.isNotEmpty()) append(authors)
+    if (isNotEmpty()) append(" · ")
+    append(
+      pluralStringResource(
+        StringsR.plurals.on_deck_series_book_count,
+        series.books.size,
+        series.books.size,
+      ),
+    )
+  }
+  ListItem(
+    headlineContent = { Text(series.name) },
+    supportingContent = { Text(subtitle) },
+    leadingContent = {
+      Icon(
+        imageVector = VoiceIcons.LibraryBooks,
+        contentDescription = null,
+      )
+    },
+    trailingContent = {
+      Icon(
+        imageVector = VoiceIcons.ChevronRight,
+        contentDescription = stringResource(StringsR.string.on_deck_series_toggle),
+        modifier = Modifier.rotate(if (expanded) 90f else 0f),
+      )
+    },
+    modifier = Modifier
+      .fillMaxWidth()
+      .clickable(onClick = onToggle),
+  )
+}
+
+@Composable
 private fun OnDeckRow(
   book: OnDeckBook,
   coverUrl: String?,
@@ -161,7 +243,10 @@ private fun OnDeckRow(
     if (!series?.name.isNullOrBlank()) {
       if (isNotEmpty()) append(" · ")
       append(series.name)
-      series.place?.let { append(" #$it") }
+      series.place?.let { place ->
+        append(" #")
+        append(if (place % 1.0 == 0.0) place.toInt().toString() else place.toString())
+      }
     }
   }
   ListItem(

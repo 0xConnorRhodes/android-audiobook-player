@@ -19,7 +19,7 @@ import voice.core.logging.api.Logger
 @Serializable
 public data class OnDeckSeries(
   val name: String? = null,
-  val place: Int? = null,
+  val place: Double? = null,
 )
 
 @Serializable

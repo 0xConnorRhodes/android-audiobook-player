@@ -133,6 +133,13 @@
     <string name="on_deck.search.empty">No matching on-deck books</string>
     <!-- Button that moves an on-deck book into the the file sync tool folder. -->
     <string name="on_deck.action.sync">Sync to phone</string>
+    <!-- Book count in an on-deck series header. -->
+    <plurals name="on_deck.series.book_count">
+        <item quantity="one">%d book</item>
+        <item quantity="other">%d books</item>
+    </plurals>
+    <!-- Accessibility label for expanding or collapsing an on-deck series. -->
+    <string name="on_deck.series.toggle">Show series books</string>
     <!-- Settings row summary for the on-deck catalog. -->
     <string name="settings.on_deck.summary">Switch to the On deck tab to choose which books the file sync tool copies to this phone</string>
     <!-- Title for screens and rows that manage audiobook folders. -->
