@@ -116,6 +116,10 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
 
   LaunchedEffect(Unit) {
     bookOverviewViewModel.attach()
+    // The catalog prefetch only runs on a true process start; a warm-process
+    // relaunch (swipe-away doesn't kill on OnePlus) would keep showing the
+    // previous snapshot. Re-fetch whenever the library screen is entered.
+    onDeckViewModel.refresh()
   }
   val viewState = bookOverviewViewModel.state()
 
