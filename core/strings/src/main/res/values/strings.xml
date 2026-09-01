@@ -133,6 +133,8 @@
     <string name="on_deck.search.empty">No matching on-deck books</string>
     <!-- Button that moves an on-deck book into the the file sync tool folder. -->
     <string name="on_deck.action.sync">Sync to phone</string>
+
+    <string name="on_deck.action.refresh">Refresh</string>
     <!-- Book count in an on-deck series header. -->
     <plurals name="on_deck.series.book_count">
         <item quantity="one">%d book</item>

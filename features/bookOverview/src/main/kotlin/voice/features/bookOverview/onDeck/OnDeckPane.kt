@@ -13,10 +13,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,8 +42,33 @@ import voice.core.ui.icons.VoiceIcons
 import voice.core.strings.R as StringsR
 import voice.core.ui.R as UiR
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun OnDeckPane(
+  viewState: OnDeckViewState,
+  coverUrl: (OnDeckBook) -> String?,
+  apiKey: String,
+  onRefreshClick: () -> Unit,
+  onSyncClick: (OnDeckBook) -> Unit,
+) {
+  PullToRefreshBox(
+    isRefreshing = viewState.refreshing,
+    onRefresh = onRefreshClick,
+    state = rememberPullToRefreshState(),
+    modifier = Modifier.fillMaxSize(),
+  ) {
+    OnDeckPaneContent(
+      viewState = viewState,
+      coverUrl = coverUrl,
+      apiKey = apiKey,
+      onRefreshClick = onRefreshClick,
+      onSyncClick = onSyncClick,
+    )
+  }
+}
+
+@Composable
+private fun OnDeckPaneContent(
   viewState: OnDeckViewState,
   coverUrl: (OnDeckBook) -> String?,
   apiKey: String,
@@ -69,12 +97,16 @@ internal fun OnDeckPane(
       }
     }
     viewState.books.isEmpty() -> {
-      Box(
+      Column(
         Modifier
           .padding(24.dp)
           .fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         Text(text = stringResource(StringsR.string.on_deck_empty))
+        TextButton(onClick = onRefreshClick) {
+          Text(text = stringResource(StringsR.string.on_deck_action_refresh))
+        }
       }
     }
     else -> {

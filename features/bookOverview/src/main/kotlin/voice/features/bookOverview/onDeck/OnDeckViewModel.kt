@@ -17,6 +17,7 @@ import voice.features.bookOverview.di.BookOverviewScope
 data class OnDeckViewState(
   val books: List<OnDeckBook> = emptyList(),
   val loading: Boolean = true,
+  val refreshing: Boolean = false,
   val error: String? = null,
   val pendingFolder: String? = null,
   val message: String? = null,
@@ -40,6 +41,11 @@ class OnDeckViewModel(
           loading = snap.loading,
           error = snap.error,
         )
+      }
+    }
+    scope.launch {
+      catalog.refreshing.collect { refreshing ->
+        state.value = state.value.copy(refreshing = refreshing)
       }
     }
   }

@@ -27,6 +27,11 @@ public class OnDeckCatalog(
   private val scope = MainScope(dispatcherProvider)
   private val mutex = Mutex()
 
+  private val _refreshing = MutableStateFlow(false)
+
+  /** True while a refresh is in flight (drives the pull-to-refresh spinner). */
+  public val refreshing: StateFlow<Boolean> = _refreshing
+
   public val snapshot: StateFlow<OnDeckCatalogSnapshot>
     field = MutableStateFlow(OnDeckCatalogSnapshot())
 
@@ -44,6 +49,7 @@ public class OnDeckCatalog(
       if (previous.books.isEmpty()) {
         snapshot.value = previous.copy(loading = true, error = null)
       }
+      _refreshing.value = true
       try {
         snapshot.value = OnDeckCatalogSnapshot(
           books = api.listOnDeck(),
@@ -56,6 +62,8 @@ public class OnDeckCatalog(
           loading = false,
           error = e.message ?: e::class.java.simpleName,
         )
+      } finally {
+        _refreshing.value = false
       }
     }
   }
