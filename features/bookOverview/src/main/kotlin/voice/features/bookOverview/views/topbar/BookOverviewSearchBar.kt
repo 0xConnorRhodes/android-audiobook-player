@@ -34,6 +34,7 @@ internal fun ColumnScope.BookOverviewSearchBar(
   onDeckCoverUrl: (OnDeckBook) -> String? = { null },
   onDeckApiKey: String = "",
   onDeckSyncClick: (OnDeckBook) -> Unit = {},
+  onDeckToggleNext: (OnDeckBook) -> Unit = {},
 ) {
   SearchBar(
     inputField = {
@@ -79,6 +80,7 @@ internal fun ColumnScope.BookOverviewSearchBar(
           pendingFolder = onDeckViewState.pendingFolder,
           onQueryChange = onQueryChange,
           onSyncClick = onDeckSyncClick,
+          onToggleNext = onDeckToggleNext,
         )
       } else {
         BookSearchContent(

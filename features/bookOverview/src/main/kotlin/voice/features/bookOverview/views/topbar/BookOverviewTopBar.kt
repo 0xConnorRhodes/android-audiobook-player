@@ -38,6 +38,7 @@ internal fun BookOverviewTopBar(
   onDeckCoverUrl: (OnDeckBook) -> String? = { null },
   onDeckApiKey: String = "",
   onDeckSyncClick: (OnDeckBook) -> Unit = {},
+  onDeckToggleNext: (OnDeckBook) -> Unit = {},
 ) {
   Column {
     val horizontalPadding by animateDpAsState(
@@ -60,6 +61,7 @@ internal fun BookOverviewTopBar(
       onDeckCoverUrl = onDeckCoverUrl,
       onDeckApiKey = onDeckApiKey,
       onDeckSyncClick = onDeckSyncClick,
+      onDeckToggleNext = onDeckToggleNext,
     )
     var showLoading by remember { mutableStateOf(false) }
     LaunchedEffect(viewState.isLoading) {

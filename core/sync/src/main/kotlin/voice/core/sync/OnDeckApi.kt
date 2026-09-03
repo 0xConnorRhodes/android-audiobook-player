@@ -31,6 +31,7 @@ public data class OnDeckBook(
   val series: OnDeckSeries? = null,
   val genre: String? = null,
   val location: String,
+  val next: Boolean = false,
   @SerialName("has_cover") val hasCover: Boolean = false,
   @SerialName("cover_url") val coverUrl: String? = null,
 )
@@ -38,6 +39,12 @@ public data class OnDeckBook(
 @Serializable
 private data class OnDeckListResponse(
   val books: List<OnDeckBook> = emptyList(),
+)
+
+@Serializable
+private data class NextBody(
+  @SerialName("folder_name") val folderName: String,
+  val next: Boolean,
 )
 
 @Serializable
@@ -81,6 +88,17 @@ public class OnDeckApi(
       PhoneSyncBody(folderName = folderName, onPhone = onPhone),
     )
     post("/audiobooks/phone_sync", payload)
+  }
+
+  public suspend fun setNext(
+    folderName: String,
+    next: Boolean,
+  ) {
+    val payload = json.encodeToString(
+      NextBody.serializer(),
+      NextBody(folderName = folderName, next = next),
+    )
+    post("/audiobooks/next", payload)
   }
 
   private suspend fun get(path: String): String = execute(

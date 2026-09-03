@@ -135,6 +135,12 @@
     <string name="on_deck.action.sync">Sync to phone</string>
 
     <string name="on_deck.action.refresh">Refresh</string>
+    <!-- Filter chip showing only books tagged as 'next' (read-shortlist). -->
+    <string name="on_deck.filter.next">Next</string>
+    <!-- Empty-state when the Next filter matches nothing. -->
+    <string name="on_deck.filter.next.empty">No books tagged as next. Long-press a book to tag it.</string>
+    <!-- Accessibility label for the 'next' tag indicator / long-press action. -->
+    <string name="on_deck.action.toggle_next">Tag as next</string>
     <!-- Book count in an on-deck series header. -->
     <plurals name="on_deck.series.book_count">
         <item quantity="one">%d book</item>

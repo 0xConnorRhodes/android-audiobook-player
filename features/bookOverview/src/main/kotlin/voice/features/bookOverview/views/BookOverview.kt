@@ -157,6 +157,7 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
     onDeckCoverUrl = onDeckViewModel::coverUrl,
     onDeckApiKey = onDeckViewModel.apiKey(),
     onDeckSyncClick = onDeckViewModel::syncToPhone,
+    onDeckToggleNext = onDeckViewModel::toggleNext,
     onDeckContent = {
       OnDeckPane(
         viewState = onDeckViewState,
@@ -164,6 +165,8 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
         apiKey = onDeckViewModel.apiKey(),
         onRefreshClick = onDeckViewModel::refresh,
         onSyncClick = onDeckViewModel::syncToPhone,
+        onNextFilterToggle = onDeckViewModel::toggleNextFilter,
+        onToggleNext = onDeckViewModel::toggleNext,
       )
     },
   )
@@ -244,6 +247,7 @@ internal fun BookOverview(
   onDeckCoverUrl: (OnDeckBook) -> String? = { null },
   onDeckApiKey: String = "",
   onDeckSyncClick: (OnDeckBook) -> Unit = {},
+  onDeckToggleNext: (OnDeckBook) -> Unit = {},
   onDeckContent: @Composable () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
@@ -280,6 +284,7 @@ internal fun BookOverview(
         onDeckCoverUrl = onDeckCoverUrl,
         onDeckApiKey = onDeckApiKey,
         onDeckSyncClick = onDeckSyncClick,
+        onDeckToggleNext = onDeckToggleNext,
       )
     },
     floatingActionButton = {

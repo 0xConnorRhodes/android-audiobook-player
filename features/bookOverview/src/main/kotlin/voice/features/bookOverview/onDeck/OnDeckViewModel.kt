@@ -21,6 +21,7 @@ data class OnDeckViewState(
   val error: String? = null,
   val pendingFolder: String? = null,
   val message: String? = null,
+  val nextOnly: Boolean = false,
 )
 
 @SingleIn(BookOverviewScope::class)
@@ -56,6 +57,28 @@ class OnDeckViewModel(
 
   fun refresh() {
     catalog.refresh()
+  }
+
+  fun toggleNextFilter() {
+    state.value = state.value.copy(nextOnly = !state.value.nextOnly)
+  }
+
+  fun toggleNext(book: OnDeckBook) {
+    val updated = book.copy(next = !book.next)
+    state.value = state.value.copy(
+      books = state.value.books.map { if (it == book) updated else it },
+    )
+    scope.launch {
+      try {
+        api.setNext(book.folderName, updated.next)
+      } catch (e: Exception) {
+        Logger.e(e, "Failed to toggle next for ${book.folderName}")
+        state.value = state.value.copy(
+          books = state.value.books.map { if (it == updated) book else it },
+          error = e.message ?: e::class.java.simpleName,
+        )
+      }
+    }
   }
 
   fun syncToPhone(book: OnDeckBook) {

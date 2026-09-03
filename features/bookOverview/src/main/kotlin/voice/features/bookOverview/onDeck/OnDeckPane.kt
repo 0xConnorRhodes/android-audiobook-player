@@ -1,8 +1,10 @@
 package voice.features.bookOverview.onDeck
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,8 +16,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -50,6 +54,8 @@ internal fun OnDeckPane(
   apiKey: String,
   onRefreshClick: () -> Unit,
   onSyncClick: (OnDeckBook) -> Unit,
+  onNextFilterToggle: () -> Unit,
+  onToggleNext: (OnDeckBook) -> Unit,
 ) {
   PullToRefreshBox(
     isRefreshing = viewState.refreshing,
@@ -63,6 +69,8 @@ internal fun OnDeckPane(
       apiKey = apiKey,
       onRefreshClick = onRefreshClick,
       onSyncClick = onSyncClick,
+      onNextFilterToggle = onNextFilterToggle,
+      onToggleNext = onToggleNext,
     )
   }
 }
@@ -74,6 +82,8 @@ private fun OnDeckPaneContent(
   apiKey: String,
   onRefreshClick: () -> Unit,
   onSyncClick: (OnDeckBook) -> Unit,
+  onNextFilterToggle: () -> Unit,
+  onToggleNext: (OnDeckBook) -> Unit,
 ) {
   when {
     viewState.loading && viewState.books.isEmpty() -> {
@@ -111,12 +121,34 @@ private fun OnDeckPaneContent(
     }
     else -> {
       var expandedSeries by remember { mutableStateOf(setOf<String>()) }
-      val entries = remember(viewState.books) { viewState.books.seriesEntries() }
+      val visibleBooks = if (viewState.nextOnly) {
+        viewState.books.filter { it.next }
+      } else {
+        viewState.books
+      }
+      val entries = remember(visibleBooks) { visibleBooks.seriesEntries() }
       LazyColumn(modifier = Modifier.fillMaxSize()) {
+        item(key = "next-filter") {
+          FilterChip(
+            selected = viewState.nextOnly,
+            onClick = onNextFilterToggle,
+            label = { Text(stringResource(StringsR.string.on_deck_filter_next)) },
+            leadingIcon = { Icon(imageVector = VoiceIcons.Tag, contentDescription = null) },
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+          )
+        }
         if (viewState.error != null) {
           item {
             Text(
               text = viewState.error,
+              modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+          }
+        }
+        if (visibleBooks.isEmpty()) {
+          item {
+            Text(
+              text = stringResource(StringsR.string.on_deck_filter_next_empty),
               modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
           }
@@ -135,6 +167,7 @@ private fun OnDeckPaneContent(
           apiKey = apiKey,
           pendingFolder = viewState.pendingFolder,
           onSyncClick = onSyncClick,
+          onToggleNext = onToggleNext,
         )
       }
     }
@@ -150,6 +183,7 @@ internal fun OnDeckSearchContent(
   pendingFolder: String?,
   onQueryChange: (String) -> Unit,
   onSyncClick: (OnDeckBook) -> Unit,
+  onToggleNext: (OnDeckBook) -> Unit,
 ) {
   val entries = remember(query, books) { books.searchEntries(query) }
   if (query.isBlank()) {
@@ -196,6 +230,7 @@ internal fun OnDeckSearchContent(
       apiKey = apiKey,
       pendingFolder = pendingFolder,
       onSyncClick = onSyncClick,
+      onToggleNext = onToggleNext,
     )
   }
 }
@@ -208,6 +243,7 @@ private fun LazyListScope.entryItems(
   apiKey: String,
   pendingFolder: String?,
   onSyncClick: (OnDeckBook) -> Unit,
+  onToggleNext: (OnDeckBook) -> Unit,
 ) {
   items(entries, key = { it.key }) { entry ->
     when (entry) {
@@ -227,6 +263,7 @@ private fun LazyListScope.entryItems(
                 pending = pendingFolder == book.folderName,
                 enabled = pendingFolder == null,
                 onSyncClick = { onSyncClick(book) },
+                onToggleNext = { onToggleNext(book) },
               )
             }
           }
@@ -240,6 +277,7 @@ private fun LazyListScope.entryItems(
           pending = pendingFolder == entry.book.folderName,
           enabled = pendingFolder == null,
           onSyncClick = { onSyncClick(entry.book) },
+          onToggleNext = { onToggleNext(entry.book) },
         )
       }
     }
@@ -296,6 +334,7 @@ private fun OnDeckRow(
   pending: Boolean,
   enabled: Boolean,
   onSyncClick: () -> Unit,
+  onToggleNext: () -> Unit,
 ) {
   val context = LocalContext.current
   val subtitle = buildString {
@@ -339,14 +378,29 @@ private fun OnDeckRow(
       )
     },
     trailingContent = {
-      if (pending) {
-        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-      } else {
-        Button(onClick = onSyncClick, enabled = enabled) {
-          Text(stringResource(StringsR.string.on_deck_action_sync))
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        if (book.next) {
+          Icon(
+            imageVector = VoiceIcons.Tag,
+            contentDescription = stringResource(StringsR.string.on_deck_action_toggle_next),
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(end = 8.dp),
+          )
+        }
+        if (pending) {
+          CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+        } else {
+          Button(onClick = onSyncClick, enabled = enabled) {
+            Text(stringResource(StringsR.string.on_deck_action_sync))
+          }
         }
       }
     },
-    modifier = Modifier.fillMaxWidth(),
+    modifier = Modifier
+      .fillMaxWidth()
+      .combinedClickable(
+        onClick = {},
+        onLongClick = onToggleNext,
+      ),
   )
 }

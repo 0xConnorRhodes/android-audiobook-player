@@ -11,6 +11,7 @@ class OnDeckEntriesTest {
     title: String,
     series: OnDeckSeries? = null,
     author: String = "Author",
+    next: Boolean = false,
   ) = OnDeckBook(
     folderName = title,
     phoneName = title,
@@ -18,7 +19,28 @@ class OnDeckEntriesTest {
     author = author,
     series = series,
     location = "server",
+    next = next,
   )
+
+  @Test
+  fun `next filter keeps only tagged books and regroups series`() {
+    val books = listOf(
+      book("Harborlight Dawn", OnDeckSeries(name = "The Harborlight Saga", place = 1), next = true),
+      book("Harborlight War", OnDeckSeries(name = "The Harborlight Saga", place = 2)),
+      book("Amsterdam"),
+      book("Tagged Standalone", next = true),
+    )
+
+    val entries = books.filter { it.next }.seriesEntries()
+
+    assertEquals(
+      listOf(
+        OnDeckEntry.Standalone(book("Tagged Standalone", next = true)).key,
+        OnDeckEntry.Series("The Harborlight Saga", listOf()).key,
+      ),
+      entries.map { it.key },
+    )
+  }
 
   @Test
   fun `groups by series name and sorts books by place first to last`() {
