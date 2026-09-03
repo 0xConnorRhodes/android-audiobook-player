@@ -204,6 +204,17 @@ public interface StoreModule {
       fileName = "featureFlagOverrides",
     )
   }
+
+  @Provides
+  @SingleIn(AppScope::class)
+  @NextTagsStore
+  private fun nextTags(factory: VoiceDataStoreFactory): DataStore<Map<String, Boolean>> {
+    return factory.create(
+      serializer = MapSerializer(String.serializer(), Boolean.serializer()),
+      defaultValue = emptyMap(),
+      fileName = "onDeckNextTags",
+    )
+  }
 }
 
 private class LegacyDarkThemeMigration(

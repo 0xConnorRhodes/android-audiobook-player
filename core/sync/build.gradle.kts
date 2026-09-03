@@ -16,4 +16,7 @@ dependencies {
   implementation(projects.core.logging.api)
   implementation(libs.okhttp)
   implementation(libs.serialization.json)
+  implementation(libs.datastore)
+
+  testImplementation(libs.bundles.testing.jvm)
 }

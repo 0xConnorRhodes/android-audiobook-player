@@ -4,14 +4,16 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import voice.core.common.DispatcherProvider
 import voice.core.common.MainScope
 import voice.core.logging.api.Logger
 import voice.core.sync.OnDeckApi
 import voice.core.sync.OnDeckBook
 import voice.core.sync.OnDeckCatalog
+import voice.core.sync.OnDeckNextQueue
 import voice.features.bookOverview.di.BookOverviewScope
 
 data class OnDeckViewState(
@@ -29,6 +31,7 @@ data class OnDeckViewState(
 class OnDeckViewModel(
   private val api: OnDeckApi,
   private val catalog: OnDeckCatalog,
+  private val nextQueue: OnDeckNextQueue,
   dispatcherProvider: DispatcherProvider,
 ) {
   private val scope = MainScope(dispatcherProvider)
@@ -37,11 +40,21 @@ class OnDeckViewModel(
   init {
     scope.launch {
       catalog.snapshot.collect { snap ->
-        state.value = state.value.copy(
-          books = snap.books,
-          loading = snap.loading,
-          error = snap.error,
-        )
+        nextQueue.reconcile(snap.books)
+      }
+    }
+    scope.launch {
+      combine(catalog.snapshot, nextQueue.pending) { snap, pending ->
+        snap.books.map { book ->
+          book.copy(next = pending[book.folderName] ?: book.next)
+        }
+      }.collect { books ->
+        state.value = state.value.copy(books = books)
+      }
+    }
+    scope.launch {
+      catalog.snapshot.collect { snap ->
+        state.value = state.value.copy(loading = snap.loading, error = snap.error)
       }
     }
     scope.launch {
@@ -57,6 +70,7 @@ class OnDeckViewModel(
 
   fun refresh() {
     catalog.refresh()
+    nextQueue.drain()
   }
 
   fun toggleNextFilter() {
@@ -64,21 +78,9 @@ class OnDeckViewModel(
   }
 
   fun toggleNext(book: OnDeckBook) {
-    val updated = book.copy(next = !book.next)
-    state.value = state.value.copy(
-      books = state.value.books.map { if (it == book) updated else it },
-    )
-    scope.launch {
-      try {
-        api.setNext(book.folderName, updated.next)
-      } catch (e: Exception) {
-        Logger.e(e, "Failed to toggle next for ${book.folderName}")
-        state.value = state.value.copy(
-          books = state.value.books.map { if (it == updated) book else it },
-          error = e.message ?: e::class.java.simpleName,
-        )
-      }
-    }
+    // book.next is the overlaid (offline-effective) value; the queue owns
+    // persistence and retrying the push when connectivity returns.
+    nextQueue.setNext(book.folderName, !book.next)
   }
 
   fun syncToPhone(book: OnDeckBook) {

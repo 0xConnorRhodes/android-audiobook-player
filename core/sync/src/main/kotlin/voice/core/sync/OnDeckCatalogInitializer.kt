@@ -10,9 +10,12 @@ import voice.core.initializer.AppInitializer
 @Inject
 public class OnDeckCatalogInitializer(
   private val catalog: OnDeckCatalog,
+  private val nextQueue: OnDeckNextQueue,
 ) : AppInitializer {
 
   override fun onAppStart(application: Application) {
     catalog.prefetch()
+    // Push next-tag toggles queued while the app was offline or killed.
+    nextQueue.drain()
   }
 }
