@@ -30,6 +30,12 @@ internal fun List<OnDeckBook>.searchEntries(query: String): List<OnDeckEntry> {
   return seriesMatches.seriesEntries() + bookMatches.filterNot { it in seriesMatches }.seriesEntries()
 }
 
+/** Flat book list for the Next filter — no series grouping, sorted by title. */
+internal fun List<OnDeckBook>.nextEntries(): List<OnDeckEntry> {
+  return sortedBy { it.title.lowercase() }
+    .map { OnDeckEntry.Standalone(it) }
+}
+
 internal fun List<OnDeckBook>.seriesEntries(): List<OnDeckEntry> {
   val displayNames = LinkedHashMap<String, String>()
   val grouped = LinkedHashMap<String, MutableList<OnDeckBook>>()

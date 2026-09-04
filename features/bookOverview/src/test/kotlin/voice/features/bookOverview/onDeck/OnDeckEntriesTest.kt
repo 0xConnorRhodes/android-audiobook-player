@@ -23,7 +23,7 @@ class OnDeckEntriesTest {
   )
 
   @Test
-  fun `next filter keeps only tagged books and regroups series`() {
+  fun `next filter yields a flat sorted list without series grouping`() {
     val books = listOf(
       book("Harborlight Dawn", OnDeckSeries(name = "The Harborlight Saga", place = 1), next = true),
       book("Harborlight War", OnDeckSeries(name = "The Harborlight Saga", place = 2)),
@@ -31,12 +31,12 @@ class OnDeckEntriesTest {
       book("Tagged Standalone", next = true),
     )
 
-    val entries = books.filter { it.next }.seriesEntries()
+    val entries = books.filter { it.next }.nextEntries()
 
     assertEquals(
       listOf(
+        OnDeckEntry.Standalone(book("Harborlight Dawn", OnDeckSeries(name = "The Harborlight Saga", place = 1), next = true)).key,
         OnDeckEntry.Standalone(book("Tagged Standalone", next = true)).key,
-        OnDeckEntry.Series("The Harborlight Saga", listOf()).key,
       ),
       entries.map { it.key },
     )

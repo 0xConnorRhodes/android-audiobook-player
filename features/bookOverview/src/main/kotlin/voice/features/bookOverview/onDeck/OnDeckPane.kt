@@ -126,7 +126,9 @@ private fun OnDeckPaneContent(
       } else {
         viewState.books
       }
-      val entries = remember(visibleBooks) { visibleBooks.seriesEntries() }
+      val entries = remember(visibleBooks, viewState.nextOnly) {
+        if (viewState.nextOnly) visibleBooks.nextEntries() else visibleBooks.seriesEntries()
+      }
       LazyColumn(modifier = Modifier.fillMaxSize()) {
         item(key = "next-filter") {
           FilterChip(
