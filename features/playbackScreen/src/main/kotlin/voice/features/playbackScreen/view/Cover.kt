@@ -137,7 +137,7 @@ internal fun Cover(
       modifier = Modifier
         .fillMaxSize()
         .sharedCoverElementModifier(bookId),
-      contentScale = ContentScale.Crop,
+      contentScale = ContentScale.Fit,
       model = cover,
       placeholder = painterResource(id = UiR.drawable.album_art),
       error = painterResource(id = UiR.drawable.album_art),
