@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +61,6 @@ internal fun SpeedRow(
           .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(stringResource(id = R.string.playback_speed_title))
         var localValue by remember { mutableFloatStateOf(speed) }
         val interactionSource = remember { MutableInteractionSource() }
         val dragging by interactionSource.collectIsDraggedAsState()
@@ -72,7 +72,7 @@ internal fun SpeedRow(
         Slider(
           modifier = Modifier
             .weight(1F)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 12.dp),
           interactionSource = interactionSource,
           steps = steps,
           valueRange = valueRange,
@@ -86,7 +86,11 @@ internal fun SpeedRow(
             onSpeedChange(it)
           },
         )
-        Text(speedFormatter.format(if (dragging) localValue else speed))
+        Text(
+          text = speedFormatter.format(if (dragging) localValue else speed),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.width(48.dp),
+        )
       }
     }
   }
