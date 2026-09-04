@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import voice.core.data.BookId
@@ -28,8 +32,10 @@ internal fun BookPlayContent(
   onSkipToNext: () -> Unit,
   onSkipToPrevious: () -> Unit,
   onCurrentChapterClick: () -> Unit,
+  onSpeedChange: (Float) -> Unit,
   useLandscapeLayout: Boolean,
 ) {
+  var speedExpanded by remember { mutableStateOf(false) }
   if (useLandscapeLayout) {
     Row(Modifier.padding(contentPadding)) {
       CoverRow(
@@ -73,6 +79,14 @@ internal fun BookPlayContent(
           onRewindClick = onRewindClick,
           onFastForwardClick = onFastForwardClick,
         )
+        Spacer(modifier = Modifier.size(16.dp))
+        SpeedRow(
+          speed = viewState.playbackSpeed,
+          expanded = speedExpanded,
+          onToggle = { speedExpanded = !speedExpanded },
+          onSpeedChange = onSpeedChange,
+          modifier = Modifier.fillMaxWidth(),
+        )
       }
     }
   } else {
@@ -87,6 +101,13 @@ internal fun BookPlayContent(
           .fillMaxWidth()
           .weight(1F)
           .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+      )
+      SpeedRow(
+        speed = viewState.playbackSpeed,
+        expanded = speedExpanded,
+        onToggle = { speedExpanded = !speedExpanded },
+        onSpeedChange = onSpeedChange,
+        modifier = Modifier.fillMaxWidth(),
       )
       viewState.chapterName?.let { chapterName ->
         Spacer(modifier = Modifier.size(16.dp))

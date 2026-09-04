@@ -68,7 +68,7 @@ fun BookPlayScreen(bookId: BookId) {
     onSkipSilenceClick = viewModel::toggleSkipSilence,
     onSleepTimerClick = viewModel::toggleSleepTimer,
     onVolumeBoostClick = viewModel::onVolumeGainIconClick,
-    onSpeedChangeClick = viewModel::onPlaybackSpeedIconClick,
+    onSpeedChange = viewModel::onPlaybackSpeedChanged,
     onCloseClick = viewModel::onCloseClick,
     onSkipToNext = viewModel::next,
     onSkipToPrevious = viewModel::previous,
@@ -78,9 +78,6 @@ fun BookPlayScreen(bookId: BookId) {
   )
   if (dialogState != null) {
     when (dialogState) {
-      is BookPlayDialogViewState.SpeedDialog -> {
-        SpeedDialog(dialogState, viewModel)
-      }
       is BookPlayDialogViewState.VolumeGainDialog -> {
         VolumeGainDialog(dialogState, viewModel)
       }

@@ -139,6 +139,7 @@ class BookPlayViewModel(
       bookDuration = book.duration.milliseconds,
       cover = book.content.coverUrl,
       skipSilence = book.content.skipSilence,
+      playbackSpeed = book.content.playbackSpeed,
     )
   }
 
@@ -157,6 +158,7 @@ class BookPlayViewModel(
       bookDuration = 14.hours + 27.minutes,
       cover = book.coverUrl,
       skipSilence = false,
+      playbackSpeed = 1F,
     )
   }
 
@@ -220,7 +222,6 @@ class BookPlayViewModel(
   }
 
   fun onPlaybackSpeedChanged(speed: Float) {
-    dialogState.value = BookPlayDialogViewState.SpeedDialog(speed)
     player.setSpeed(speed)
   }
 
@@ -294,13 +295,6 @@ class BookPlayViewModel(
           }
         }
       }
-    }
-  }
-
-  fun onPlaybackSpeedIconClick() {
-    scope.launch {
-      val playbackSpeed = currentBook()?.content?.playbackSpeed ?: return@launch
-      dialogState.value = BookPlayDialogViewState.SpeedDialog(playbackSpeed)
     }
   }
 
