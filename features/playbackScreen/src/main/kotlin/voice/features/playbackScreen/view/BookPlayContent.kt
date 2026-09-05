@@ -34,6 +34,7 @@ internal fun BookPlayContent(
   onCurrentChapterClick: () -> Unit,
   onSpeedChange: (Float) -> Unit,
   useLandscapeLayout: Boolean,
+  clipSheet: @Composable () -> Unit = {},
 ) {
   var speedExpanded by remember { mutableStateOf(false) }
   if (useLandscapeLayout) {
@@ -87,6 +88,7 @@ internal fun BookPlayContent(
           onSpeedChange = onSpeedChange,
           modifier = Modifier.fillMaxWidth(),
         )
+        clipSheet()
       }
     }
   } else {
@@ -135,6 +137,7 @@ internal fun BookPlayContent(
         onFastForwardClick = onFastForwardClick,
       )
       Spacer(modifier = Modifier.size(24.dp))
+      clipSheet()
     }
   }
 }

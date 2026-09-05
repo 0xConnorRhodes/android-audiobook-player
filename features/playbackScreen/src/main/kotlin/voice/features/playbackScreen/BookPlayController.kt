@@ -5,6 +5,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
@@ -17,6 +18,11 @@ import dev.zacsweers.metro.IntoSet
 import dev.zacsweers.metro.Provides
 import voice.core.common.rootGraphAs
 import voice.core.data.BookId
+import voice.features.playbackScreen.clip.ClipDialogViewState
+import voice.features.playbackScreen.clip.ClipViewEffect
+import voice.features.playbackScreen.clip.ClipViewModel
+import voice.features.playbackScreen.clip.ClipBookmarkPickerDialog
+import voice.features.playbackScreen.clip.SaveClipDialog
 import voice.features.playbackScreen.view.BookPlayView
 import voice.features.sleepTimer.SleepTimerDialog
 import voice.navigation.Destination
@@ -30,13 +36,21 @@ fun BookPlayScreen(bookId: BookId) {
       .bookPlayViewModelFactory
       .create(bookId)
   }
+  val clipViewModel = retain("clip-${bookId.value}") {
+    rootGraphAs<BookPlayGraph>()
+      .clipViewModelFactory
+      .create(bookId)
+  }
   val snackbarHostState = remember { SnackbarHostState() }
   val dialogState = viewModel.dialogState.value
+  val clipDialogState = clipViewModel.dialogState.value
   val viewState = viewModel.viewState()
     ?: return
   val bookmarkAddedMessage = stringResource(StringsR.string.bookmark_added_snackbar)
   val batteryOptimizationMessage = stringResource(StringsR.string.playback_battery_optimization_rationale)
   val batteryOptimizationAction = stringResource(StringsR.string.playback_battery_optimization_action)
+  val clipSavedMessage = stringResource(StringsR.string.clip_saved_snackbar)
+  val clipSaveFailedMessage = stringResource(StringsR.string.clip_save_failed_snackbar)
   LaunchedEffect(viewModel) {
     viewModel.viewEffects.collect { viewEffect ->
       when (viewEffect) {
@@ -56,6 +70,17 @@ fun BookPlayScreen(bookId: BookId) {
       }
     }
   }
+  LaunchedEffect(clipViewModel) {
+    clipViewModel.viewEffects.collect { viewEffect ->
+      when (viewEffect) {
+        ClipViewEffect.Saved -> snackbarHostState.showSnackbar(message = clipSavedMessage)
+        ClipViewEffect.SaveFailed -> snackbarHostState.showSnackbar(message = clipSaveFailedMessage)
+      }
+    }
+  }
+  DisposableEffect(clipViewModel) {
+    onDispose { clipViewModel.onScreenDisposed() }
+  }
   BookPlayView(
     viewState,
     bookId = bookId,
@@ -65,6 +90,19 @@ fun BookPlayScreen(bookId: BookId) {
     onSeek = viewModel::seekTo,
     onBookmarkClick = viewModel::onBookmarkClick,
     onBookmarkLongClick = viewModel::onBookmarkLongClick,
+    onClipClick = clipViewModel::toggleClipMode,
+    clipViewState = clipViewModel.clipState.value,
+    onSetClipStartFromCurrent = clipViewModel::setStartFromCurrentPosition,
+    onSetClipEndFromCurrent = clipViewModel::setEndFromCurrentPosition,
+    onAdjustClipStart = clipViewModel::adjustStart,
+    onAdjustClipEnd = clipViewModel::adjustEnd,
+    onOpenClipStartBookmarkPicker = clipViewModel::openStartBookmarkPicker,
+    onOpenClipEndBookmarkPicker = clipViewModel::openEndBookmarkPicker,
+    onClipPreview = clipViewModel::preview,
+    onClipStopPreview = clipViewModel::stopPreview,
+    onClipPreviewSpeedSelected = clipViewModel::setPreviewSpeed,
+    onClipSave = clipViewModel::openSaveDialog,
+    onClipClose = clipViewModel::close,
     onSkipSilenceClick = viewModel::toggleSkipSilence,
     onSleepTimerClick = viewModel::toggleSleepTimer,
     onVolumeBoostClick = viewModel::onVolumeGainIconClick,
@@ -96,11 +134,29 @@ fun BookPlayScreen(bookId: BookId) {
       }
     }
   }
+  when (clipDialogState) {
+    ClipDialogViewState.None -> Unit
+    is ClipDialogViewState.PickBookmark -> {
+      ClipBookmarkPickerDialog(
+        dialogState = clipDialogState,
+        onPick = clipViewModel::setFromBookmark,
+        onDismiss = clipViewModel::dismissDialog,
+      )
+    }
+    is ClipDialogViewState.Save -> {
+      SaveClipDialog(
+        dialogState = clipDialogState,
+        onSave = clipViewModel::saveClip,
+        onDismiss = clipViewModel::dismissDialog,
+      )
+    }
+  }
 }
 
 @ContributesTo(AppScope::class)
 interface BookPlayGraph {
   val bookPlayViewModelFactory: BookPlayViewModel.Factory
+  val clipViewModelFactory: ClipViewModel.Factory
 }
 
 @ContributesTo(AppScope::class)

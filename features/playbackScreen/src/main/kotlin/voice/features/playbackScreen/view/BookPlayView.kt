@@ -11,6 +11,8 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import voice.core.data.BookId
 import voice.core.ui.VoiceTheme
 import voice.features.playbackScreen.BookPlayViewState
+import voice.features.playbackScreen.clip.ClipSheet
+import voice.features.playbackScreen.clip.ClipViewState
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
@@ -26,6 +28,19 @@ internal fun BookPlayView(
   onSleepTimerClick: () -> Unit,
   onBookmarkClick: () -> Unit,
   onBookmarkLongClick: () -> Unit,
+  onClipClick: () -> Unit,
+  clipViewState: ClipViewState?,
+  onSetClipStartFromCurrent: () -> Unit,
+  onSetClipEndFromCurrent: () -> Unit,
+  onAdjustClipStart: (Long) -> Unit,
+  onAdjustClipEnd: (Long) -> Unit,
+  onOpenClipStartBookmarkPicker: () -> Unit,
+  onOpenClipEndBookmarkPicker: () -> Unit,
+  onClipPreview: () -> Unit,
+  onClipStopPreview: () -> Unit,
+  onClipPreviewSpeedSelected: (Float) -> Unit,
+  onClipSave: () -> Unit,
+  onClipClose: () -> Unit,
   onSpeedChange: (Float) -> Unit,
   onSkipSilenceClick: () -> Unit,
   onVolumeBoostClick: () -> Unit,
@@ -45,6 +60,7 @@ internal fun BookPlayView(
         onSleepTimerClick = onSleepTimerClick,
         onBookmarkClick = onBookmarkClick,
         onBookmarkLongClick = onBookmarkLongClick,
+        onClipClick = onClipClick,
         onSkipSilenceClick = onSkipSilenceClick,
         onVolumeBoostClick = onVolumeBoostClick,
         onCloseClick = onCloseClick,
@@ -65,6 +81,24 @@ internal fun BookPlayView(
         onCurrentChapterClick = onCurrentChapterClick,
         onSpeedChange = onSpeedChange,
         useLandscapeLayout = useLandscapeLayout,
+        clipSheet = {
+          clipViewState?.let { state ->
+            ClipSheet(
+              viewState = state,
+              onSetStartFromCurrent = onSetClipStartFromCurrent,
+              onSetEndFromCurrent = onSetClipEndFromCurrent,
+              onAdjustStart = onAdjustClipStart,
+              onAdjustEnd = onAdjustClipEnd,
+              onOpenStartBookmarkPicker = onOpenClipStartBookmarkPicker,
+              onOpenEndBookmarkPicker = onOpenClipEndBookmarkPicker,
+              onPreview = onClipPreview,
+              onStopPreview = onClipStopPreview,
+              onPreviewSpeedSelected = onClipPreviewSpeedSelected,
+              onSave = onClipSave,
+              onClose = onClipClose,
+            )
+          }
+        },
       )
     },
   )
@@ -87,6 +121,19 @@ private fun BookPlayPreview(
       onSleepTimerClick = {},
       onBookmarkClick = {},
       onBookmarkLongClick = {},
+      onClipClick = {},
+      clipViewState = null,
+      onSetClipStartFromCurrent = {},
+      onSetClipEndFromCurrent = {},
+      onAdjustClipStart = {},
+      onAdjustClipEnd = {},
+      onOpenClipStartBookmarkPicker = {},
+      onOpenClipEndBookmarkPicker = {},
+      onClipPreview = {},
+      onClipStopPreview = {},
+      onClipPreviewSpeedSelected = {},
+      onClipSave = {},
+      onClipClose = {},
       onSpeedChange = {},
       onSkipSilenceClick = {},
       onVolumeBoostClick = {},

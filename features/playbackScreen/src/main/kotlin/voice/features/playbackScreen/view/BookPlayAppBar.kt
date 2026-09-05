@@ -26,6 +26,7 @@ internal fun BookPlayAppBar(
   onSleepTimerClick: () -> Unit,
   onBookmarkClick: () -> Unit,
   onBookmarkLongClick: () -> Unit,
+  onClipClick: () -> Unit,
   onSkipSilenceClick: () -> Unit,
   onVolumeBoostClick: () -> Unit,
   onCloseClick: () -> Unit,
@@ -57,6 +58,12 @@ internal fun BookPlayAppBar(
       Icon(
         imageVector = VoiceIcons.CollectionsBookmark,
         contentDescription = stringResource(id = R.string.bookmark_title),
+      )
+    }
+    IconButton(onClick = onClipClick) {
+      Icon(
+        imageVector = VoiceIcons.ContentCut,
+        contentDescription = stringResource(id = R.string.clip_action_open),
       )
     }
     OverflowMenu(

@@ -1,0 +1,110 @@
+package voice.features.playbackScreen.clip
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.media3.common.MediaItem
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Transformer
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.guava.asDeferred
+import kotlinx.coroutines.withContext
+import voice.core.logging.api.Logger
+import java.io.File
+import java.io.IOException
+
+fun interface ClipExporter {
+  /**
+   * Exports the audio between [startMs] and [endMs] of [sourceUri] as a new audio
+   * file named [fileName] inside [folderUri] (a SAF tree uri) and returns the uri
+   * of the created document.
+   */
+  suspend fun export(
+    sourceUri: Uri,
+    startMs: Long,
+    endMs: Long,
+    folderUri: Uri,
+    fileName: String,
+  ): Uri
+}
+
+@ContributesBinding(AppScope::class)
+@Inject
+class TransformerClipExporter(
+  private val context: Context,
+) : ClipExporter {
+
+  override suspend fun export(
+    sourceUri: Uri,
+    startMs: Long,
+    endMs: Long,
+    folderUri: Uri,
+    fileName: String,
+  ): Uri {
+    val cacheFile = File(context.cacheDir, "clip_export_${System.currentTimeMillis()}.m4a")
+    val transformer = Transformer.Builder(context).build()
+    try {
+      val mediaItem = MediaItem.Builder()
+        .setUri(sourceUri)
+        .setClippingConfiguration(
+          MediaItem.ClippingConfiguration.Builder()
+            .setStartPositionMs(startMs)
+            .setEndPositionMs(endMs)
+            .build(),
+        )
+        .build()
+      val editedMediaItem = EditedMediaItem.Builder(mediaItem)
+        .setRemoveVideo(true)
+        .build()
+      try {
+        transformer.start(editedMediaItem, cacheFile.absolutePath).asDeferred().await()
+      } catch (e: CancellationException) {
+        transformer.cancel()
+        throw e
+      }
+      return withContext(Dispatchers.IO) {
+        copyIntoFolder(cacheFile, folderUri, fileName)
+      }
+    } finally {
+      if (!cacheFile.delete()) {
+        Logger.w("Could not delete clip temp file ${cacheFile.absolutePath}")
+      }
+    }
+  }
+
+  private fun copyIntoFolder(
+    cacheFile: File,
+    folderUri: Uri,
+    fileName: String,
+  ): Uri {
+    val treeDocumentUri = DocumentsContract.buildDocumentUriUsingTree(
+      folderUri,
+      DocumentsContract.getTreeDocumentId(folderUri),
+    )
+    val name = if (fileName.endsWith(FILE_EXTENSION)) fileName else fileName + FILE_EXTENSION
+    val documentUri = DocumentsContract.createDocument(
+      context.contentResolver,
+      treeDocumentUri,
+      MIME_TYPE,
+      name,
+    ) ?: throw IOException("Could not create document in $folderUri")
+    context.contentResolver.openOutputStream(documentUri, "w")?.use { output ->
+      cacheFile.inputStream().use { input ->
+        input.copyTo(output)
+      }
+    } ?: run {
+      context.contentResolver.delete(documentUri, null, null)
+      throw IOException("Could not open output stream for $documentUri")
+    }
+    return documentUri
+  }
+
+  private companion object {
+    const val FILE_EXTENSION = ".m4a"
+    const val MIME_TYPE = "audio/mp4"
+  }
+}

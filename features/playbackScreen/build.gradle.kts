@@ -18,6 +18,9 @@ dependencies {
   implementation(libs.coil)
   implementation(libs.androidxCore)
   implementation(libs.navigation3.ui)
+  implementation(libs.coroutines.guava)
+  implementation(libs.media3.transformer)
+  implementation(projects.core.documentfile)
 
   testImplementation(libs.molecule)
   testImplementation(libs.turbine)

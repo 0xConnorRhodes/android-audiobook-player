@@ -42,6 +42,46 @@
     <string name="bookmark.edit.title">Edit bookmark</string>
     <!-- Title for bookmark screens and bookmark actions. -->
     <string name="bookmark.title">Bookmark</string>
+    <!-- Content description for the clip button in the playback screen. -->
+    <string name="clip.action.open">Clip</string>
+    <!-- Label for the end point of a clip. -->
+    <string name="clip.end.label">End</string>
+    <!-- Hint shown while the clip end point is not set yet. -->
+    <string name="clip.end.not_set">Set the end point</string>
+    <!-- Hint shown when the clip end point lies before the start point. -->
+    <string name="clip.end.after_start">End must be after start</string>
+    <!-- Label for picking a clip point from an existing bookmark. -->
+    <string name="clip.from.bookmark">From bookmark</string>
+    <!-- Label for the file-name field in the save-clip dialog. -->
+    <string name="clip.file_name.label">File name</string>
+    <!-- Header for the folder list in the save-clip dialog. -->
+    <string name="clip.folder.label">Folder</string>
+    <!-- Action to pick a folder not already managed by the app. -->
+    <string name="clip.folder.choose">Choose folder…</string>
+    <!-- Label for the length of the current clip selection. -->
+    <string name="clip.length.label">Length</string>
+    <!-- Snackbar shown when saving a clip failed. -->
+    <string name="clip.save_failed.snackbar">Could not save clip</string>
+    <!-- Snackbar shown after a clip was saved as its own audio file. -->
+    <string name="clip.saved.snackbar">Clip saved</string>
+    <!-- Confirm button in the save-clip dialog. -->
+    <string name="clip.save">Save</string>
+    <!-- Message shown when the bookmark picker for a clip point has no bookmarks. -->
+    <string name="clip.no_bookmarks">No bookmarks yet</string>
+    <!-- Action to start previewing the current clip selection. -->
+    <string name="clip.preview">Preview</string>
+    <!-- Action to stop a running clip preview. -->
+    <string name="clip.preview.stop">Stop preview</string>
+    <!-- Content description for the preview-speed selector. -->
+    <string name="clip.preview.speed">Preview speed</string>
+    <!-- Action to set a clip point to the current playback position. -->
+    <string name="clip.set.from_current">Use current position</string>
+    <!-- Hint shown while a clip is being written. -->
+    <string name="clip.saving">Saving clip…</string>
+    <!-- Label for the start point of a clip. -->
+    <string name="clip.start.label">Start</string>
+    <!-- Title for the clip sheet in the playback screen. -->
+    <string name="clip.title">Clip audio</string>
     <!-- Generic add action and content description. -->
     <string name="common.action.add">Add</string>
     <!-- Generic content description for closing the current screen or dialog. -->
