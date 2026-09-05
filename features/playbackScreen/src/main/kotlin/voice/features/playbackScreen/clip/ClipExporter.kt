@@ -4,18 +4,22 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.media3.common.MediaItem
+import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.guava.asDeferred
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import voice.core.logging.api.Logger
 import java.io.File
 import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 fun interface ClipExporter {
   /**
@@ -60,11 +64,24 @@ class TransformerClipExporter(
       val editedMediaItem = EditedMediaItem.Builder(mediaItem)
         .setRemoveVideo(true)
         .build()
-      try {
-        transformer.start(editedMediaItem, cacheFile.absolutePath).asDeferred().await()
-      } catch (e: CancellationException) {
-        transformer.cancel()
-        throw e
+      suspendCancellableCoroutine { cont ->
+        transformer.addListener(
+          object : Transformer.Listener {
+            override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+              cont.resume(Unit)
+            }
+
+            override fun onError(
+              composition: Composition,
+              exportResult: ExportResult,
+              exportException: ExportException,
+            ) {
+              cont.resumeWithException(exportException)
+            }
+          },
+        )
+        transformer.start(editedMediaItem, cacheFile.absolutePath)
+        cont.invokeOnCancellation { transformer.cancel() }
       }
       return withContext(Dispatchers.IO) {
         copyIntoFolder(cacheFile, folderUri, fileName)
