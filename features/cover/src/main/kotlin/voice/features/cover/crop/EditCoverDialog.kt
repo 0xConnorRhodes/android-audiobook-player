@@ -52,7 +52,12 @@ interface EditCoverDialogProvider {
   @IntoSet
   fun editCoverDialogNavEntryProvider(navigator: Navigator): NavEntryProvider<*> = NavEntryProvider<Destination.EditCover> { key ->
     NavEntry(key, metadata = DialogSceneStrategy.dialog()) {
-      EditCoverDialog(coverUri = key.cover, bookId = key.bookId, onDismiss = navigator::goBack)
+      EditCoverDialog(
+        coverUri = key.cover,
+        bookId = key.bookId,
+        onDismiss = navigator::goBack,
+        onSaved = { navigator.setRoot(Destination.BookOverview) },
+      )
     }
   }
 }
@@ -62,6 +67,7 @@ fun EditCoverDialog(
   coverUri: Uri,
   bookId: BookId,
   onDismiss: () -> Unit,
+  onSaved: () -> Unit,
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -125,8 +131,10 @@ fun EditCoverDialog(
               if (bitmap != null) {
                 rootGraphAs<EditCoverComponent>()
                   .coverSaver.save(bookId, bitmap)
+                onSaved()
+              } else {
+                onDismiss()
               }
-              onDismiss()
             }
           } else {
             onDismiss()

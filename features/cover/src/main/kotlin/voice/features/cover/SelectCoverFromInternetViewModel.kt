@@ -82,7 +82,8 @@ class SelectCoverFromInternetViewModel(
             val downloaded = coverDownloader.download(event.cover.image)
               ?: coverDownloader.download(event.cover.thumbnail)
             if (downloaded != null) {
-              navigator.goBack()
+              // Keep this screen on the back stack so cancelling the edit
+              // dialog returns here to pick another image.
               navigator.goTo(Destination.EditCover(bookId, downloaded.toUri()))
             }
           }
