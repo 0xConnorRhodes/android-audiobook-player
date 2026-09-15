@@ -5,6 +5,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -16,11 +18,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import java.text.DecimalFormat
+import voice.core.strings.R
+import voice.core.ui.icons.VoiceIcons
+
+/** Speed delta applied by the arrow buttons flanking the active speed tool. */
+private const val SPEED_STEP = 0.05F
+private const val MIN_SPEED = 0.5F
+private const val MAX_SPEED = 3.5F
+
+/** Identity of the speed tool in the [ToolRow]. Future tools get their own objects. */
+private object SpeedTool
 
 /**
- * Playback speed button shown below the cover art. An outlined button displays the
- * current speed; tapping toggles a persistent full-width slider.
+ * Playback speed tool shown below the cover art. Tapping the speed button
+ * toggles [expanded]: the speed button centers itself in the tool row with
+ * arrow buttons (± [SPEED_STEP]) growing in on either side, and a persistent
+ * full-width slider appears below the row.
  */
 @Composable
 internal fun SpeedRow(
@@ -35,11 +50,32 @@ internal fun SpeedRow(
     modifier = modifier,
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    OutlinedButton(onClick = onToggle) {
-      Text(
-        text = speedFormatter.format(speed),
-        style = MaterialTheme.typography.bodyLarge,
-      )
+    ToolRow(
+      items = listOf(SpeedTool),
+      active = if (expanded) SpeedTool else null,
+    ) { _, isActive ->
+      ToolCompanionVisibility(visible = isActive) {
+        IconButton(onClick = { onSpeedChange((speed - SPEED_STEP).coerceAtLeast(MIN_SPEED)) }) {
+          Icon(
+            imageVector = VoiceIcons.ChevronLeft,
+            contentDescription = stringResource(id = R.string.playback_speed_decrease),
+          )
+        }
+      }
+      OutlinedButton(onClick = onToggle) {
+        Text(
+          text = speedFormatter.format(speed),
+          style = MaterialTheme.typography.bodyLarge,
+        )
+      }
+      ToolCompanionVisibility(visible = isActive) {
+        IconButton(onClick = { onSpeedChange((speed + SPEED_STEP).coerceAtMost(MAX_SPEED)) }) {
+          Icon(
+            imageVector = VoiceIcons.ChevronRight,
+            contentDescription = stringResource(id = R.string.playback_speed_increase),
+          )
+        }
+      }
     }
     AnimatedVisibility(visible = expanded) {
       var localValue by remember { mutableFloatStateOf(speed) }
