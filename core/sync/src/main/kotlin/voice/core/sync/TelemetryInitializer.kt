@@ -20,6 +20,7 @@ public class TelemetryInitializer(
   override fun onAppStart(application: Application) {
     telemetry.attachCrashStore(application.filesDir)
     telemetry.installCrashHandler()
+    telemetry.installAnrWatcher()
     telemetry.flushPendingCrash()
     telemetry.ensureDb()
     val versionName = runCatching {

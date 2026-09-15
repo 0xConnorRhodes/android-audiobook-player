@@ -1,5 +1,7 @@
 package voice.core.sync
 
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -22,6 +24,7 @@ import java.io.File
 import java.security.SecureRandom
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -33,6 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * dedicated thread so playback / the 400ms-class position loop never share
  * Dispatchers.IO with a telemetry POST. Playback-state events still all land;
  * the hot [recordSyncPush] path stays in-memory and emits [sync_push_rollup].
+ * [installAnrWatcher] adds main-thread stall (`anr`) detection on top.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -45,6 +49,7 @@ public class Telemetry(
   private val queue = ConcurrentLinkedQueue<PendingEvent>()
   private val wake = Channel<Unit>(Channel.CONFLATED)
   private val workerStarted = AtomicBoolean(false)
+  private val anrWatcherStarted = AtomicBoolean(false)
 
   private val endpoint: String = "${config.couchUrl.trimEnd('/')}/$DB_NAME"
   private val auth: String = config.couchAuth
@@ -96,6 +101,79 @@ public class Telemetry(
       previous?.uncaughtException(thread, throwable)
     }
   }
+
+  /**
+   * Watchdog for main-thread stalls ("app isn't responding" / ANR). A daemon
+   * thread posts a latch to the main looper every [ANR_POLL_INTERVAL_MS]. If
+   * the post isn't processed in time AND the main thread is not parked in
+   * `MessageQueue.next` (idle, or process-frozen while cached — neither is a
+   * stall), the stall is recorded together with the main thread's stack. When
+   * the main thread recovers, one `anr` event is emitted with the blocked
+   * duration and the sampled stack, so repeated ANR dialogs can be diagnosed
+   * from telemetry.
+   */
+  public fun installAnrWatcher() {
+    if (!anrWatcherStarted.compareAndSet(false, true)) return
+    val mainHandler = Handler(Looper.getMainLooper())
+    Thread({
+      var stuckSinceMs = 0L
+      var stuckStack: String? = null
+      while (true) {
+        val latch = CountDownLatch(1)
+        mainHandler.post { latch.countDown() }
+        val responsive = latch.await(ANR_POLL_INTERVAL_MS, TimeUnit.MILLISECONDS)
+        val now = System.currentTimeMillis()
+        if (responsive) {
+          val blockedMs = now - stuckSinceMs
+          if (stuckSinceMs != 0L && blockedMs >= ANR_REPORT_THRESHOLD_MS) {
+            event(
+              "anr",
+              mapOf(
+                "blockedMs" to blockedMs,
+                "stack" to stuckStack,
+                "threads" to threadSnapshot(),
+              ),
+            )
+          }
+          stuckSinceMs = 0L
+          stuckStack = null
+        } else {
+          if (stuckSinceMs == 0L) {
+            val main = mainStackEntry()
+            val parkedIdle = main != null && main.value.any { it.className == "android.os.MessageQueue" }
+            if (!parkedIdle) {
+              stuckSinceMs = now
+              stuckStack = main?.value?.joinToString("\n") { "  at $it" } ?: "main thread not found"
+            }
+          }
+        }
+      }
+    }, "anr-watcher").apply {
+      isDaemon = true
+      priority = Thread.NORM_PRIORITY - 1
+      start()
+    }
+  }
+
+  private fun mainStackEntry(): Map.Entry<Thread, Array<StackTraceElement>>? =
+    Thread.getAllStackTraces().entries.firstOrNull { it.key.name == "main" }
+
+  /** One `name: state` line per thread; BLOCKED threads also get a short stack. */
+  private fun threadSnapshot(): String =
+    Thread.getAllStackTraces().entries
+      .joinToString("\n") { (thread, frames) ->
+        buildString {
+          append(thread.name)
+          append(": ")
+          append(thread.state)
+          if (thread.state == Thread.State.BLOCKED) {
+            frames.take(5).forEach {
+              append("\n  at ")
+              append(it)
+            }
+          }
+        }
+      }
 
   /** Create the DB if missing (idempotent; 412 if it already exists). */
   public fun ensureDb() {
@@ -355,6 +433,8 @@ public class Telemetry(
     const val CRASH_FILE = "last_crash.json"
     const val ROLLUP_INTERVAL_MS = 60_000L
     const val COALESCE_MS = 75L
+    const val ANR_POLL_INTERVAL_MS = 2_000L
+    const val ANR_REPORT_THRESHOLD_MS = 4_000L
     const val MAX_BATCH = 64
     const val EMPTY_BODY = ""
     val JSON = "application/json; charset=utf-8".toMediaType()
