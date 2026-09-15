@@ -2,6 +2,7 @@ package voice.core.sync
 
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -122,7 +123,8 @@ public class Telemetry(
         val latch = CountDownLatch(1)
         mainHandler.post { latch.countDown() }
         val responsive = latch.await(ANR_POLL_INTERVAL_MS, TimeUnit.MILLISECONDS)
-        val now = System.currentTimeMillis()
+        // Monotonic: a wall-clock jump mid-stall would corrupt blockedMs.
+        val now = SystemClock.elapsedRealtime()
         if (responsive) {
           val blockedMs = now - stuckSinceMs
           if (stuckSinceMs != 0L && blockedMs >= ANR_REPORT_THRESHOLD_MS) {
