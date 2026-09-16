@@ -52,7 +52,14 @@ internal fun <T> ToolRow(
         exit = scaleOut(targetScale = 0F, animationSpec = tween(TOOL_ANIMATION_MILLIS)) +
           fadeOut(tween(TOOL_ANIMATION_MILLIS)),
       ) {
-        itemContent(item, isActiveItem)
+        // AnimatedVisibility stacks its children in a Box — lay the tool and
+        // its companions out side by side explicitly.
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          itemContent(item, isActiveItem)
+        }
       }
     }
     Spacer(Modifier.weight(1F))
