@@ -6,7 +6,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -55,7 +55,7 @@ internal fun SpeedRow(
       active = if (expanded) SpeedTool else null,
     ) { _, isActive ->
       ToolCompanionVisibility(visible = isActive) {
-        IconButton(onClick = { onSpeedChange((speed - SPEED_STEP).coerceAtLeast(MIN_SPEED)) }) {
+        OutlinedIconButton(onClick = { onSpeedChange((speed - SPEED_STEP).coerceAtLeast(MIN_SPEED)) }) {
           Icon(
             imageVector = VoiceIcons.ChevronLeft,
             contentDescription = stringResource(id = R.string.playback_speed_decrease),
@@ -69,7 +69,7 @@ internal fun SpeedRow(
         )
       }
       ToolCompanionVisibility(visible = isActive) {
-        IconButton(onClick = { onSpeedChange((speed + SPEED_STEP).coerceAtMost(MAX_SPEED)) }) {
+        OutlinedIconButton(onClick = { onSpeedChange((speed + SPEED_STEP).coerceAtMost(MAX_SPEED)) }) {
           Icon(
             imageVector = VoiceIcons.ChevronRight,
             contentDescription = stringResource(id = R.string.playback_speed_increase),
