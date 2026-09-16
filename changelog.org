@@ -1,0 +1,22 @@
+* Speed tool row: center-on-activate with ±0.05x arrows
+<2026-09-15 Tue>
+
+Reworked the playback-speed control below the cover art into a tool row
+(`ToolRow.kt`). Tapping the speed button collapses the row to just that tool
+centered, grows chevron buttons in on either side (outlined circular style
+matching the speed button; ± 0.05x, clamped 0.5x–3.5x), and keeps the
+full-width slider underneath. Tapping the speed button again reverses it.
+
+Non-selected tools shrink to nothing while the selected one glides to center
+(the row is always centered between two equal weighted spacers), and
+companions grow from nothing via `ToolCompanionVisibility` — future tools
+appended to the row get the same activate/deactivate behavior for free.
+
+Fix along the way: `AnimatedVisibility` lays its content out in a Box, which
+stacked both chevrons on top of each other at the left edge; the tool and its
+companions now sit in an explicit `Row`. Add new string resources
+`playback.speed.decrease` / `playback.speed.increase` for content
+descriptions.
+
+Shipped as v73 (first build had the stacking bug), fixed on main for the
+next release.
