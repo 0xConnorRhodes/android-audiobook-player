@@ -1,10 +1,17 @@
 package voice.features.playbackScreen.view
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
@@ -50,22 +57,32 @@ internal fun BookPlayView(
   onCurrentChapterClick: () -> Unit,
   snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
+  // The speed menu expands into the title bar's room: while it is open the
+  // app bar slides up and away so the slider fits even in small
+  // (split-screen) windows instead of hiding behind the content below.
+  var speedExpanded by remember { mutableStateOf(false) }
   Scaffold(
     snackbarHost = {
       SnackbarHost(hostState = snackbarHostState)
     },
     topBar = {
-      BookPlayAppBar(
-        viewState = viewState,
-        onSleepTimerClick = onSleepTimerClick,
-        onBookmarkClick = onBookmarkClick,
-        onBookmarkLongClick = onBookmarkLongClick,
-        onClipClick = onClipClick,
-        onSkipSilenceClick = onSkipSilenceClick,
-        onVolumeBoostClick = onVolumeBoostClick,
-        onCloseClick = onCloseClick,
-        useLandscapeLayout = useLandscapeLayout,
-      )
+      AnimatedVisibility(
+        visible = !speedExpanded,
+        enter = expandVertically(expandFrom = Alignment.Top),
+        exit = shrinkVertically(shrinkTowards = Alignment.Top),
+      ) {
+        BookPlayAppBar(
+          viewState = viewState,
+          onSleepTimerClick = onSleepTimerClick,
+          onBookmarkClick = onBookmarkClick,
+          onBookmarkLongClick = onBookmarkLongClick,
+          onClipClick = onClipClick,
+          onSkipSilenceClick = onSkipSilenceClick,
+          onVolumeBoostClick = onVolumeBoostClick,
+          onCloseClick = onCloseClick,
+          useLandscapeLayout = useLandscapeLayout,
+        )
+      }
     },
     content = {
       BookPlayContent(
@@ -80,6 +97,8 @@ internal fun BookPlayView(
         onSkipToPrevious = onSkipToPrevious,
         onCurrentChapterClick = onCurrentChapterClick,
         onSpeedChange = onSpeedChange,
+        speedExpanded = speedExpanded,
+        onSpeedExpandedChange = { speedExpanded = it },
         useLandscapeLayout = useLandscapeLayout,
         clipSheet = {
           clipViewState?.let { state ->

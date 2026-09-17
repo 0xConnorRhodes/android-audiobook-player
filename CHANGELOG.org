@@ -1,12 +1,18 @@
-* Speed slider expands into the cover instead of pushing controls off screen
+* Speed menu expands into the title bar's room instead of hiding behind content
 <2026-09-17 Thu>
 
 In split-screen/small windows, expanding the speed slider grew the fixed
-stack below the cover until the play controls slid out of the window.
-Split the slider out of `SpeedRow` into `SpeedSlider` and, in portrait, host
-it inside the weighted cover region: expanding now shrinks the cover while
-the chapter row, seek bar, and play controls stay anchored to the bottom.
-In landscape the slider expands above the speed button.
+stack below the cover until the play controls slid out of the window; after
+hosting the slider in the cover region it instead hid behind the chapter
+row once the cover was exhausted. Now the whole app bar (book title)
+slides up and away while the speed menu is open, handing its height to the
+content so the slider is always visible; it slides back on collapse.
+
+Mechanics: `speedExpanded` hoisted from `BookPlayContent` into `BookPlayView`
+(wrapping `BookPlayAppBar` in `AnimatedVisibility`), and the slider split
+out of `SpeedRow` into `SpeedSlider`, hosted inside the weighted cover
+region in portrait (above the speed button; landscape expands above the
+button too). Bottom controls never move.
 
 * Speed tool row: center-on-activate with ±0.05x arrows
 <2026-09-15 Tue>
