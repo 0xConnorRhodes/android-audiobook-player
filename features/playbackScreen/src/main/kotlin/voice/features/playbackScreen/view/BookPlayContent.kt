@@ -81,6 +81,12 @@ internal fun BookPlayContent(
           onFastForwardClick = onFastForwardClick,
         )
         Spacer(modifier = Modifier.size(16.dp))
+        SpeedSlider(
+          speed = viewState.playbackSpeed,
+          expanded = speedExpanded,
+          onSpeedChange = onSpeedChange,
+          modifier = Modifier.fillMaxWidth(),
+        )
         SpeedRow(
           speed = viewState.playbackSpeed,
           expanded = speedExpanded,
@@ -92,18 +98,33 @@ internal fun BookPlayContent(
       }
     }
   } else {
+    // The slider lives inside the weighted cover region so that expanding it
+    // shrinks the cover instead of pushing the controls below out of small
+    // (split-screen) windows.
     Column(Modifier.padding(contentPadding)) {
-      CoverRow(
-        bookId = bookId,
-        onPlayClick = onPlayClick,
-        cover = viewState.cover,
-        playing = viewState.playing,
-        sleepTimerState = viewState.sleepTimerState,
+      Column(
         modifier = Modifier
           .fillMaxWidth()
-          .weight(1F)
-          .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-      )
+          .weight(1F),
+      ) {
+        CoverRow(
+          bookId = bookId,
+          onPlayClick = onPlayClick,
+          cover = viewState.cover,
+          playing = viewState.playing,
+          sleepTimerState = viewState.sleepTimerState,
+          modifier = Modifier
+            .fillMaxWidth()
+            .weight(1F)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        )
+        SpeedSlider(
+          speed = viewState.playbackSpeed,
+          expanded = speedExpanded,
+          onSpeedChange = onSpeedChange,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
       SpeedRow(
         speed = viewState.playbackSpeed,
         expanded = speedExpanded,

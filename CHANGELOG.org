@@ -1,3 +1,13 @@
+* Speed slider expands into the cover instead of pushing controls off screen
+<2026-09-17 Thu>
+
+In split-screen/small windows, expanding the speed slider grew the fixed
+stack below the cover until the play controls slid out of the window.
+Split the slider out of `SpeedRow` into `SpeedSlider` and, in portrait, host
+it inside the weighted cover region: expanding now shrinks the cover while
+the chapter row, seek bar, and play controls stay anchored to the bottom.
+In landscape the slider expands above the speed button.
+
 * Speed tool row: center-on-activate with ±0.05x arrows
 <2026-09-15 Tue>
 
