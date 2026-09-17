@@ -12,9 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import voice.core.data.BookId
@@ -59,11 +57,11 @@ internal fun BookPlayView(
   onCurrentChapterClick: () -> Unit,
   snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-  // The speed menu expands into the title bar's room, but only in small
-  // (split-screen) windows: there the cover region is too small for the
-  // slider, so the app bar slides up and away while the menu is open.
-  // Fullscreen windows have plenty of cover and keep the bar.
-  val hideBarWhileSpeedMenuOpen = LocalConfiguration.current.screenHeightDp < 500
+  // The app bar (book title) slides up and away while the speed menu is
+  // open, handing its height to the content so the slider fits even in
+  // split-screen panes. Keyed off speedExpanded alone: LocalConfiguration
+  // can't be trusted here, it reports the full-screen height in
+  // split-screen, so a window-size gate never fires (see learnings/).
   var speedExpanded by remember { mutableStateOf(false) }
   Scaffold(
     snackbarHost = {
@@ -71,7 +69,7 @@ internal fun BookPlayView(
     },
     topBar = {
       AnimatedVisibility(
-        visible = !speedExpanded || !hideBarWhileSpeedMenuOpen,
+        visible = !speedExpanded,
         enter = expandVertically(expandFrom = Alignment.Top),
         exit = shrinkVertically(shrinkTowards = Alignment.Top),
       ) {

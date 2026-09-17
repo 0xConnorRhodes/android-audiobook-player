@@ -1,3 +1,17 @@
+* Speed menu always slides the title bar away (no window-size gate)
+<2026-09-17 Thu>
+
+v77 still showed the book title with the speed menu open in split
+screen: the `screenHeightDp < 500` gate never fired there because
+`LocalConfiguration` reports the full-screen height while in
+split-screen, so the slider kept starving in a sliver-thin cover
+region. The app bar now slides away whenever the speed menu is open,
+unconditionally — no window-size guesswork. Fullscreen loses the
+ transiently too, which matches the original ask: title steps aside
+for the menu, comes back on close.
+
+See `learnings/localconfiguration-splitscreen-full-height.md`.
+
 * Speed menu expands into the title bar's room instead of hiding behind content
 <2026-09-17 Thu>
 
