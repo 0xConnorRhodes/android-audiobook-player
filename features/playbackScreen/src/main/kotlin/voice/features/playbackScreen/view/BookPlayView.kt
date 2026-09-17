@@ -12,7 +12,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import voice.core.data.BookId
@@ -57,9 +59,11 @@ internal fun BookPlayView(
   onCurrentChapterClick: () -> Unit,
   snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-  // The speed menu expands into the title bar's room: while it is open the
-  // app bar slides up and away so the slider fits even in small
-  // (split-screen) windows instead of hiding behind the content below.
+  // The speed menu expands into the title bar's room, but only in small
+  // (split-screen) windows: there the cover region is too small for the
+  // slider, so the app bar slides up and away while the menu is open.
+  // Fullscreen windows have plenty of cover and keep the bar.
+  val hideBarWhileSpeedMenuOpen = LocalConfiguration.current.screenHeightDp < 500
   var speedExpanded by remember { mutableStateOf(false) }
   Scaffold(
     snackbarHost = {
@@ -67,7 +71,7 @@ internal fun BookPlayView(
     },
     topBar = {
       AnimatedVisibility(
-        visible = !speedExpanded,
+        visible = !speedExpanded || !hideBarWhileSpeedMenuOpen,
         enter = expandVertically(expandFrom = Alignment.Top),
         exit = shrinkVertically(shrinkTowards = Alignment.Top),
       ) {

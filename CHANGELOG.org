@@ -4,9 +4,11 @@
 In split-screen/small windows, expanding the speed slider grew the fixed
 stack below the cover until the play controls slid out of the window; after
 hosting the slider in the cover region it instead hid behind the chapter
-row once the cover was exhausted. Now the whole app bar (book title)
-slides up and away while the speed menu is open, handing its height to the
-content so the slider is always visible; it slides back on collapse.
+row once the cover was exhausted. Now in small (split-screen) windows
+(`screenHeightDp < 500`) the whole app bar (book title) slides up and away
+while the speed menu is open, handing its height to the content so the
+slider is always visible; it slides back on collapse. Fullscreen keeps the
+bar.
 
 Mechanics: `speedExpanded` hoisted from `BookPlayContent` into `BookPlayView`
 (wrapping `BookPlayAppBar` in `AnimatedVisibility`), and the slider split
