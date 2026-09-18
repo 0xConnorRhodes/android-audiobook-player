@@ -10,7 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import voice.core.data.BookId
 import voice.features.playbackScreen.BookPlayViewState
@@ -97,24 +103,36 @@ internal fun BookPlayContent(
   } else {
     // The slider lives inside the weighted cover region so that expanding it
     // shrinks the cover instead of pushing the controls below out of small
-    // (split-screen) windows.
+    // (split-screen) windows. In split-screen the collapsed cover is squeezed
+    // to a sliver; hiding the app bar then hands this region height, and a
+    // tiny strip of art would pop up above the slider. So the cover only
+    // comes along when it had meaningful height before the menu opened —
+    // otherwise its space stays empty above the slider.
+    var collapsedCoverHeightPx by remember { mutableIntStateOf(0) }
+    val minVisibleCoverPx = with(LocalDensity.current) { 100.dp.toPx() }
+    val keepCoverWhenExpanded = collapsedCoverHeightPx >= minVisibleCoverPx
     Column(Modifier.padding(contentPadding)) {
       Column(
         modifier = Modifier
           .fillMaxWidth()
           .weight(1F),
       ) {
-        CoverRow(
-          bookId = bookId,
-          onPlayClick = onPlayClick,
-          cover = viewState.cover,
-          playing = viewState.playing,
-          sleepTimerState = viewState.sleepTimerState,
-          modifier = Modifier
-            .fillMaxWidth()
-            .weight(1F)
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-        )
+        if (!speedExpanded || keepCoverWhenExpanded) {
+          CoverRow(
+            bookId = bookId,
+            onPlayClick = onPlayClick,
+            cover = viewState.cover,
+            playing = viewState.playing,
+            sleepTimerState = viewState.sleepTimerState,
+            modifier = Modifier
+              .fillMaxWidth()
+              .weight(1F)
+              .onSizeChanged { if (!speedExpanded) collapsedCoverHeightPx = it.height }
+              .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+          )
+        } else {
+          Spacer(Modifier.fillMaxWidth().weight(1F))
+        }
         SpeedSlider(
           speed = viewState.playbackSpeed,
           expanded = speedExpanded,

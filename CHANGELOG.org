@@ -1,3 +1,15 @@
+* Cover stays hidden when opening the speed menu if it was already starved
+<2026-09-17 Thu>
+
+In split-screen the collapsed cover is squeezed to a 0-height sliver;
+with the app bar now sliding away for the speed menu, the freed height
+landed in the cover region and a tiny strip of album art popped up
+above the slider. BookPlayContent now measures the cover's height
+while collapsed and, on expansion, only keeps the cover if it had
+meaningful height before (≥ 100dp); otherwise its weighted space stays
+empty above the slider. Fullscreen covers (clearly visible before the
+menu) keep shrinking to make room as before.
+
 * Speed menu always slides the title bar away (no window-size gate)
 <2026-09-17 Thu>
 
