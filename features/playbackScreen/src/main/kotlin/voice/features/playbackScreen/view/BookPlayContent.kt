@@ -101,45 +101,39 @@ internal fun BookPlayContent(
       }
     }
   } else {
-    // The slider lives inside the weighted cover region so that expanding it
-    // shrinks the cover instead of pushing the controls below out of small
-    // (split-screen) windows. In split-screen the collapsed cover is squeezed
-    // to a sliver; hiding the app bar then hands this region height, and a
-    // tiny strip of art would pop up above the slider. So the cover only
-    // comes along when it had meaningful height before the menu opened —
-    // otherwise its space stays empty above the slider.
+    // The cover is the weighted leftover: the speed slider and every control
+    // below it live in the fixed stack, so they are always fully visible —
+    // in a split-screen pane the cover just shrinks, never grows. A cover
+    // already starved to a sliver before the menu opens stays hidden instead
+    // of showing a meaningless strip of art. While the menu is open the
+    // fixed gaps compress to help the stack fit under the title bar.
     var collapsedCoverHeightPx by remember { mutableIntStateOf(0) }
     val minVisibleCoverPx = with(LocalDensity.current) { 100.dp.toPx() }
     val keepCoverWhenExpanded = collapsedCoverHeightPx >= minVisibleCoverPx
+    val gap = if (speedExpanded) 8.dp else 16.dp
     Column(Modifier.padding(contentPadding)) {
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .weight(1F),
-      ) {
-        if (!speedExpanded || keepCoverWhenExpanded) {
-          CoverRow(
-            bookId = bookId,
-            onPlayClick = onPlayClick,
-            cover = viewState.cover,
-            playing = viewState.playing,
-            sleepTimerState = viewState.sleepTimerState,
-            modifier = Modifier
-              .fillMaxWidth()
-              .weight(1F)
-              .onSizeChanged { if (!speedExpanded) collapsedCoverHeightPx = it.height }
-              .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-          )
-        } else {
-          Spacer(Modifier.fillMaxWidth().weight(1F))
-        }
-        SpeedSlider(
-          speed = viewState.playbackSpeed,
-          expanded = speedExpanded,
-          onSpeedChange = onSpeedChange,
-          modifier = Modifier.fillMaxWidth(),
+      if (!speedExpanded || keepCoverWhenExpanded) {
+        CoverRow(
+          bookId = bookId,
+          onPlayClick = onPlayClick,
+          cover = viewState.cover,
+          playing = viewState.playing,
+          sleepTimerState = viewState.sleepTimerState,
+          modifier = Modifier
+            .fillMaxWidth()
+            .weight(1F)
+            .onSizeChanged { if (!speedExpanded) collapsedCoverHeightPx = it.height }
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
         )
+      } else {
+        Spacer(Modifier.weight(1F))
       }
+      SpeedSlider(
+        speed = viewState.playbackSpeed,
+        expanded = speedExpanded,
+        onSpeedChange = onSpeedChange,
+        modifier = Modifier.fillMaxWidth(),
+      )
       SpeedRow(
         speed = viewState.playbackSpeed,
         expanded = speedExpanded,
@@ -147,8 +141,8 @@ internal fun BookPlayContent(
         onSpeedChange = onSpeedChange,
         modifier = Modifier.fillMaxWidth(),
       )
+      Spacer(modifier = Modifier.size(gap))
       viewState.chapterName?.let { chapterName ->
-        Spacer(modifier = Modifier.size(16.dp))
         ChapterRow(
           chapterName = chapterName,
           nextPreviousVisible = viewState.showPreviousNextButtons,
@@ -156,14 +150,14 @@ internal fun BookPlayContent(
           onSkipToPrevious = onSkipToPrevious,
           onCurrentChapterClick = onCurrentChapterClick,
         )
+        Spacer(modifier = Modifier.size(gap + 4.dp))
       }
-      Spacer(modifier = Modifier.size(20.dp))
       SliderRow(
         duration = viewState.duration,
         playedTime = viewState.playedTime,
         onSeek = onSeek,
       )
-      Spacer(modifier = Modifier.size(16.dp))
+      Spacer(modifier = Modifier.size(gap))
       PlaybackRow(
         playing = viewState.playing,
         bookPosition = viewState.bookPosition,
@@ -172,7 +166,7 @@ internal fun BookPlayContent(
         onRewindClick = onRewindClick,
         onFastForwardClick = onFastForwardClick,
       )
-      Spacer(modifier = Modifier.size(24.dp))
+      Spacer(modifier = Modifier.size(gap * 1.5F))
       clipSheet()
     }
   }

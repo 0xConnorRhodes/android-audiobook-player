@@ -1,3 +1,16 @@
+* Title bar and cover stay put; speed slider joins the fixed stack
+<2026-09-17 Thu>
+
+Per request, the app bar no longer slides away and the cover region no
+longer grows when the speed menu opens. The expanded slider now lives
+in the fixed content stack directly above the speed row instead of
+inside the weighted cover region, and the cover is purely the leftover
+— it can shrink to nothing in a split pane but never grows. The fixed
+gaps between rows compress while the menu is open (16/20/16/24dp →
+8/12/8/12dp) so slider plus all controls fit under the always-visible
+title bar in a split-screen pane; collapsed spacing is unchanged. A
+cover starved below 100dp before opening stays hidden as before.
+
 * Cover stays hidden when opening the speed menu if it was already starved
 <2026-09-17 Thu>
 

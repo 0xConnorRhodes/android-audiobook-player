@@ -1,8 +1,5 @@
 package voice.features.playbackScreen.view
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -11,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
@@ -57,34 +53,26 @@ internal fun BookPlayView(
   onCurrentChapterClick: () -> Unit,
   snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-  // The app bar (book title) slides up and away while the speed menu is
-  // open, handing its height to the content so the slider fits even in
-  // split-screen panes. Keyed off speedExpanded alone: LocalConfiguration
-  // can't be trusted here, it reports the full-screen height in
-  // split-screen, so a window-size gate never fires (see learnings/).
+  // The title bar always stays. When the speed menu opens, its slider joins
+  // the fixed content stack below and the cover region absorbs the change —
+  // it can shrink to nothing in a split-screen pane, but never grows.
   var speedExpanded by remember { mutableStateOf(false) }
   Scaffold(
     snackbarHost = {
       SnackbarHost(hostState = snackbarHostState)
     },
     topBar = {
-      AnimatedVisibility(
-        visible = !speedExpanded,
-        enter = expandVertically(expandFrom = Alignment.Top),
-        exit = shrinkVertically(shrinkTowards = Alignment.Top),
-      ) {
-        BookPlayAppBar(
-          viewState = viewState,
-          onSleepTimerClick = onSleepTimerClick,
-          onBookmarkClick = onBookmarkClick,
-          onBookmarkLongClick = onBookmarkLongClick,
-          onClipClick = onClipClick,
-          onSkipSilenceClick = onSkipSilenceClick,
-          onVolumeBoostClick = onVolumeBoostClick,
-          onCloseClick = onCloseClick,
-          useLandscapeLayout = useLandscapeLayout,
-        )
-      }
+      BookPlayAppBar(
+        viewState = viewState,
+        onSleepTimerClick = onSleepTimerClick,
+        onBookmarkClick = onBookmarkClick,
+        onBookmarkLongClick = onBookmarkLongClick,
+        onClipClick = onClipClick,
+        onSkipSilenceClick = onSkipSilenceClick,
+        onVolumeBoostClick = onVolumeBoostClick,
+        onCloseClick = onCloseClick,
+        useLandscapeLayout = useLandscapeLayout,
+      )
     },
     content = {
       BookPlayContent(
