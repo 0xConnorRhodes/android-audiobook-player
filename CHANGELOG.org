@@ -1,3 +1,15 @@
+* No more cover-art jitter when the speed menu opens in fullscreen
+<2026-09-17 Thu>
+
+In fullscreen the art fit its region edge-to-edge, so donating the
+slider's height re-fit the bitmap (ContentScale.Fit flips from
+width- to height-constrained) and Coil re-decoded mid-animation — the
+art visibly re-zoomed and jerked. When the cover had real height
+before opening, the slider now overlays the art's bottom edge instead
+taking stack space: the art doesn't move a pixel, the region doesn't
+grow, and gap compression only applies in starved (split-screen)
+windows where the slider still joins the fixed stack.
+
 * Title bar and cover stay put; speed slider joins the fixed stack
 <2026-09-17 Thu>
 

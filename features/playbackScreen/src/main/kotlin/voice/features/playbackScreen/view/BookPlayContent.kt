@@ -1,11 +1,13 @@
 package voice.features.playbackScreen.view
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -105,35 +108,54 @@ internal fun BookPlayContent(
     // below it live in the fixed stack, so they are always fully visible —
     // in a split-screen pane the cover just shrinks, never grows. A cover
     // already starved to a sliver before the menu opens stays hidden instead
-    // of showing a meaningless strip of art. While the menu is open the
-    // fixed gaps compress to help the stack fit under the title bar.
+    // of showing a meaningless strip of art, and the fixed gaps compress so
+    // the stack fits under the title bar.
+    // A cover with real height (fullscreen) keeps every pixel of its region:
+    // its slider overlays the art's bottom edge instead of taking stack
+    // space, because any height change re-fits the art (ContentScale.Fit)
+    // and the visible re-zoom reads as jitter.
     var collapsedCoverHeightPx by remember { mutableIntStateOf(0) }
     val minVisibleCoverPx = with(LocalDensity.current) { 100.dp.toPx() }
-    val keepCoverWhenExpanded = collapsedCoverHeightPx >= minVisibleCoverPx
-    val gap = if (speedExpanded) 8.dp else 16.dp
+    val coverHasRoom = collapsedCoverHeightPx >= minVisibleCoverPx
+    val gap = if (speedExpanded && !coverHasRoom) 8.dp else 16.dp
     Column(Modifier.padding(contentPadding)) {
-      if (!speedExpanded || keepCoverWhenExpanded) {
-        CoverRow(
-          bookId = bookId,
-          onPlayClick = onPlayClick,
-          cover = viewState.cover,
-          playing = viewState.playing,
-          sleepTimerState = viewState.sleepTimerState,
+      if (coverHasRoom || !speedExpanded) {
+        Box(
           modifier = Modifier
             .fillMaxWidth()
             .weight(1F)
-            .onSizeChanged { if (!speedExpanded) collapsedCoverHeightPx = it.height }
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-        )
+            .onSizeChanged { if (!speedExpanded) collapsedCoverHeightPx = it.height },
+        ) {
+          CoverRow(
+            bookId = bookId,
+            onPlayClick = onPlayClick,
+            cover = viewState.cover,
+            playing = viewState.playing,
+            sleepTimerState = viewState.sleepTimerState,
+            modifier = Modifier
+              .fillMaxSize()
+              .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+          )
+          if (coverHasRoom) {
+            SpeedSlider(
+              speed = viewState.playbackSpeed,
+              expanded = speedExpanded,
+              onSpeedChange = onSpeedChange,
+              modifier = Modifier.align(Alignment.BottomCenter),
+            )
+          }
+        }
       } else {
         Spacer(Modifier.weight(1F))
       }
-      SpeedSlider(
-        speed = viewState.playbackSpeed,
-        expanded = speedExpanded,
-        onSpeedChange = onSpeedChange,
-        modifier = Modifier.fillMaxWidth(),
-      )
+      if (!coverHasRoom) {
+        SpeedSlider(
+          speed = viewState.playbackSpeed,
+          expanded = speedExpanded,
+          onSpeedChange = onSpeedChange,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
       SpeedRow(
         speed = viewState.playbackSpeed,
         expanded = speedExpanded,
