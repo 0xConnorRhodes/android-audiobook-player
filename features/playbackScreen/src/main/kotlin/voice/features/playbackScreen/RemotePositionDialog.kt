@@ -15,10 +15,11 @@ internal fun RemotePositionDialog(
   onRespond: (seek: Boolean) -> Unit,
 ) {
   val position = formatTime(prompt.positionMs)
-  val text = if (prompt.chapterName.isNullOrBlank()) {
+  val chapterName = prompt.chapterName
+  val text = if (chapterName.isNullOrBlank()) {
     stringResource(StringsR.string.remote_position_dialog_text_no_chapter, position)
   } else {
-    stringResource(StringsR.string.remote_position_dialog_text, position, prompt.chapterName)
+    stringResource(StringsR.string.remote_position_dialog_text, position, chapterName)
   }
   AlertDialog(
     onDismissRequest = { onRespond(false) },

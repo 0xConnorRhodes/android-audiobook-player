@@ -49,7 +49,7 @@ class PlaybackService : MediaLibraryService() {
       runBlocking {
         withTimeout(RELEASE_FLUSH_TIMEOUT_MS) { positionUpdater.flushPositionNow() }
       }
-    }
+    }.onFailure { e -> Logger.w(e, "release position flush failed") }
     positionUpdater.release()
     player.release()
     session.release()
