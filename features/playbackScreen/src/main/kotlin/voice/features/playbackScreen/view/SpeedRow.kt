@@ -1,8 +1,10 @@
 package voice.features.playbackScreen.view
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -99,20 +101,28 @@ internal fun SpeedSlider(
     val rangeSize = valueRange.endInclusive - valueRange.start
     val stepSize = 0.05
     val steps = (rangeSize / stepSize).toInt() - 1
-    Slider(
-      modifier = Modifier.fillMaxWidth(),
-      interactionSource = interactionSource,
-      steps = steps,
-      valueRange = valueRange,
-      value = if (dragging) {
-        localValue
-      } else {
-        speed.coerceIn(valueRange)
-      },
-      onValueChange = {
-        localValue = it
-        onSpeedChange(it)
-      },
-    )
+    // Opaque strip matching the screen background so the slider stays
+    // readable when it overlays the cover art.
+    Box(
+      modifier = Modifier
+        .fillMaxWidth()
+        .background(MaterialTheme.colorScheme.background),
+    ) {
+      Slider(
+        modifier = Modifier.fillMaxWidth(),
+        interactionSource = interactionSource,
+        steps = steps,
+        valueRange = valueRange,
+        value = if (dragging) {
+          localValue
+        } else {
+          speed.coerceIn(valueRange)
+        },
+        onValueChange = {
+          localValue = it
+          onSpeedChange(it)
+        },
+      )
+    }
   }
 }

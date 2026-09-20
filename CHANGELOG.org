@@ -1,3 +1,14 @@
+* Speed slider gets an opaque background over the cover art
+<2026-09-19 Sat>
+
+In fullscreen the slider overlays the art's bottom edge, where a busy
+cover made the track hard to see. SpeedSlider now draws an opaque
+strip (MaterialTheme.colorScheme.background: near-black in dark mode,
+near-white in light) behind itself, hiding that portion of the art.
+Cover size and position are untouched; in landscape/stacked layouts
+the strip is the same color as the screen background, so nothing
+changes visually there.
+
 * No more cover-art jitter when the speed menu opens in fullscreen
 <2026-09-17 Thu>
 
