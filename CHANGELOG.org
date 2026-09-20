@@ -19,10 +19,9 @@ worker (newest position wins, stale intermediates dropped), so a slow or
 hung network can never stall callers — and the periodic local position
 persist keeps ticking during network stalls instead of suspending behind
 the push. The resume-time remote reconcile (every play after 5s idle) runs
-in the background too: playback resumes instantly from the local position
-and the player seeks if the remote turns out ahead, instead of the old
-2s main-thread wait before audio started. Book open still does one bounded
-2s pull since initial positioning needs the content.
+in the background too: playback resumes instantly from the local position,
+instead of the old 2s main-thread wait before audio started. At this point
+book open still did one bounded 2s pull; the entry above removes it.
 
 * ANR fixes: bounded network waits + ANR snapshots survive process death
 <2026-09-20 Sun>
