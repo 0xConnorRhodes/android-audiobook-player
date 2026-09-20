@@ -22,6 +22,7 @@ public class TelemetryInitializer(
     telemetry.installCrashHandler()
     telemetry.installAnrWatcher()
     telemetry.flushPendingCrash()
+    telemetry.flushPendingAnr()
     telemetry.ensureDb()
     val versionName = runCatching {
       application.packageManager

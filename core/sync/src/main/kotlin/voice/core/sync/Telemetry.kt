@@ -108,10 +108,12 @@ public class Telemetry(
    * thread posts a latch to the main looper every [ANR_POLL_INTERVAL_MS]. If
    * the post isn't processed in time AND the main thread is not parked in
    * `MessageQueue.next` (idle, or process-frozen while cached — neither is a
-   * stall), the stall is recorded together with the main thread's stack. When
-   * the main thread recovers, one `anr` event is emitted with the blocked
-   * duration and the sampled stack, so repeated ANR dialogs can be diagnosed
-   * from telemetry.
+   * stall), the stall is recorded together with the main thread's stack. A
+   * snapshot is persisted + sent as soon as the stall exceeds
+   * [ANR_REPORT_THRESHOLD_MS] (so a stall ended by process death still leaves
+   * a trace); when the main thread recovers, a final `anr` event is emitted
+   * with the blocked duration and the sampled stack, so repeated ANR dialogs
+   * can be diagnosed from telemetry.
    */
   public fun installAnrWatcher() {
     if (!anrWatcherStarted.compareAndSet(false, true)) return
@@ -119,6 +121,7 @@ public class Telemetry(
     Thread({
       var stuckSinceMs = 0L
       var stuckStack: String? = null
+      var snapshotSent = false
       while (true) {
         val latch = CountDownLatch(1)
         mainHandler.post { latch.countDown() }
@@ -131,22 +134,45 @@ public class Telemetry(
             event(
               "anr",
               mapOf(
+                "phase" to "recovered",
                 "blockedMs" to blockedMs,
                 "stack" to stuckStack,
                 "threads" to threadSnapshot(),
               ),
             )
+            clearPendingAnr()
           }
           stuckSinceMs = 0L
           stuckStack = null
+          snapshotSent = false
         } else {
           if (stuckSinceMs == 0L) {
             val main = mainStackEntry()
-            val parkedIdle = main != null && main.value.any { it.className == "android.os.MessageQueue" }
+            // Idle only when the TOP frame is MessageQueue.next (epoll wait);
+            // the class also appears mid-stack on real stalls via
+            // enqueueMessage, which must not be mistaken for idle.
+            val parkedIdle = main != null &&
+              main.value.firstOrNull()?.className == "android.os.MessageQueue"
             if (!parkedIdle) {
               stuckSinceMs = now
               stuckStack = main?.value?.joinToString("\n") { "  at $it" } ?: "main thread not found"
             }
+          } else if (!snapshotSent && now - stuckSinceMs >= ANR_REPORT_THRESHOLD_MS) {
+            // Persist + send while still stuck: if the user closes the app
+            // from the ANR dialog the process dies before the recovery event
+            // can fire, and the stall would leave no trace at all.
+            snapshotSent = true
+            val blockedSoFarMs = now - stuckSinceMs
+            persistAnr(blockedSoFarMs, stuckStack)
+            event(
+              "anr",
+              mapOf(
+                "phase" to "snapshot",
+                "blockedMs" to blockedSoFarMs,
+                "stack" to stuckStack,
+                "threads" to threadSnapshot(),
+              ),
+            )
           }
         }
       }
@@ -159,6 +185,33 @@ public class Telemetry(
 
   private fun mainStackEntry(): Map.Entry<Thread, Array<StackTraceElement>>? =
     Thread.getAllStackTraces().entries.firstOrNull { it.key.name == "main" }
+
+  /** Write the stall snapshot to disk and try to send it immediately. */
+  private fun persistAnr(blockedMs: Long, stack: String?) {
+    val payload = JSONObject().apply {
+      put("phase", "snapshot")
+      put("blockedMs", blockedMs)
+      put("stack", stack ?: "")
+      put("threads", threadSnapshot())
+    }
+    val doc = baseDoc("anr", Instant.now().toString(), payload).apply {
+      put("_id", "anr-${System.currentTimeMillis()}-${newId()}")
+    }
+    try {
+      val f = File(filesDir, ANR_FILE)
+      f.parentFile?.mkdirs()
+      f.writeText(doc.toString())
+    } catch (_: Exception) {
+    }
+    putDoc("$endpoint/${enc(doc.optString("_id"))}", doc)
+  }
+
+  private fun clearPendingAnr() {
+    try {
+      File(filesDir, ANR_FILE).delete()
+    } catch (_: Exception) {
+    }
+  }
 
   /** One `name: state` line per thread; BLOCKED threads also get a short stack. */
   private fun threadSnapshot(): String =
@@ -225,6 +278,23 @@ public class Telemetry(
       try {
         val doc = JSONObject(f.readText())
         val id = doc.optString("_id", "crash-${newId()}")
+        putDoc("$endpoint/${enc(id)}", doc)
+        f.delete()
+        return@launch
+      } catch (_: Exception) {
+      }
+    }
+  }
+
+  /** Re-send an ANR snapshot persisted by a process that died mid-stall. */
+  public fun flushPendingAnr() {
+    val dir = filesDir ?: return
+    scope.launch {
+      val f = File(dir, ANR_FILE)
+      if (!f.exists()) return@launch
+      try {
+        val doc = JSONObject(f.readText())
+        val id = doc.optString("_id", "anr-${newId()}")
         putDoc("$endpoint/${enc(id)}", doc)
         f.delete()
         return@launch
@@ -433,6 +503,7 @@ public class Telemetry(
     const val TAG = "Telemetry"
     const val DB_NAME = "telemetry-local"
     const val CRASH_FILE = "last_crash.json"
+    const val ANR_FILE = "last_anr.json"
     const val ROLLUP_INTERVAL_MS = 60_000L
     const val COALESCE_MS = 75L
     const val ANR_POLL_INTERVAL_MS = 2_000L

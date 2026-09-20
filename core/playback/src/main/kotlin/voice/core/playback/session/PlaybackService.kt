@@ -6,6 +6,7 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import voice.core.common.rootGraphAs
 import voice.core.logging.api.Logger
 import voice.core.playback.di.PlaybackGraph
@@ -39,8 +40,13 @@ class PlaybackService : MediaLibraryService() {
   }
 
   private fun release() {
-    runBlocking {
-      positionUpdater.flushPositionNow()
+    // Best-effort final position flush. Bounded: flushPositionNow waits on
+    // CouchSync's syncMutex, which a hung push can hold for minutes; blocking
+    // onDestroy that long is a guaranteed ANR when the user exits mid-hang.
+    runCatching {
+      runBlocking {
+        withTimeout(RELEASE_FLUSH_TIMEOUT_MS) { positionUpdater.flushPositionNow() }
+      }
     }
     positionUpdater.release()
     player.release()
@@ -75,3 +81,5 @@ private val MediaSession.invokeIsReleased: Boolean
     Logger.w(e, "Couldn't check if it's released")
     false
   }
+
+private const val RELEASE_FLUSH_TIMEOUT_MS = 5_000L

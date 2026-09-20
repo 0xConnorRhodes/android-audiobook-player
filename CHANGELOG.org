@@ -1,3 +1,17 @@
+* ANR fixes: bounded network waits + ANR snapshots survive process death
+<2026-09-20 Sun>
+
+A network stall (DNS hang, ~112 s) held CouchSync's syncMutex while
+progress pushes queued behind it; exiting the app during such a hang
+blocked the main thread in PlaybackService.onDestroy (unbounded
+runBlocking flush) and produced the ANR dialogs. The shared OkHttpClient
+now sets a 15 s callTimeout (covers DNS, which per-phase timeouts don't),
+and the onDestroy flush is bounded to 5 s. The ANR watcher now records a
+persisted snapshot of the main-thread stack while the stall is ongoing
+(re-sent on next launch if the app is killed from the dialog), fixes a
+false-negative in its idle detection (any-frame MessageQueue match), and
+tags anr events with phase=snapshot/recovered.
+
 * Speed slider gets an opaque background over the cover art
 <2026-09-19 Sat>
 
