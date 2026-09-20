@@ -91,6 +91,30 @@ public class CouchSyncImpl(
     private val jsonMedia = "application/json".toMediaType()
     private val syncMutex = Mutex()
 
+    // Fire-and-forget progress pushes: only the newest position matters, so a
+    // CONFLATED channel drops stale intermediate positions instead of queueing
+    // them behind a slow push. A hung network can never stall callers, and the
+    // local position (persisted by callers before pushing) stays authoritative;
+    // the server converges on the next successful push or resume-time pull.
+    private val pushScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val pendingPush = Channel<PendingPush>(Channel.CONFLATED)
+
+    private data class PendingPush(
+        val bookId: BookId,
+        val chapterId: ChapterId,
+        val positionMs: Long,
+        val speed: Float,
+        val finished: Boolean,
+    )
+
+    init {
+        pushScope.launch {
+            for (push in pendingPush) {
+                pushProgressNow(push)
+            }
+        }
+    }
+
     override suspend fun pushProgress(
         bookId: BookId,
         chapterId: ChapterId,
@@ -98,7 +122,11 @@ public class CouchSyncImpl(
         speed: Float,
         finished: Boolean,
     ) {
-        val relpath = relpathOrSkip("Push progress", chapterId) ?: return
+        pendingPush.trySend(PendingPush(bookId, chapterId, positionMs, speed, finished))
+    }
+
+    private suspend fun pushProgressNow(push: PendingPush) {
+        val relpath = relpathOrSkip("Push progress", push.chapterId) ?: return
         val id = config.docId(relpath)
         val started = System.nanoTime()
         val ok = try {
@@ -113,11 +141,11 @@ public class CouchSyncImpl(
                                 put("_rev", existing["_rev"]!!.jsonPrimitive.content)
                             }
                             put("relpath", relpath)
-                            put("positionMs", positionMs)
-                            put("speed", speed)
+                            put("positionMs", push.positionMs)
+                            put("speed", push.speed)
                             put("device", config.device)
                             put("updatedAt", now)
-                            put("finished", finished)
+                            put("finished", push.finished)
                             put("bookmarks", bookmarks)
                         }.toString()
                         putRequest("$dbUrl/$id", body)

@@ -40,9 +40,11 @@ class PlaybackService : MediaLibraryService() {
   }
 
   private fun release() {
-    // Best-effort final position flush. Bounded: flushPositionNow waits on
-    // CouchSync's syncMutex, which a hung push can hold for minutes; blocking
-    // onDestroy that long is a guaranteed ANR when the user exits mid-hang.
+    // Best-effort final position flush: persists the local book content
+    // (blocking, fast) and enqueues the CouchDB push on the background worker,
+    // which may not drain before process death — next app open reconciles from
+    // the persisted local position. Bounded as a safety net against a hung
+    // local write, which would otherwise ANR the exit path.
     runCatching {
       runBlocking {
         withTimeout(RELEASE_FLUSH_TIMEOUT_MS) { positionUpdater.flushPositionNow() }

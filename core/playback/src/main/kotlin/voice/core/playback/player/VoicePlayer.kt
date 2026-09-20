@@ -502,42 +502,43 @@ class VoicePlayer(
    * Called on every play/resume. If we haven't reconciled with CouchDB recently
    * (i.e. the book has been sitting paused long enough that another device
    * could have advanced it), pull the freshest remote position and seek the
-   * player there before playback resumes — otherwise the player keeps playing
+   * player there if the remote was ahead — otherwise the player keeps playing
    * the stale paused position and the PositionUpdater flush clobbers the remote
-   * doc with it. Skipped within [RECONCILE_MIN_INTERVAL] of the last reconcile
-   * (e.g. right after a load) to avoid a redundant pull on the load→play hop.
+   * doc with it. The pull runs in the background so playback resumes
+   * immediately from the local position; when the remote is ahead the seek
+   * lands within [REMOTE_PULL_TIMEOUT_MS]. Skipped within
+   * [RECONCILE_MIN_INTERVAL] of the last reconcile (e.g. right after a load)
+   * to avoid a redundant pull on the load→play hop.
    */
   private fun reconcileBeforeResume() {
     if (!Instant.now().isAfter(lastReconciledAt.plus(RECONCILE_MIN_INTERVAL))) return
-    val pair = runBlocking {
-      val id = currentBookStoreId.data.first() ?: return@runBlocking null
-      val b = repo.get(id) ?: return@runBlocking null
-      val c = try {
-        withTimeout(REMOTE_PULL_TIMEOUT_MS.milliseconds) { reconcileWithRemote(b) }
+    // Set eagerly so overlapping resumes or a hung pull don't stack pulls.
+    lastReconciledAt = Instant.now()
+    scope.launch {
+      val id = currentBookStoreId.data.first() ?: return@launch
+      val book = repo.get(id) ?: return@launch
+      val content = try {
+        withTimeout(REMOTE_PULL_TIMEOUT_MS.milliseconds) { reconcileWithRemote(book) }
       } catch (e: Exception) {
         Logger.w("CouchDB pull on resume failed: ${e.message}")
-        b.content
+        return@launch
       }
-      b to c
-    } ?: return
-    val book = pair.first
-    val content = pair.second
-    lastReconciledAt = Instant.now()
-    // reconcileWithRemote only returns changed content when the remote was
-    // newer AND ahead, so a difference here means we must move the player.
-    if (content.currentChapter != book.content.currentChapter ||
-      content.positionInChapter != book.content.positionInChapter
-    ) {
-      val playbackItem = book.playbackItemForPosition(
-        chapterId = content.currentChapter,
-        positionInChapterMs = content.positionInChapter,
-      )
-      if (playbackItem != null && player.currentMediaItem != null) {
-        player.seekTo(
-          playbackItem.index,
-          playbackItem.positionInMediaItem(content.positionInChapter),
+      // reconcileWithRemote only returns changed content when the remote was
+      // newer AND ahead, so a difference here means we must move the player.
+      if (content.currentChapter != book.content.currentChapter ||
+        content.positionInChapter != book.content.positionInChapter
+      ) {
+        val playbackItem = book.playbackItemForPosition(
+          chapterId = content.currentChapter,
+          positionInChapterMs = content.positionInChapter,
         )
-        Logger.d("CouchDB resume reconcile: seeked to ${content.positionInChapter}ms in ${content.currentChapter}")
+        if (playbackItem != null && player.currentMediaItem != null) {
+          player.seekTo(
+            playbackItem.index,
+            playbackItem.positionInMediaItem(content.positionInChapter),
+          )
+          Logger.d("CouchDB resume reconcile: seeked to ${content.positionInChapter}ms in ${content.currentChapter}")
+        }
       }
     }
   }

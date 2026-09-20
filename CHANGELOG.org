@@ -1,3 +1,16 @@
+* Sync no longer blocks playback or exit: pushes are background fire-and-forget
+<2026-09-20 Sun>
+
+Progress pushes now go through a CONFLATED channel drained by a background
+worker (newest position wins, stale intermediates dropped), so a slow or
+hung network can never stall callers — and the periodic local position
+persist keeps ticking during network stalls instead of suspending behind
+the push. The resume-time remote reconcile (every play after 5s idle) runs
+in the background too: playback resumes instantly from the local position
+and the player seeks if the remote turns out ahead, instead of the old
+2s main-thread wait before audio started. Book open still does one bounded
+2s pull since initial positioning needs the content.
+
 * ANR fixes: bounded network waits + ANR snapshots survive process death
 <2026-09-20 Sun>
 
