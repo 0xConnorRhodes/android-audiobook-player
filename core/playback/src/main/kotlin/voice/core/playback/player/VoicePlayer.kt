@@ -24,6 +24,7 @@ import voice.core.data.store.AutoRewindAmountStore
 import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.SeekTimeStore
 import voice.core.logging.api.Logger
+import voice.core.playback.RemotePositionPrompter
 import voice.core.playback.misc.Decibel
 import voice.core.playback.misc.VolumeGain
 import voice.core.playback.session.FlatMark
@@ -39,6 +40,7 @@ import voice.core.sync.CouchSync
 import voice.core.sync.isRemoteNewer
 import voice.core.sync.parseSyncTimestamp
 import java.time.Instant
+import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.ZERO
 import kotlin.time.Duration.Companion.milliseconds
@@ -60,6 +62,7 @@ class VoicePlayer(
   private val sleepTimer: SleepTimer,
   private val analytics: Analytics,
   private val couchSync: CouchSync,
+  private val remotePositionPrompter: RemotePositionPrompter,
 ) : ForwardingPlayer(player) {
 
   /**
@@ -103,6 +106,9 @@ class VoicePlayer(
 
   init {
     player.addListener(endOfChapterSleepTimerListener)
+    remotePositionPrompter.responder = { seek, prompt ->
+      onRemotePositionResponse(seek, prompt)
+    }
     // Arm the boundary the moment the end-of-chapter timer is enabled, even if
     // playback is already underway (play()/onPlayWhenReadyChanged won't fire).
     scope.launch {
@@ -427,20 +433,12 @@ class VoicePlayer(
           repo.get(mediaId.id)
         }
         if (book != null) {
-          // Pull the freshest remote progress BEFORE positioning the player.
-          // Otherwise the player starts at the (possibly stale) local position
-          // and the periodic PositionUpdater flush clobbers the remote doc with
-          // that stale position before the pull lands. The pull is bounded by a
-          // timeout so a slow/dead network can't hang the main thread forever.
-          val content = runBlocking {
-            try {
-              withTimeout(REMOTE_PULL_TIMEOUT_MS.milliseconds) { reconcileWithRemote(book) }
-            } catch (e: Exception) {
-              Logger.w("CouchDB pull on setBook failed: ${e.message}")
-              book.content
-            }
-          }
+          // Local-first: position the player from local content immediately;
+          // the remote reconcile runs in the background and, when far ahead,
+          // asks the user instead of jumping (see [promptRemoteIfAhead]).
+          remotePositionPrompter.clear()
           lastReconciledAt = Instant.now()
+          val content = book.content
           player.setPlaybackSpeed(content.playbackSpeed)
           setSkipSilenceEnabled(content.skipSilence)
           volumeGain.gain = Decibel(content.gain)
@@ -454,6 +452,7 @@ class VoicePlayer(
             currentPlaybackItem.index,
             currentPlaybackItem.positionInMediaItem(content.positionInChapter),
           )
+          scope.launch { promptRemoteIfAhead(book) }
         }
       } else {
         Logger.w("Unexpected mediaId=$mediaId")
@@ -462,9 +461,10 @@ class VoicePlayer(
   }
 
   /**
-   * Pull the freshest remote progress for [book] and, if it's newer than what we
-   * have locally, persist it and return the reconciled [BookContent]. Returns
-   * [Book.content] unchanged when the remote is missing, older, or behind.
+   * Pull the freshest remote progress for [book] and return it as a
+   * [BookContent] when it is newer and ahead of local. Returns [Book.content]
+   * unchanged when the remote is missing, older, or behind. Does not persist;
+   * callers decide (see [promptRemoteIfAhead] / [onRemotePositionResponse]).
    */
   private suspend fun reconcileWithRemote(book: Book): BookContent {
     val remote = try {
@@ -483,13 +483,6 @@ class VoicePlayer(
       return book.content
     }
     val remoteAt = parseSyncTimestamp(latest.value.updatedAt) ?: Instant.now()
-    repo.updateBook(book.id) {
-      it.copy(
-        currentChapter = latest.key,
-        positionInChapter = latest.value.positionMs,
-        lastPlayedAt = remoteAt,
-      )
-    }
     Logger.d("CouchDB pull: '${book.content.name}' -> ${latest.value.positionMs}ms in ${latest.key}")
     return book.content.copy(
       currentChapter = latest.key,
@@ -501,14 +494,12 @@ class VoicePlayer(
   /**
    * Called on every play/resume. If we haven't reconciled with CouchDB recently
    * (i.e. the book has been sitting paused long enough that another device
-   * could have advanced it), pull the freshest remote position and seek the
-   * player there if the remote was ahead — otherwise the player keeps playing
-   * the stale paused position and the PositionUpdater flush clobbers the remote
-   * doc with it. The pull runs in the background so playback resumes
-   * immediately from the local position; when the remote is ahead the seek
-   * lands within [REMOTE_PULL_TIMEOUT_MS]. Skipped within
-   * [RECONCILE_MIN_INTERVAL] of the last reconcile (e.g. right after a load)
-   * to avoid a redundant pull on the load→play hop.
+   * could have advanced it), pull the freshest remote position in the
+   * background and, when it is far ahead of local, ask the user whether to
+   * seek there (see [promptRemoteIfAhead]) — the player never jumps on its
+   * own, and playback resumes immediately from the local position. Skipped
+   * within [RECONCILE_MIN_INTERVAL] of the last reconcile (e.g. right after
+   * a load) to avoid a redundant pull on the load→play hop.
    */
   private fun reconcileBeforeResume() {
     if (!Instant.now().isAfter(lastReconciledAt.plus(RECONCILE_MIN_INTERVAL))) return
@@ -517,28 +508,67 @@ class VoicePlayer(
     scope.launch {
       val id = currentBookStoreId.data.first() ?: return@launch
       val book = repo.get(id) ?: return@launch
-      val content = try {
-        withTimeout(REMOTE_PULL_TIMEOUT_MS.milliseconds) { reconcileWithRemote(book) }
-      } catch (e: Exception) {
-        Logger.w("CouchDB pull on resume failed: ${e.message}")
-        return@launch
-      }
-      // reconcileWithRemote only returns changed content when the remote was
-      // newer AND ahead, so a difference here means we must move the player.
-      if (content.currentChapter != book.content.currentChapter ||
-        content.positionInChapter != book.content.positionInChapter
-      ) {
-        val playbackItem = book.playbackItemForPosition(
-          chapterId = content.currentChapter,
-          positionInChapterMs = content.positionInChapter,
+      promptRemoteIfAhead(book)
+    }
+  }
+
+  /**
+   * Pull the remote position and, when it is far ahead of the local one, offer
+   * it to the user via [RemotePositionPrompter]. Small differences (and a
+   * remote that is missing, older, or behind) are ignored — local wins. The
+   * seek and the local adoption only happen if the user accepts the prompt.
+   */
+  private suspend fun promptRemoteIfAhead(book: Book) {
+    val content = try {
+      withTimeout(REMOTE_PULL_TIMEOUT_MS.milliseconds) { reconcileWithRemote(book) }
+    } catch (e: Exception) {
+      Logger.w("CouchDB pull failed: ${e.message}")
+      return
+    }
+    if (content.currentChapter == book.content.currentChapter &&
+      content.positionInChapter == book.content.positionInChapter
+    ) {
+      return
+    }
+    val sameChapter = content.currentChapter == book.content.currentChapter
+    val diffMs = if (sameChapter) {
+      abs(content.positionInChapter - book.content.positionInChapter)
+    } else {
+      Long.MAX_VALUE
+    }
+    if (diffMs < REMOTE_PROMPT_THRESHOLD_MS) return
+    remotePositionPrompter.offer(
+      RemotePositionPrompter.Prompt(
+        bookId = book.id,
+        chapterId = content.currentChapter,
+        chapterName = book.chapters.firstOrNull { it.id == content.currentChapter }?.name,
+        positionMs = content.positionInChapter,
+      ),
+    )
+  }
+
+  private fun onRemotePositionResponse(seek: Boolean, prompt: RemotePositionPrompter.Prompt) {
+    if (!seek) return
+    scope.launch {
+      if (currentBookStoreId.data.first() != prompt.bookId) return@launch
+      val book = repo.get(prompt.bookId) ?: return@launch
+      repo.updateBook(prompt.bookId) {
+        it.copy(
+          currentChapter = prompt.chapterId,
+          positionInChapter = prompt.positionMs,
+          lastPlayedAt = Instant.now(),
         )
-        if (playbackItem != null && player.currentMediaItem != null) {
-          player.seekTo(
-            playbackItem.index,
-            playbackItem.positionInMediaItem(content.positionInChapter),
-          )
-          Logger.d("CouchDB resume reconcile: seeked to ${content.positionInChapter}ms in ${content.currentChapter}")
-        }
+      }
+      val playbackItem = book.playbackItemForPosition(
+        chapterId = prompt.chapterId,
+        positionInChapterMs = prompt.positionMs,
+      ) ?: return@launch
+      if (player.currentMediaItem != null) {
+        player.seekTo(
+          playbackItem.index,
+          playbackItem.positionInMediaItem(prompt.positionMs),
+        )
+        Logger.d("Remote position accepted: seeked to ${prompt.positionMs}ms in ${prompt.chapterId}")
       }
     }
   }
@@ -574,4 +604,8 @@ class VoicePlayer(
 
 private const val THRESHOLD_FOR_BACK_SEEK_MS = 2000
 private const val REMOTE_PULL_TIMEOUT_MS = 2000L
+
+// Remote positions closer than this to local are ignored silently (local wins);
+// farther apart (or in a different chapter) the user gets a seek prompt.
+private const val REMOTE_PROMPT_THRESHOLD_MS = 30_000L
 private val RECONCILE_MIN_INTERVAL: java.time.Duration = java.time.Duration.ofSeconds(5)

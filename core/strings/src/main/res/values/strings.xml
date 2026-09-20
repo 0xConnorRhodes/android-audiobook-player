@@ -371,4 +371,14 @@
     <string name="sleep_timer.dialog.title">Sweet dreams! 🌙</string>
     <!-- Sleep timer option and playback status for stopping at the end of a chapter. -->
     <string name="sleep_timer.end_of_chapter">End of Chapter</string>
+    <!-- Title of the dialog asking whether to resume from the server position. -->
+    <string name="remote_position.dialog.title">Resume from server?</string>
+    <!-- Body of the remote position dialog; %1$s is a formatted time, %2$s the chapter name. -->
+    <string name="remote_position.dialog.text">Another device left this book at %1$s in \"%2$s\".</string>
+    <!-- Body of the remote position dialog without a chapter name; %1$s is a formatted time. -->
+    <string name="remote_position.dialog.text_no_chapter">Another device left this book at %1$s.</string>
+    <!-- Accept button of the remote position dialog: jump to the server position. -->
+    <string name="remote_position.dialog.seek">Seek there</string>
+    <!-- Dismiss button of the remote position dialog: keep the local position. -->
+    <string name="remote_position.dialog.keep_local">Keep local</string>
 </resources>

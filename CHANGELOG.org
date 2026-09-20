@@ -1,3 +1,16 @@
+* Remote position ahead now asks instead of jumping
+<2026-09-20 Sun>
+
+Opening or resuming a book positions playback from local content
+immediately, then reconciles with CouchDB in the background. When the
+remote position is more than 30s ahead of local (or in a different
+chapter), a dialog shows the remote time and chapter and asks whether to
+seek there; the player never jumps on its own. Seeking only happens on
+accept, and declining keeps local authoritative (the next push overwrites
+the remote doc). This also removed the last blocking remote pull: book
+open used to wait up to 2s before positioning the player. Small same-
+chapter drifts under 30s are ignored silently.
+
 * Sync no longer blocks playback or exit: pushes are background fire-and-forget
 <2026-09-20 Sun>
 

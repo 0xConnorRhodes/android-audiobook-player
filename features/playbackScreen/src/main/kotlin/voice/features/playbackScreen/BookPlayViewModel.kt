@@ -12,6 +12,7 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -33,6 +34,7 @@ import voice.core.featureflag.KioskModeFeatureFlagQualifier
 import voice.core.logging.api.Logger
 import voice.core.playback.CurrentBookResolver
 import voice.core.playback.PlayerController
+import voice.core.playback.RemotePositionPrompter
 import voice.core.playback.misc.Decibel
 import voice.core.playback.misc.VolumeGain
 import voice.core.playback.overlay
@@ -56,6 +58,7 @@ class BookPlayViewModel(
   private val bookRepository: BookRepository,
   private val currentBookResolver: CurrentBookResolver,
   private val player: PlayerController,
+  private val remotePositionPrompter: RemotePositionPrompter,
   private val sleepTimer: SleepTimer,
   private val playStateManager: PlayStateManager,
   @CurrentBookStore
@@ -82,6 +85,13 @@ class BookPlayViewModel(
 
   internal val dialogState: State<BookPlayDialogViewState?>
     field = mutableStateOf<BookPlayDialogViewState?>(null)
+
+  internal val remotePositionPrompt: StateFlow<RemotePositionPrompter.Prompt?> =
+    remotePositionPrompter.prompt
+
+  internal fun respondRemotePosition(seek: Boolean) {
+    remotePositionPrompter.respond(seek)
+  }
 
   init {
     scope.launch {
