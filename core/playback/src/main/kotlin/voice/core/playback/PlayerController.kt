@@ -78,7 +78,8 @@ class PlayerController(
     // already-prepared guard makes the play path's own call a no-op; worst
     // case (widget playCurrent racing this) the prepare just restarts once.
     scope.launch {
-      awaitConnect()?.let(::maybePrepare)
+      val connected = awaitConnect() ?: return@launch
+      maybePrepare(connected)
     }
   }
 
@@ -148,6 +149,7 @@ class PlayerController(
     }
   }
 
+  @IgnorableReturnValue
   private suspend fun maybePrepare(controller: MediaController): Boolean {
     val bookId = currentBookStoreId.data.first() ?: return false
     if (controller.currentBookId() == bookId &&
