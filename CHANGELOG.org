@@ -1,3 +1,21 @@
+* Prewarm fix: scope PlayerController to the app
+<2026-09-28 Mon>
+
+The prewarm above regressed on its first release (v95, 2026-09-28
+17:26Z session): telemetry showed four PLAYLIST_CHANGED re-sets with
+REMOVE discontinuities and an ERROR_CODE_IO_UNSPECIFIED "Source error"
+within 2.5s of app open, then error-recovery re-preparing. PlayerController
+was an unscoped @Inject, so every injection site (StartDestinationProvider,
+BookOverviewViewModel, BookPlayViewModel, ClipViewModel, …) constructed its
+own instance, each with its own MediaController and its own prewarm launch;
+maybePrepare's guard reads controller.currentBookId(), which hasn't synced
+yet on a freshly connected controller, so every instance re-issued
+setMediaItem+prepare and tore down the in-flight prepare. PlayerController
+is now @SingleIn(AppScope::class): one instance, one controller, one
+prewarm. (The unscoped instances each held their own MediaController
+binding even before the prewarm — this was a latent wart the prewarm
+amplified.)
+
 * Prewarm the player at controller connect to cut cold-start play lag
 <2026-09-27 Sun>
 
