@@ -1,3 +1,19 @@
+* Prewarm the player at controller connect to cut cold-start play lag
+<2026-09-27 Sun>
+
+Telemetry (2026-09-27 22:16Z, v90) showed a ~3.9s gap between the play
+tap and audio on a cold start: the tap dispatched instantly (the sync
+rework held), but ExoPlayer's prepare of the current 16h single-file m4b
+(moov parse + seek + initial buffer through SAF) ran entirely inline in
+the play command. The media controller already connects at app start;
+it now prepares the current book right after connecting with
+playWhenReady=false — no audio focus, no foreground notification — so by
+the play tap the source is prepared or nearly so, and maybePrepare's
+already-prepared guard keeps the play path from re-preparing. The
+widget/notification playCurrent path still pays full prepare (intent
+arrival is the earliest possible moment). Expect BUFFERING events at
+app open in telemetry now; press→audio should drop accordingly.
+
 * Remote position ahead now asks instead of jumping
 <2026-09-20 Sun>
 

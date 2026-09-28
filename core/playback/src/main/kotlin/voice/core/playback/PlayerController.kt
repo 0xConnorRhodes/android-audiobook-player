@@ -69,6 +69,19 @@ class PlayerController(
     }
   private val scope = CoroutineScope(Dispatchers.Main.immediate)
 
+  init {
+    // Prewarm: prepare the current book as soon as the controller connects,
+    // with playWhenReady=false (no audio focus, no foreground), so the play
+    // tap doesn't pay the full source-prepare cost inline — for a 16h
+    // single-file m4b that was ~4s of moov parse + initial buffer
+    // (learnings/play-delay-cold-prepare-not-sync.md). maybePrepare's
+    // already-prepared guard makes the play path's own call a no-op; worst
+    // case (widget playCurrent racing this) the prepare just restarts once.
+    scope.launch {
+      awaitConnect()?.let(::maybePrepare)
+    }
+  }
+
   fun setPosition(
     time: Long,
     id: ChapterId,
