@@ -371,6 +371,34 @@ class VoicePlayerTest {
   }
 
   @Test
+  fun `setBook on already-live book keeps current prepare`() = scope.runTest {
+    val chapter = chapter(
+      ChapterMark(startMs = 0, endMs = 20_000, name = null),
+    )
+    setMediaItems(
+      chapters = listOf(chapter),
+      currentChapter = chapter,
+      positionInChapter = 15_000,
+    )
+
+    player.prepare()
+    awaitReady()
+    player.shouldHavePosition(0, 15_000)
+
+    // A redundant setMediaItem for the same book (prewarm race, session
+    // resumption, widget playCurrent) must not re-set the playlist: the live
+    // prepare stays and the player keeps its position instead of jumping to
+    // the (stale) stored content position.
+    setMediaItems(
+      chapters = listOf(chapter),
+      currentChapter = chapter,
+      positionInChapter = 3_000,
+    )
+
+    player.shouldHavePosition(0, 15_000)
+  }
+
+  @Test
   fun `end of chapter sleep timer pauses at start of next chapter mark`() = scope.runTest {
     setMediaItems(
       listOf(

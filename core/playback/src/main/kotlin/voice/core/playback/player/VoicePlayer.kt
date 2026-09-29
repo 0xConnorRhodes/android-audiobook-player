@@ -429,6 +429,20 @@ class VoicePlayer(
     val mediaId = mediaItem.mediaId.toMediaIdOrNull()
     if (mediaId != null) {
       if (mediaId is MediaId.Book) {
+        // Re-setting an already-live book tears down the in-flight prepare and
+        // restarts it from scratch. Every redundant setMediaItems at app open
+        // (prewarm, session resumption, widget playCurrent) used to cost a full
+        // re-prepare of the m4b — 3x on 2026-09-29 18:05Z stretched the
+        // press-play-to-audio gap to 9.5s. If this book is already buffering or
+        // ready, keep the live prepare instead of resetting.
+        val state = player.playbackState
+        val currentMediaId = player.currentMediaItem?.mediaId?.toMediaIdOrNull()
+        if ((state == STATE_BUFFERING || state == STATE_READY) &&
+          (currentMediaId as? MediaId.Chapter)?.bookId == mediaId.id
+        ) {
+          Logger.v("setBook: ${mediaId.id} already active; keeping current prepare")
+          return
+        }
         val book = runBlocking {
           repo.get(mediaId.id)
         }
