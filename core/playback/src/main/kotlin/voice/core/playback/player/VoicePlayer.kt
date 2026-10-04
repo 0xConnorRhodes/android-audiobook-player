@@ -37,8 +37,7 @@ import voice.core.playback.session.toMediaIdOrNull
 import voice.core.sleeptimer.SleepTimer
 import voice.core.sleeptimer.SleepTimerState
 import voice.core.sync.CouchSync
-import voice.core.sync.isRemoteNewer
-import voice.core.sync.parseSyncTimestamp
+import voice.core.sync.latestRemoteResume
 import java.time.Instant
 import kotlin.math.abs
 import kotlin.time.Duration
@@ -481,27 +480,25 @@ class VoicePlayer(
    * callers decide (see [promptRemoteIfAhead] / [onRemotePositionResponse]).
    */
   private suspend fun reconcileWithRemote(book: Book): BookContent {
+    val chapterIds = book.chapters.map { it.id }
     val remote = try {
-      couchSync.pullProgress(book.chapters.map { it.id })
+      couchSync.pullProgress(chapterIds)
     } catch (e: Exception) {
       Logger.w("CouchDB pull failed: ${e.message}")
       return book.content
     }
-    val latest = remote.entries
-      .filter { isRemoteNewer(it.value.updatedAt, book.content.lastPlayedAt) }
-      .maxByOrNull { parseSyncTimestamp(it.value.updatedAt) ?: Instant.EPOCH }
+    val latest = latestRemoteResume(remote, chapterIds, book.content.lastPlayedAt)
       ?: return book.content
-    if (latest.value.positionMs <= book.content.positionInChapter &&
-      latest.key == book.content.currentChapter
+    if (latest.positionMs <= book.content.positionInChapter &&
+      latest.chapterId == book.content.currentChapter
     ) {
       return book.content
     }
-    val remoteAt = parseSyncTimestamp(latest.value.updatedAt) ?: Instant.now()
-    Logger.d("CouchDB pull: '${book.content.name}' -> ${latest.value.positionMs}ms in ${latest.key}")
+    Logger.d("CouchDB pull: '${book.content.name}' -> ${latest.positionMs}ms in ${latest.chapterId}")
     return book.content.copy(
-      currentChapter = latest.key,
-      positionInChapter = latest.value.positionMs,
-      lastPlayedAt = remoteAt,
+      currentChapter = latest.chapterId,
+      positionInChapter = latest.positionMs,
+      lastPlayedAt = latest.updatedAt,
     )
   }
 

@@ -1,3 +1,17 @@
+* Remote finished chapter resumes at the next chapter, not its start
+<2026-10-04 Sun>
+
+Books ripped as many short files (Knights of Macragge: 60 mp3s, one per
+chapter) cross a chapter boundary every ~15 min, so the remote doc that
+wins a pull is often a finished one: the web player writes
+finished=true, positionMs=0 on the chapter it just ended before the next
+chapter has a doc. App-start pull and the resume reconcile both took
+that doc's chapter at 0ms, replaying the finished chapter. Both now go
+through latestRemoteResume (:core:sync), which maps a finished latest
+doc to the start of the next chapter (last chapter stays put). Scanning,
+natural file order, ID3 chapter names and cover.jpg already worked for
+multi-file folders (stock Voice behavior). Needs a rebuild.
+
 * Prewarm fix: scope PlayerController to the app
 <2026-09-28 Mon>
 

@@ -24,10 +24,8 @@ import voice.core.documentfile.CachedDocumentFileFactory
 import voice.core.documentfile.FileBasedDocumentFile
 import voice.core.logging.api.Logger
 import voice.core.sync.CouchSync
-import voice.core.sync.isRemoteNewer
-import voice.core.sync.parseSyncTimestamp
+import voice.core.sync.latestRemoteResume
 import java.io.File
-import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.measureTime
 
@@ -151,28 +149,22 @@ internal constructor(
   private suspend fun pullRemoteProgress(books: List<Book>) {
     for (book in books) {
       try {
-        val remote = couchSync.pullProgress(book.chapters.map { it.id })
-        // Compare parsed Instants, not raw strings: the Android (`...Z`) and
-        // Emacs/Lua (`...+00:00`) updatedAt formats don't sort consistently
-        // within the same whole-second. See voice.core.sync.parseSyncTimestamp.
-        val latest = remote.entries
-          .filter { isRemoteNewer(it.value.updatedAt, book.content.lastPlayedAt) }
-          .maxByOrNull { parseSyncTimestamp(it.value.updatedAt) ?: Instant.EPOCH }
-        if (latest != null && (latest.value.positionMs > book.content.positionInChapter ||
-            latest.key != book.content.currentChapter)) {
-          val (chapterId, prog) = latest
+        val chapterIds = book.chapters.map { it.id }
+        val remote = couchSync.pullProgress(chapterIds)
+        val latest = latestRemoteResume(remote, chapterIds, book.content.lastPlayedAt)
+        if (latest != null && (latest.positionMs > book.content.positionInChapter ||
+            latest.chapterId != book.content.currentChapter)) {
           // Stamp with the remote timestamp we just absorbed, not Instant.now():
           // claiming "now" would make subsequent pulls reject genuinely-fresher
           // updates from another device that landed in the meantime.
-          val remoteAt = parseSyncTimestamp(prog.updatedAt) ?: Instant.now()
           bookRepo.updateBook(book.id) { content ->
             content.copy(
-              currentChapter = chapterId,
-              positionInChapter = prog.positionMs,
-              lastPlayedAt = remoteAt,
+              currentChapter = latest.chapterId,
+              positionInChapter = latest.positionMs,
+              lastPlayedAt = latest.updatedAt,
             )
           }
-          Logger.i("CouchDB sync: restored '${book.content.name}' to ${prog.positionMs}ms in $chapterId")
+          Logger.i("CouchDB sync: restored '${book.content.name}' to ${latest.positionMs}ms in ${latest.chapterId}")
         }
       } catch (e: Exception) {
         Logger.w("CouchDB sync failed for '${book.content.name}': ${e.message}")
