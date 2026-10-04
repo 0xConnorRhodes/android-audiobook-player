@@ -99,7 +99,7 @@
     <string name="playback.chapter.next">Następna ścieżka</string>
     <string name="playback.chapter.previous">Poprzednia ścieżka</string>
     <string name="playback.option.skip_silence">Pomiń ciszę</string>
-    <string name="playback.option.volume_boost">Zwiększ głośność</string>
+    <string name="playback.option.volume_adjust">Zwiększ głośność</string>
     <string name="playback.speed.title">Szybkość odtwarzania</string>
     <string name="review.feedback.action.cancel">Anuluj</string>
     <string name="review.feedback.action.send">Wyślij Opinię</string>

@@ -99,7 +99,7 @@
     <string name="playback.chapter.next">Наступны трэк</string>
     <string name="playback.chapter.previous">Папярэдні трэк</string>
     <string name="playback.option.skip_silence">Прапускаць цішыню</string>
-    <string name="playback.option.volume_boost">Узмацненне гучнасці</string>
+    <string name="playback.option.volume_adjust">Узмацненне гучнасці</string>
     <string name="playback.speed.title">Хуткасць прайгравання</string>
     <string name="review.feedback.action.cancel">Скасаваць</string>
     <string name="review.feedback.action.send">Адправіць водгук</string>

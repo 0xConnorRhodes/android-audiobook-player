@@ -93,7 +93,7 @@
     <string name="playback.chapter.next">Neste spor</string>
     <string name="playback.chapter.previous">Forrige spor</string>
     <string name="playback.option.skip_silence">Hopp over stillhet</string>
-    <string name="playback.option.volume_boost">Lydstyrkeforsterkning</string>
+    <string name="playback.option.volume_adjust">Lydstyrkeforsterkning</string>
     <string name="playback.speed.title">Avspillingshastighet</string>
     <string name="review.feedback.action.cancel">Avbryt</string>
     <string name="review.feedback.action.send">Send tilbakemelding</string>

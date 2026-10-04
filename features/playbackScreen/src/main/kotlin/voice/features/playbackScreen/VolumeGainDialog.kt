@@ -19,9 +19,9 @@ internal fun VolumeGainDialog(
     confirmButton = {},
     text = {
       Column {
-        Text(stringResource(id = StringsR.string.playback_option_volume_boost) + ": " + dialogState.valueFormatted)
+        Text(stringResource(id = StringsR.string.playback_option_volume_adjust) + ": " + dialogState.valueFormatted)
         Slider(
-          valueRange = 0F..dialogState.maxGain.value,
+          valueRange = dialogState.minGain.value..dialogState.maxGain.value,
           value = dialogState.gain.value,
           onValueChange = {
             viewModel.onVolumeGainChanged(Decibel(it))

@@ -318,6 +318,7 @@ class BookPlayViewModel(
   private fun volumeGainDialogViewState(gain: Decibel): BookPlayDialogViewState.VolumeGainDialog {
     return BookPlayDialogViewState.VolumeGainDialog(
       gain = gain,
+      minGain = VolumeGain.MIN_GAIN,
       maxGain = VolumeGain.MAX_GAIN,
       valueFormatted = volumeGainFormatter.format(gain),
     )

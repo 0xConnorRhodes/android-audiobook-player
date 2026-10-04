@@ -93,7 +93,7 @@
     <string name="playback.chapter.next">Nächster Titel</string>
     <string name="playback.chapter.previous">Vorheriger Titel</string>
     <string name="playback.option.skip_silence">Stille überspringen</string>
-    <string name="playback.option.volume_boost">Lautstärke erhöhen</string>
+    <string name="playback.option.volume_adjust">Lautstärke erhöhen</string>
     <string name="playback.speed.title">Abspielgeschwindigkeit</string>
     <string name="review.feedback.action.cancel">Abbrechen</string>
     <string name="review.feedback.action.send">Feedback senden</string>

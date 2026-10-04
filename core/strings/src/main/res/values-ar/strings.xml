@@ -88,7 +88,7 @@
     <string name="playback.chapter.next">المسار التالي</string>
     <string name="playback.chapter.previous">الشريط السابق</string>
     <string name="playback.option.skip_silence">تخطَ الصمت</string>
-    <string name="playback.option.volume_boost">مكبر الصوت</string>
+    <string name="playback.option.volume_adjust">مكبر الصوت</string>
     <string name="playback.speed.title">سرعة التشغيل</string>
     <string name="review.feedback.action.cancel">ألغ</string>
     <string name="review.feedback.action.send">أرسل تعليقك</string>

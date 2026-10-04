@@ -93,7 +93,7 @@
     <string name="playback.chapter.next">تراک بعدی</string>
     <string name="playback.chapter.previous">تراک قبلی</string>
     <string name="playback.option.skip_silence">رد کردن بخش های حاوی سکوت</string>
-    <string name="playback.option.volume_boost">افزایش ولوم صدا</string>
+    <string name="playback.option.volume_adjust">افزایش ولوم صدا</string>
     <string name="playback.speed.title">سرعت بازپخش</string>
     <string name="review.feedback.action.cancel">لغو</string>
     <string name="review.feedback.action.send">فرستادن بازخورد</string>

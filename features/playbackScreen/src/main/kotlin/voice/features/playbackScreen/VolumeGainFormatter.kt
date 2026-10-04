@@ -7,7 +7,7 @@ import java.text.DecimalFormat
 @Inject
 class VolumeGainFormatter {
 
-  private val dbFormat = DecimalFormat("0.0 dB")
+  private val dbFormat = DecimalFormat("+0.0 dB;-0.0 dB")
 
   fun format(gain: Decibel): String {
     return dbFormat.format(gain.value)

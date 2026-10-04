@@ -84,7 +84,7 @@
     <string name="playback.chapter.next">Næste nummer</string>
     <string name="playback.chapter.previous">Forrige nummer</string>
     <string name="playback.option.skip_silence">Spring stilhed over</string>
-    <string name="playback.option.volume_boost">Lydstyrkeforøgelse</string>
+    <string name="playback.option.volume_adjust">Lydstyrkeforøgelse</string>
     <string name="playback.speed.title">Afspilningshastighed</string>
     <string name="review.feedback.action.cancel">Annulér</string>
     <string name="review.feedback.action.send">Send feedback</string>

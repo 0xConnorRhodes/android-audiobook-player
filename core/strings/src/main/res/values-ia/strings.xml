@@ -93,7 +93,7 @@
     <string name="playback.chapter.next">Tracia sequente</string>
     <string name="playback.chapter.previous">Tracia precedente</string>
     <string name="playback.option.skip_silence">Saltar le silentio</string>
-    <string name="playback.option.volume_boost">Augmentar le volumine</string>
+    <string name="playback.option.volume_adjust">Augmentar le volumine</string>
     <string name="playback.speed.title">Velocitate de reproduction</string>
     <string name="review.feedback.action.cancel">Cancellar</string>
     <string name="review.feedback.action.send">Invia tu commentos</string>

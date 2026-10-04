@@ -96,7 +96,7 @@
     <string name="playback.chapter.next">Piste suivante</string>
     <string name="playback.chapter.previous">Piste précédente</string>
     <string name="playback.option.skip_silence">Sauter les silences</string>
-    <string name="playback.option.volume_boost">Augmentation du volume</string>
+    <string name="playback.option.volume_adjust">Augmentation du volume</string>
     <string name="playback.speed.title">Vitesse de lecture</string>
     <string name="review.feedback.action.cancel">Annuler</string>
     <string name="review.feedback.action.send">Donnez votre avis</string>

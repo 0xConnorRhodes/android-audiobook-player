@@ -93,7 +93,7 @@
     <string name="playback.chapter.next">Volgende snit</string>
     <string name="playback.chapter.previous">Vorige snit</string>
     <string name="playback.option.skip_silence">Skip Stilte</string>
-    <string name="playback.option.volume_boost">Volumeverhooging</string>
+    <string name="playback.option.volume_adjust">Volumeverhooging</string>
     <string name="playback.speed.title">Terugspeel spoed</string>
     <string name="review.feedback.action.cancel">Kanselleer</string>
     <string name="review.feedback.action.send">Stuur terugvoer</string>

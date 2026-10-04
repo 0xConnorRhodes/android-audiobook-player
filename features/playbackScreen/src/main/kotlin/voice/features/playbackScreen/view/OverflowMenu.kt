@@ -20,7 +20,7 @@ import voice.core.ui.icons.VoiceIcons
 internal fun OverflowMenu(
   skipSilence: Boolean,
   onSkipSilenceClick: () -> Unit,
-  onVolumeBoostClick: () -> Unit,
+  onVolumeAdjustClick: () -> Unit,
 ) {
   Box {
     var expanded by remember { mutableStateOf(false) }
@@ -59,10 +59,10 @@ internal fun OverflowMenu(
       DropdownMenuItem(
         onClick = {
           expanded = false
-          onVolumeBoostClick()
+          onVolumeAdjustClick()
         },
         text = {
-          Text(text = stringResource(id = R.string.playback_option_volume_boost))
+          Text(text = stringResource(id = R.string.playback_option_volume_adjust))
         },
       )
     }

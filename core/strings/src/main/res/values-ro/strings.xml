@@ -87,7 +87,7 @@
     <string name="playback.chapter.next">Piesa următoare</string>
     <string name="playback.chapter.previous">Pista anterioară</string>
     <string name="playback.option.skip_silence">Omitere liniște</string>
-    <string name="playback.option.volume_boost">Amplificare volum</string>
+    <string name="playback.option.volume_adjust">Amplificare volum</string>
     <string name="playback.speed.title">Viteză de redare</string>
     <string name="review.feedback.action.cancel">Anulare</string>
     <string name="review.feedback.action.send">Trimite feedback</string>

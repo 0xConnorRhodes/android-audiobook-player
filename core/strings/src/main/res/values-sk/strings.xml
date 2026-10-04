@@ -99,7 +99,7 @@
     <string name="playback.chapter.next">Nasledujúca skladba</string>
     <string name="playback.chapter.previous">Predchádzajúca skladba</string>
     <string name="playback.option.skip_silence">Preskočiť ticho</string>
-    <string name="playback.option.volume_boost">Zvýrazniť hlasitosť</string>
+    <string name="playback.option.volume_adjust">Zvýrazniť hlasitosť</string>
     <string name="playback.speed.title">Rýchlosť prehrávania</string>
     <string name="review.feedback.action.cancel">Zrušiť</string>
     <string name="review.feedback.action.send">Odoslať spätnú väzbu</string>

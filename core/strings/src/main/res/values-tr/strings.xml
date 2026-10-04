@@ -93,7 +93,7 @@
     <string name="playback.chapter.next">Sonraki parça</string>
     <string name="playback.chapter.previous">Önceki parça</string>
     <string name="playback.option.skip_silence">Sessizliği Geç</string>
-    <string name="playback.option.volume_boost">Ses yükseltme</string>
+    <string name="playback.option.volume_adjust">Ses yükseltme</string>
     <string name="playback.speed.title">Oynatma hızı</string>
     <string name="review.feedback.action.cancel">İptal et</string>
     <string name="review.feedback.action.send">Geri Bildirim Gönder</string>

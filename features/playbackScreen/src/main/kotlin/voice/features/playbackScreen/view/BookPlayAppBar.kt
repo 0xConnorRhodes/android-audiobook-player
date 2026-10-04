@@ -28,7 +28,7 @@ internal fun BookPlayAppBar(
   onBookmarkLongClick: () -> Unit,
   onClipClick: () -> Unit,
   onSkipSilenceClick: () -> Unit,
-  onVolumeBoostClick: () -> Unit,
+  onVolumeAdjustClick: () -> Unit,
   onCloseClick: () -> Unit,
   useLandscapeLayout: Boolean,
 ) {
@@ -69,7 +69,7 @@ internal fun BookPlayAppBar(
     OverflowMenu(
       skipSilence = viewState.skipSilence,
       onSkipSilenceClick = onSkipSilenceClick,
-      onVolumeBoostClick = onVolumeBoostClick,
+      onVolumeAdjustClick = onVolumeAdjustClick,
     )
   }
   if (useLandscapeLayout) {

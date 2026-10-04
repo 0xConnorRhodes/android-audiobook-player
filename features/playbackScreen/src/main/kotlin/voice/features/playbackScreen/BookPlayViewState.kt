@@ -43,6 +43,7 @@ internal sealed interface BookPlayDialogViewState {
   data class VolumeGainDialog(
     val gain: Decibel,
     val valueFormatted: String,
+    val minGain: Decibel,
     val maxGain: Decibel,
   ) : BookPlayDialogViewState
 

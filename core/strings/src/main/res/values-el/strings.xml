@@ -59,7 +59,7 @@
     <string name="playback.chapter.next">Επόμενο κομμάτι</string>
     <string name="playback.chapter.previous">Προηγούμενο κομμάτι</string>
     <string name="playback.option.skip_silence">Παράλειψη ησυχίας</string>
-    <string name="playback.option.volume_boost">Ενίσχυση έντασης</string>
+    <string name="playback.option.volume_adjust">Ενίσχυση έντασης</string>
     <string name="playback.speed.title">Ταχύτητα αναπαραγωγής</string>
     <string name="settings.about.app_version.title">Έκδοση εφαρμογής</string>
     <string name="settings.action.open">Προτιμήσεις</string>

@@ -96,7 +96,7 @@
     <string name="playback.chapter.next">Traccia successiva</string>
     <string name="playback.chapter.previous">Traccia precedente</string>
     <string name="playback.option.skip_silence">Salta silenzio</string>
-    <string name="playback.option.volume_boost">Aumento del volume</string>
+    <string name="playback.option.volume_adjust">Aumento del volume</string>
     <string name="playback.speed.title">Velocità di riproduzione</string>
     <string name="review.feedback.action.cancel">Cancella</string>
     <string name="review.feedback.action.send">Invia feedback</string>

@@ -93,7 +93,7 @@
     <string name="playback.chapter.next">அடுத்த பாடல்</string>
     <string name="playback.chapter.previous">முந்தைய பாடல்</string>
     <string name="playback.option.skip_silence">ம .னத்தைத் தவிர்க்கவும்</string>
-    <string name="playback.option.volume_boost">தொகுதி ஊக்க</string>
+    <string name="playback.option.volume_adjust">தொகுதி ஊக்க</string>
     <string name="playback.speed.title">பின்னணி விரைவு</string>
     <string name="review.feedback.action.cancel">ரத்துசெய்</string>
     <string name="review.feedback.action.send">கருத்துக்களை அனுப்பவும்</string>

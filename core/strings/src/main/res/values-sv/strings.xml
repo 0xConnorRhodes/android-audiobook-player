@@ -93,7 +93,7 @@
     <string name="playback.chapter.next">Nästa spår</string>
     <string name="playback.chapter.previous">Föregående spår</string>
     <string name="playback.option.skip_silence">Hoppa över tystnad</string>
-    <string name="playback.option.volume_boost">Volymförstärkning</string>
+    <string name="playback.option.volume_adjust">Volymförstärkning</string>
     <string name="playback.speed.title">Uppspelningshastighet</string>
     <string name="review.feedback.action.cancel">Avbryt</string>
     <string name="review.feedback.action.send">Skicka feedback</string>

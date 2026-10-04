@@ -114,6 +114,7 @@ class VolumeGain(private val volumeGainSetter: VolumeGainSetter) {
   }
 
   companion object {
+    val MIN_GAIN = Decibel(-25F)
     val MAX_GAIN = Decibel(25F)
   }
 }

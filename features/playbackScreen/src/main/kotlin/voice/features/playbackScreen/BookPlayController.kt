@@ -107,7 +107,7 @@ fun BookPlayScreen(bookId: BookId) {
     onClipClose = clipViewModel::close,
     onSkipSilenceClick = viewModel::toggleSkipSilence,
     onSleepTimerClick = viewModel::toggleSleepTimer,
-    onVolumeBoostClick = viewModel::onVolumeGainIconClick,
+    onVolumeAdjustClick = viewModel::onVolumeGainIconClick,
     onSpeedChange = viewModel::onPlaybackSpeedChanged,
     onCloseClick = viewModel::onCloseClick,
     onSkipToNext = viewModel::next,
