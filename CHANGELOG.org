@@ -23,6 +23,17 @@ doc to the start of the next chapter (last chapter stays put). Scanning,
 natural file order, ID3 chapter names and cover.jpg already worked for
 multi-file folders (stock Voice behavior). Needs a rebuild.
 
+* Keep live prepare on redundant setBook
+<2026-09-29 Mon>
+
+Press-play-to-audio hit 9.5s (2026-09-29 18:05Z): the shipped v95 (built
+before the @SingleIn prewarm-churn fix) re-set the playlist 3× at app open,
+each set tearing down the in-flight m4b prepare, and the user pressed play
+into the last restart. =VoicePlayer.setBook= now no-ops when the same book
+is already BUFFERING/READY, so prewarm races, session resumption, and
+widget playCurrent reuse the live prepare instead of restarting it. Guard
++ regression test; needs a v96 build to reach the phone.
+
 * Prewarm fix: scope PlayerController to the app
 <2026-09-28 Mon>
 
@@ -56,6 +67,18 @@ already-prepared guard keeps the play path from re-preparing. The
 widget/notification playCurrent path still pays full prepare (intent
 arrival is the earliest possible moment). Expect BUFFERING events at
 app open in telemetry now; press→audio should drop accordingly.
+
+* v90 release build fixes
+<2026-09-20 Sun>
+
+Release build was failing on three unrelated spots, all fixed to get
+v90 compiled and deployed: =CouchSync.kt= was missing its
+=kotlinx.coroutines= imports (CoroutineScope/SupervisorJob/launch/
+Channel) for the fire-and-forget progress push channel;
+=PlaybackService.release()= discarded the =runCatching= result, which
+the =-Werror= build treats as an error (now logs via =Logger.w=);
+=RemotePositionDialog= relied on a smart cast of a cross-module
+nullable property (hoisted to a local).
 
 * Remote position ahead now asks instead of jumping
 <2026-09-20 Sun>
@@ -95,6 +118,16 @@ persisted snapshot of the main-thread stack while the stall is ongoing
 (re-sent on next launch if the app is killed from the dialog), fixes a
 false-negative in its idle detection (any-frame MessageQueue match), and
 tags anr events with phase=snapshot/recovered.
+
+* Volume boost up to 25 dB
+<2026-09-19 Sat>
+
+Session: =audiobook-volume-boost= (devsession ead74j). Raised
+=VolumeGain.MAX_GAIN= from 9 dB to 25 dB. The boost dialog slider on the
+playback screen (⋮ → Volume boost) reads its range from =MAX_GAIN=, so the
+new ceiling flows through with no other changes. Note: values this far
+above the 9 dB upstream default can clip/distort on quiet speakers pushed
+loud — that's inherent to amplification, not a bug.
 
 * Speed slider gets an opaque background over the cover art
 <2026-09-19 Sat>
