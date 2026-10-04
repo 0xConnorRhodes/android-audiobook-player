@@ -1,3 +1,14 @@
+* Volume boost becomes volume adjust, -25..+25 dB
+<2026-10-04 Sat>
+
+The playback option "Volume boost" is renamed "Volume adjust" and the
+gain slider now spans -25 dB to +25 dB instead of 0..+25, so a book can
+be attenuated as well as boosted. Value label is signed ("+3.5 dB" /
+"-3.5 dB"). Gain still saves per book and 0 dB still detaches the
+LoudnessEnhancer effect; negative values attach it with a negative
+target gain, which it applies as a plain gain multiplier. Needs a
+rebuild.
+
 * Remote finished chapter resumes at the next chapter, not its start
 <2026-10-04 Sun>
 
