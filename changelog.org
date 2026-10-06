@@ -1,3 +1,13 @@
+* Long-press "Author" edits the tag inside the book files
+<2026-10-06 Tue>
+
+The long-press bottom sheet on a book now has an Author item next to
+Name. Confirming writes the ARTIST tag into every chapter file
+(mp3/m4a/m4b/flac/ogg via jaudiotagger; opus and matroska are not
+supported and are reported in a snackbar as untagged files) and updates
+the library author, so other players see the new author too, not just
+Voice. This is the fix for books showing UNKNOWN. Needs a rebuild.
+
 * Volume boost becomes volume adjust, -25..+25 dB
 <2026-10-04 Sat>
 

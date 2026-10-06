@@ -36,6 +36,7 @@ import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -57,6 +58,7 @@ import voice.features.bookOverview.bottomSheet.BottomSheetContent
 import voice.features.bookOverview.bottomSheet.BottomSheetItem
 import voice.features.bookOverview.deleteBook.DeleteBookDialog
 import voice.features.bookOverview.di.BookOverviewGraph
+import voice.features.bookOverview.editAuthor.EditBookAuthorDialog
 import voice.features.bookOverview.editTitle.EditBookTitleDialog
 import voice.core.sync.OnDeckBook
 import voice.features.bookOverview.onDeck.OnDeckPane
@@ -95,6 +97,7 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
   }
   val bookOverviewViewModel = bookGraph.bookOverviewViewModel
   val editBookTitleViewModel = bookGraph.editBookTitleViewModel
+  val editBookAuthorViewModel = bookGraph.editBookAuthorViewModel
   val bottomSheetViewModel = bookGraph.bottomSheetViewModel
   val deleteBookViewModel = bookGraph.deleteBookViewModel
   val returnToOnDeckViewModel = bookGraph.returnToOnDeckViewModel
@@ -195,6 +198,27 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
       viewState = editBookTitleState,
       onUpdateEditTitle = editBookTitleViewModel::onUpdateEditTitle,
     )
+  }
+  val editBookAuthorState = editBookAuthorViewModel.state.value
+  if (editBookAuthorState != null) {
+    EditBookAuthorDialog(
+      onDismissEditAuthorClick = editBookAuthorViewModel::onDismissEditAuthor,
+      onConfirmEditAuthor = editBookAuthorViewModel::onConfirmEditAuthor,
+      viewState = editBookAuthorState,
+      onUpdateEditAuthor = editBookAuthorViewModel::onUpdateEditAuthor,
+    )
+  }
+  val editBookAuthorMessage = editBookAuthorViewModel.message.value
+  val context = LocalContext.current
+  LaunchedEffect(editBookAuthorMessage) {
+    val message = editBookAuthorMessage ?: return@LaunchedEffect
+    val text = if (message.failedFiles == 0) {
+      context.getString(StringsR.string.book_edit_author_updated)
+    } else {
+      context.getString(StringsR.string.book_edit_author_partial, message.failedFiles)
+    }
+    snackbarHostState.showSnackbar(text)
+    editBookAuthorViewModel.consumeMessage()
   }
 
   if (showBottomSheet) {

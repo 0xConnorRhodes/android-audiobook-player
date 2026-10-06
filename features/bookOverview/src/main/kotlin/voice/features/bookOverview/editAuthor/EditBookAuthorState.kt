@@ -1,0 +1,11 @@
+package voice.features.bookOverview.editAuthor
+
+import voice.core.data.BookId
+
+internal data class EditBookAuthorState(
+  val author: String,
+  val bookId: BookId,
+) {
+
+  val confirmButtonEnabled: Boolean = author.trim().isNotEmpty()
+}

@@ -28,6 +28,14 @@
     <string name="book.edit.cover.internet">Cover from the Internet</string>
     <!-- Label for the editable book-name field and bottom-sheet item. -->
     <string name="book.edit.name.label">Name</string>
+    <!-- Label for the editable book-author field and bottom-sheet item. -->
+    <string name="book.edit.author.label">Author</string>
+    <!-- Title for the dialog that edits a book author. -->
+    <string name="book.edit.author.title">Edit author</string>
+    <!-- Snackbar shown after the author was written into the book files. -->
+    <string name="book.edit.author.updated">Author updated</string>
+    <!-- Snackbar shown when the author was updated in the app but some files could not be tagged. %1$d is the number of failed files. -->
+    <string name="book.edit.author.partial">Author updated in the app, %1$d file(s) could not be tagged</string>
     <!-- Title for the dialog that edits a book title. -->
     <string name="book.edit.title">Edit book</string>
     <!-- Snackbar message shown after creating a bookmark. -->

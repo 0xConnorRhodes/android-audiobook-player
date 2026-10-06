@@ -6,6 +6,7 @@ import dev.zacsweers.metro.GraphExtension
 import voice.features.bookOverview.bottomSheet.BottomSheetViewModel
 import voice.features.bookOverview.deleteBook.DeleteBookViewModel
 import voice.features.bookOverview.editTitle.EditBookTitleViewModel
+import voice.features.bookOverview.editAuthor.EditBookAuthorViewModel
 import voice.features.bookOverview.fileCover.FileCoverViewModel
 import voice.features.bookOverview.onDeck.OnDeckViewModel
 import voice.features.bookOverview.overview.BookOverviewViewModel
@@ -17,6 +18,7 @@ abstract class BookOverviewScope private constructor()
 interface BookOverviewGraph {
   val bookOverviewViewModel: BookOverviewViewModel
   val editBookTitleViewModel: EditBookTitleViewModel
+  val editBookAuthorViewModel: EditBookAuthorViewModel
   val bottomSheetViewModel: BottomSheetViewModel
   val deleteBookViewModel: DeleteBookViewModel
   val returnToOnDeckViewModel: ReturnToOnDeckViewModel

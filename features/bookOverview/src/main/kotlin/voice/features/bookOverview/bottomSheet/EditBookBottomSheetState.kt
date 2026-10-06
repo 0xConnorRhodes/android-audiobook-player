@@ -12,6 +12,7 @@ enum class BottomSheetItem(
   val icon: ImageVector,
 ) {
   Title(StringsR.string.book_edit_name_label, VoiceIcons.Title),
+  Author(StringsR.string.book_edit_author_label, VoiceIcons.Person),
   InternetCover(StringsR.string.book_edit_cover_internet, VoiceIcons.Download),
   FileCover(StringsR.string.book_edit_cover_file, VoiceIcons.Image),
   DeleteBook(StringsR.string.book_delete_bottom_sheet_title, VoiceIcons.Delete),
