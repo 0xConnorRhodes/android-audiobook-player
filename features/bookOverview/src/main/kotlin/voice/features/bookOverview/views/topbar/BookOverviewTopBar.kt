@@ -99,6 +99,7 @@ private fun BookOverviewTopBarPreview() {
           query = "",
         ),
         showStoragePermissionBugCard = false,
+        showAllFilesAccessCard = false,
         showFolderPickerIcon = true,
         dialog = null,
       ),

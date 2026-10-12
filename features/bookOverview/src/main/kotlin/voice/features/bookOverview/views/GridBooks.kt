@@ -47,6 +47,8 @@ internal fun GridBooks(
   onBookLongClick: (BookId) -> Unit,
   showPermissionBugCard: Boolean,
   onPermissionBugCardClick: () -> Unit,
+  showAllFilesAccessCard: Boolean,
+  onAllFilesAccessCardClick: () -> Unit,
 ) {
   val cellCount = gridColumnCount()
   LazyVerticalGrid(
@@ -60,6 +62,13 @@ internal fun GridBooks(
         span = { GridItemSpan(maxLineSpan) },
       ) {
         PermissionBugCard(onPermissionBugCardClick)
+      }
+    }
+    if (showAllFilesAccessCard) {
+      item(
+        span = { GridItemSpan(maxLineSpan) },
+      ) {
+        AllFilesAccessCard(onAllFilesAccessCardClick)
       }
     }
     books.forEach { (category, books) ->

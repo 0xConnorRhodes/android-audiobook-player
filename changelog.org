@@ -1,3 +1,18 @@
+* Default folder fallback: All Files Access card when books are hidden
+<2026-10-13 Mon>
+
+Fresh installs on Android 13+ found zero books in
+`/sdcard/sync/audiobooks` even with the files present: `.m4b` is not
+indexed as audio by MediaStore, so `READ_MEDIA_AUDIO` never exposes it to
+the raw File API the fallback uses. Added `MANAGE_EXTERNAL_STORAGE` to the
+manifest and a probe in `MediaScanTrigger` (`default_folder_probe`
+telemetry + `defaultFolderNeedsAllFilesAccess` state). When the default
+folder exists but no audio is visible and All Files Access is missing, the
+empty-library screen shows an "Allow all files access" card that opens the
+system toggle for this package; `MainActivity.onResume()` rescans when the
+grant state changes. See
+`learnings/m4b-invisible-to-file-api-without-all-files-access.md`.
+
 * Default audiobook folder moved to /sdcard/sync/audiobooks
 <2026-10-11 Sun>
 

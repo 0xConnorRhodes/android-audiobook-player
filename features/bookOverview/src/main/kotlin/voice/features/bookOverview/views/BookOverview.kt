@@ -153,6 +153,7 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
     onSearchQueryChange = bookOverviewViewModel::onSearchQueryChange,
     onSearchBookClick = bookOverviewViewModel::onSearchBookClick,
     onPermissionBugCardClick = bookOverviewViewModel::onPermissionBugCardClick,
+    onAllFilesAccessCardClick = bookOverviewViewModel::onAllFilesAccessCardClick,
     libraryPage = libraryPage,
     onLibraryPageSelected = libraryPageController::setPage,
     snackbarHostState = snackbarHostState,
@@ -264,6 +265,7 @@ internal fun BookOverview(
   onSearchQueryChange: (String) -> Unit,
   onSearchBookClick: (BookId) -> Unit,
   onPermissionBugCardClick: () -> Unit,
+  onAllFilesAccessCardClick: () -> Unit = {},
   libraryPage: LibraryPage = LibraryPage.OnPhone,
   onLibraryPageSelected: (LibraryPage) -> Unit = {},
   snackbarHostState: SnackbarHostState = SnackbarHostState(),
@@ -373,6 +375,8 @@ internal fun BookOverview(
                   onBookLongClick = onBookLongClick,
                   showPermissionBugCard = viewState.showStoragePermissionBugCard,
                   onPermissionBugCardClick = onPermissionBugCardClick,
+                  showAllFilesAccessCard = viewState.showAllFilesAccessCard,
+                  onAllFilesAccessCardClick = onAllFilesAccessCardClick,
                 )
               }
               BookOverviewLayoutMode.Grid -> {
@@ -382,6 +386,8 @@ internal fun BookOverview(
                   onBookLongClick = onBookLongClick,
                   showPermissionBugCard = viewState.showStoragePermissionBugCard,
                   onPermissionBugCardClick = onPermissionBugCardClick,
+                  showAllFilesAccessCard = viewState.showAllFilesAccessCard,
+                  onAllFilesAccessCardClick = onAllFilesAccessCardClick,
                 )
               }
             }
@@ -499,6 +505,7 @@ internal class BookOverviewPreviewParameterProvider : PreviewParameterProvider<B
         query = "",
       ),
       showStoragePermissionBugCard = false,
+      showAllFilesAccessCard = false,
       showFolderPickerIcon = true,
       dialog = null,
     ),
