@@ -10,7 +10,10 @@ telemetry + `defaultFolderNeedsAllFilesAccess` state). When the default
 folder exists but no audio is visible and All Files Access is missing, the
 empty-library screen shows an "Allow all files access" card that opens the
 system toggle for this package; `MainActivity.onResume()` rescans when the
-grant state changes. See
+grant state changes. Cover discovery and book deletion also assumed SAF
+tree uris: separate `cover.jpg` files were never found and delete
+no-opped for file:// books — both now branch on the scheme
+(`bookFolderDocumentFile`). See
 `learnings/m4b-invisible-to-file-api-without-all-files-access.md`.
 
 * Default audiobook folder moved to /sdcard/sync/audiobooks

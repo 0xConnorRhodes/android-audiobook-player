@@ -1,7 +1,6 @@
 package voice.core.scanner
 
 import android.content.Context
-import androidx.documentfile.provider.DocumentFile
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,11 +35,8 @@ internal class CoverScanner(
   }
 
   private suspend fun findAndSaveCoverFromDisc(book: Book): Boolean = withContext(Dispatchers.IO) {
-    val documentFile = try {
-      DocumentFile.fromTreeUri(context, book.id.toUri())
-    } catch (_: IllegalArgumentException) {
-      null
-    } ?: return@withContext false
+    val documentFile = bookFolderDocumentFile(context, book.id.toUri())
+      ?: return@withContext false
 
     if (!documentFile.isDirectory) {
       return@withContext false

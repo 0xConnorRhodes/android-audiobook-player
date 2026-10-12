@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.core.graphics.scale
-import androidx.documentfile.provider.DocumentFile
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -72,11 +71,8 @@ internal constructor(
     bookId: BookId,
     cover: Bitmap,
   ) = withContext(Dispatchers.IO) {
-    val tree = try {
-      DocumentFile.fromTreeUri(context, bookId.toUri())
-    } catch (_: IllegalArgumentException) {
-      null
-    } ?: return@withContext
+    val tree = bookFolderDocumentFile(context, bookId.toUri())
+      ?: return@withContext
     if (!tree.isDirectory) return@withContext
 
     val existing = tree.listFiles().firstOrNull { file ->

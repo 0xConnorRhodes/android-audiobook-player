@@ -14,6 +14,7 @@ import voice.core.scanner.MediaScanTrigger
 import voice.features.bookOverview.bottomSheet.BottomSheetItem
 import voice.features.bookOverview.bottomSheet.BottomSheetItemViewModel
 import voice.features.bookOverview.di.BookOverviewScope
+import java.io.File
 
 @SingleIn(BookOverviewScope::class)
 @ContributesIntoSet(BookOverviewScope::class)
@@ -67,7 +68,11 @@ class DeleteBookViewModel(
       check(state.confirmButtonEnabled)
       scope.launch {
         val uri = state.id.toUri()
-        val documentFile = DocumentFile.fromSingleUri(application, uri)
+        val documentFile = if (uri.scheme == "file") {
+          uri.path?.let { DocumentFile.fromFile(File(it)) }
+        } else {
+          DocumentFile.fromSingleUri(application, uri)
+        }
         scope.launch {
           documentFile?.delete()
           mediaScanTrigger.scan(restartIfScanning = true)
