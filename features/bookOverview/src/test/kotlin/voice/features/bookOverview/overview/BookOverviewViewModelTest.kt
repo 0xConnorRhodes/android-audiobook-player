@@ -56,7 +56,6 @@ class BookOverviewViewModelTest {
       },
       mediaScanner = mockk<MediaScanTrigger> {
         every { scannerActive } returns MutableStateFlow(false)
-        every { defaultFolderNeedsAllFilesAccess } returns MutableStateFlow(false)
         every { scan(any()) } just Runs
       },
       playStateManager = PlayStateManager(),
@@ -124,7 +123,6 @@ class BookOverviewViewModelTest {
       },
       mediaScanner = mockk<MediaScanTrigger> {
         every { scannerActive } returns MutableStateFlow(false)
-        every { defaultFolderNeedsAllFilesAccess } returns MutableStateFlow(false)
         every { scan(any()) } just Runs
       },
       playStateManager = PlayStateManager(),
@@ -297,7 +295,6 @@ class BookOverviewViewModelTest {
       },
       mediaScanner = mockk<MediaScanTrigger> {
         every { scannerActive } returns MutableStateFlow(false)
-        every { defaultFolderNeedsAllFilesAccess } returns MutableStateFlow(false)
         every { scan(any()) } just Runs
       },
       playStateManager = PlayStateManager(),

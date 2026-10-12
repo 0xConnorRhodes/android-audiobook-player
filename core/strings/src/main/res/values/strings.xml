@@ -208,12 +208,12 @@
     <string name="library.search.hint">What are you looking for?</string>
     <!-- Button label for granting the storage permission workaround. -->
     <string name="library.storage_permission_bug.action">Grant permission</string>
-    <!-- Action for the card offering the All Files Access grant. -->
-    <string name="library.all_files_access.action">Allow all files access</string>
-    <!-- Message explaining why All Files Access is needed for the default folder. -->
-    <string name="library.all_files_access.message">There is a sync/audiobooks folder on this device, but Android hides .m4b files from apps with music-only access. Grant all files access so Voice can read your books.</string>
-    <!-- Title for the card offering the All Files Access grant. -->
-    <string name="library.all_files_access.title">Audiobooks hidden by Android</string>
+    <!-- Action for the empty-library card that opens the folder picker. -->
+    <string name="library.add_books.action">Choose audiobook folder</string>
+    <!-- Message explaining how to add the first audiobook folder. -->
+    <string name="library.add_books.message">Pick the folder Voice scans for your books. If you sync books with the file sync tool, pick sync/audiobooks.</string>
+    <!-- Title for the card shown when the library is empty. -->
+    <string name="library.add_books.title">No audiobooks yet</string>
     <!-- Message explaining why a storage permission workaround is needed. -->
     <string name="library.storage_permission_bug.message">For certain devices, a system app is missing the necessary permission to access the external storage. This access is essential for Voice to read your audiobooks.</string>
     <!-- Title for the card explaining a required storage permission workaround. -->

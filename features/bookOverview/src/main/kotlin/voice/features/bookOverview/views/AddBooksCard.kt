@@ -17,21 +17,21 @@ import androidx.compose.ui.unit.dp
 import voice.core.strings.R as StringsR
 
 @Composable
-internal fun AllFilesAccessCard(onAllFilesAccessCardClick: () -> Unit) {
+internal fun AddBooksCard(onAddBooksCardClick: () -> Unit) {
   Card(
     Modifier
       .padding(horizontal = 8.dp)
       .fillMaxWidth(),
   ) {
     Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
-      Text(text = stringResource(id = StringsR.string.library_all_files_access_title), style = MaterialTheme.typography.titleLarge)
+      Text(text = stringResource(id = StringsR.string.library_add_books_title), style = MaterialTheme.typography.titleLarge)
       Spacer(modifier = Modifier.size(4.dp))
-      Text(text = stringResource(id = StringsR.string.library_all_files_access_message))
+      Text(text = stringResource(id = StringsR.string.library_add_books_message))
       Spacer(modifier = Modifier.size(16.dp))
       Button(
-        onClick = onAllFilesAccessCardClick,
+        onClick = onAddBooksCardClick,
       ) {
-        Text(text = stringResource(id = StringsR.string.library_all_files_access_action))
+        Text(text = stringResource(id = StringsR.string.library_add_books_action))
       }
     }
   }
@@ -39,6 +39,6 @@ internal fun AllFilesAccessCard(onAllFilesAccessCardClick: () -> Unit) {
 
 @Composable
 @Preview
-private fun AllFilesAccessCardPreview() {
-  AllFilesAccessCard(onAllFilesAccessCardClick = {})
+private fun AddBooksCardPreview() {
+  AddBooksCard(onAddBooksCardClick = {})
 }

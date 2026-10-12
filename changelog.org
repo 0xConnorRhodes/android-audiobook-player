@@ -1,3 +1,17 @@
+* Empty library prompts for the SAF folder; default-folder fallback retired
+<2026-10-13 Mon>
+
+Simplifed to a single folder mechanism: the user-picked SAF folder. The
+File-based `/sdcard/sync/audiobooks` default (and with it the All Files
+Access card, the `default_folder_probe` telemetry, and the
+`MANAGE_EXTERNAL_STORAGE` permission) is gone — a fresh install's empty
+library now shows an AddBooksCard ("No audiobooks yet") whose button opens
+the folder picker directly and whose message names `sync/audiobooks` as
+the folder to pick. Placeholder demo books no longer show for empty
+libraries (kiosk mode remains behind the feature flag for design work).
+SAF grants bypass MediaStore filtering, so .m4b visibility is a non-issue
+on the SAF path.
+
 * Default folder fallback: All Files Access card when books are hidden
 <2026-10-13 Mon>
 

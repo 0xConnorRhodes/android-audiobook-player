@@ -104,8 +104,6 @@ class BookOverviewViewModel(
       .collectAsState(initial = null).value
     val scannerActive = remember { mediaScanner.scannerActive }
       .collectAsState(initial = false).value
-    val needsAllFilesAccess = remember { mediaScanner.defaultFolderNeedsAllFilesAccess }
-      .collectAsState(initial = false).value
     val folderPickerMovedDialogShown = remember { folderPickerMovedDialogShownStore.data }
       .collectAsState(initial = false).value
     val gridMode = remember { gridModeStore.data }
@@ -122,19 +120,6 @@ class BookOverviewViewModel(
       } else {
         BookOverviewLayoutMode.List
       }
-    }
-
-    // Emulator / fresh installs have an empty library — show the existing demo
-    // catalogue so list-layout design work is visible without seeding audio files.
-    if (noBooks && !hasStoragePermissionBug) {
-      return kioskModeState().copy(
-        layoutMode = layoutMode,
-        showAllFilesAccessCard = needsAllFilesAccess,
-        showFolderPickerIcon = !folderPickerInSettingsFeatureFlag.get() &&
-          !folderPickerMovedDialogShown &&
-          appInfoProvider.installTime < FolderPickerMigrationInstallTimeCutoff,
-        dialog = dialog,
-      )
     }
 
     val bookSearchViewState = bookSearchViewState(layoutMode)
@@ -179,7 +164,6 @@ class BookOverviewViewModel(
       searchActive = searchActive,
       searchViewState = bookSearchViewState,
       showStoragePermissionBugCard = hasStoragePermissionBug,
-      showAllFilesAccessCard = false,
       showFolderPickerIcon = !folderPickerInSettingsFeatureFlag.get() &&
         !folderPickerMovedDialogShown &&
         appInfoProvider.installTime < FolderPickerMigrationInstallTimeCutoff,
@@ -258,7 +242,6 @@ class BookOverviewViewModel(
         query = "",
       ),
       showStoragePermissionBugCard = false,
-      showAllFilesAccessCard = false,
       showFolderPickerIcon = false,
       dialog = null,
     )
@@ -320,15 +303,8 @@ class BookOverviewViewModel(
     }
   }
 
-  fun onAllFilesAccessCardClick() {
-    if (Build.VERSION.SDK_INT >= 30) {
-      navigator.goTo(
-        Destination.Activity(
-          Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
-            .setData("package:${appInfoProvider.packageName}".toUri()),
-        ),
-      )
-    }
+  fun onAddBooksCardClick() {
+    navigator.goTo(Destination.FolderPicker)
   }
 }
 

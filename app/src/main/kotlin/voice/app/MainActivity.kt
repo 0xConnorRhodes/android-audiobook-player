@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.provider.Settings
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -79,8 +78,6 @@ class MainActivity : AppCompatActivity() {
   @Inject
   private lateinit var mediaScanTrigger: MediaScanTrigger
 
-  private var wasExternalStorageManager = false
-
   private val requestPermissionLauncher: ActivityResultLauncher<String> =
     registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
       if (granted) {
@@ -95,7 +92,6 @@ class MainActivity : AppCompatActivity() {
 
     enableEdgeToEdge()
     requestStoragePermissionIfNeeded()
-    wasExternalStorageManager = Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
 
     setContent {
       @Suppress("UNCHECKED_CAST")
@@ -184,15 +180,6 @@ class MainActivity : AppCompatActivity() {
 
         ReviewFeature()
       }
-    }
-  }
-
-  override fun onResume() {
-    super.onResume()
-    val isExternalStorageManager = Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
-    if (isExternalStorageManager != wasExternalStorageManager) {
-      wasExternalStorageManager = isExternalStorageManager
-      mediaScanTrigger.scan(restartIfScanning = true)
     }
   }
 

@@ -16,7 +16,6 @@ data class BookOverviewViewState(
   val searchActive: Boolean,
   val searchViewState: BookSearchViewState,
   val showStoragePermissionBugCard: Boolean,
-  val showAllFilesAccessCard: Boolean,
   val showFolderPickerIcon: Boolean,
   val dialog: Dialog?,
 ) {
@@ -36,7 +35,6 @@ data class BookOverviewViewState(
         query = "",
       ),
       showStoragePermissionBugCard = false,
-      showAllFilesAccessCard = false,
       showFolderPickerIcon = true,
       dialog = null,
     )

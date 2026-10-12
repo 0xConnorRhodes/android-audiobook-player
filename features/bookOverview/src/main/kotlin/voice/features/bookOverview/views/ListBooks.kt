@@ -43,8 +43,8 @@ internal fun ListBooks(
   onBookLongClick: (BookId) -> Unit,
   showPermissionBugCard: Boolean,
   onPermissionBugCardClick: () -> Unit,
-  showAllFilesAccessCard: Boolean,
-  onAllFilesAccessCardClick: () -> Unit,
+  showAddBooksCard: Boolean,
+  onAddBooksCardClick: () -> Unit,
 ) {
   LazyColumn(
     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -55,9 +55,9 @@ internal fun ListBooks(
         PermissionBugCard(onPermissionBugCardClick)
       }
     }
-    if (showAllFilesAccessCard) {
+    if (showAddBooksCard) {
       item {
-        AllFilesAccessCard(onAllFilesAccessCardClick)
+        AddBooksCard(onAddBooksCardClick)
       }
     }
     books.forEach { (category, books) ->

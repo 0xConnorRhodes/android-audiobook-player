@@ -1,10 +1,6 @@
 package voice.core.scanner
 
-import android.Manifest
 import android.app.Application
-import android.content.pm.PackageManager
-import android.os.Build
-import android.os.Environment
 import androidx.documentfile.provider.DocumentFile
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -19,16 +15,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import voice.core.data.Book
 import voice.core.data.BookId
-import voice.core.data.isAudioFile
 import voice.core.data.folders.AudiobookFolders
 import voice.core.data.folders.FolderType
 import voice.core.data.repo.BookRepository
 import voice.core.documentfile.CachedDocumentFile
 import voice.core.documentfile.CachedDocumentFileFactory
-import voice.core.documentfile.FileBasedDocumentFile
 import voice.core.logging.api.Logger
 import voice.core.sync.CouchSync
-import voice.core.sync.Telemetry
 import voice.core.sync.latestRemoteResume
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -45,15 +38,9 @@ internal constructor(
   private val bookRepo: BookRepository,
   private val documentFileFactory: CachedDocumentFileFactory,
   private val couchSync: CouchSync,
-  private val telemetry: Telemetry,
 ) {
 
   public val scannerActive: Flow<Boolean>
-    field = MutableStateFlow(false)
-
-  /** True when /sdcard/sync/audiobooks exists but no audio is visible to the
-   *  File API and All Files Access is missing — the UI offers the grant. */
-  public val defaultFolderNeedsAllFilesAccess: Flow<Boolean>
     field = MutableStateFlow(false)
 
   private val scope = CoroutineScope(Dispatchers.IO)
@@ -87,22 +74,6 @@ internal constructor(
               documentFileFactory.create(it.documentFile.uri)
             }
           }
-          .let { safFolders ->
-            if (safFolders.values.all { it.isEmpty() }) {
-              val defaultFolder = File(Environment.getExternalStorageDirectory(), "sync/audiobooks")
-              probeDefaultFolder(defaultFolder)
-              if (defaultFolder.isDirectory) {
-                val withDefault = safFolders.toMutableMap()
-                withDefault[FolderType.Root] =
-                  withDefault.getOrDefault(FolderType.Root, emptyList()) + FileBasedDocumentFile(defaultFolder)
-                withDefault.toMap()
-              } else {
-                safFolders
-              }
-            } else {
-              safFolders
-            }
-          }
         scanner.scan(folders, hiddenUntilGone.toSet())
         enforceHiddenUntilGone()
       }.also {
@@ -130,46 +101,6 @@ internal constructor(
       }
     }
     hiddenUntilGone.removeAll(gone.toSet())
-  }
-
-  /**
-   * The default-folder fallback reads the the file sync tool folder via the raw File
-   * API. On Android 11+ that path is MediaStore-filtered and .m4b is not
-   * indexed as audio, so READ_MEDIA_AUDIO holders cannot see the books;
-   * only All Files Access lifts the filter. Record what the probe saw
-   * (telemetry) and tell the UI when the grant is the missing piece.
-   */
-  private fun probeDefaultFolder(defaultFolder: File) {
-    val allFilesAccess = Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
-    val audioPermission = if (Build.VERSION.SDK_INT >= 33) {
-      Manifest.permission.READ_MEDIA_AUDIO
-    } else {
-      Manifest.permission.READ_EXTERNAL_STORAGE
-    }
-    val audioPermissionGranted = application.checkSelfPermission(audioPermission) ==
-      PackageManager.PERMISSION_GRANTED
-    val bookDirs = defaultFolder.listFiles()
-    val visibleAudioCount = bookDirs?.sumOf { dir ->
-      if (dir.isDirectory) {
-        dir.listFiles().orEmpty().count { FileBasedDocumentFile(it).isAudioFile() }
-      } else {
-        0
-      }
-    } ?: -1
-    defaultFolderNeedsAllFilesAccess.value = defaultFolder.isDirectory &&
-      visibleAudioCount == 0 &&
-      !allFilesAccess
-    telemetry.event(
-      "default_folder_probe",
-      mapOf(
-        "path" to defaultFolder.absolutePath,
-        "dirExists" to defaultFolder.isDirectory,
-        "bookDirCount" to bookDirs?.size,
-        "visibleAudioCount" to visibleAudioCount,
-        "audioPermissionGranted" to audioPermissionGranted,
-        "allFilesAccess" to allFilesAccess,
-      ),
-    )
   }
 
   private fun deleteLocalFiles(bookId: BookId) {
