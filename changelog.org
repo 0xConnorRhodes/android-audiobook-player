@@ -1,3 +1,14 @@
+* Default audiobook folder moved to /sdcard/sync/audiobooks
+<2026-10-11 Sun>
+
+When no folders are configured, the scanner fallback now looks in
+`<external storage>/sync/audiobooks` instead of `Music/Audiobooks`
+(`MediaScanTrigger`). `SyncConfig`'s local root moved with it so progress
+sync still computes relpaths for books in the new folder; the old
+`Music/Audiobooks/` and `Audiobooks/` roots stay in `LEAKED_ROOT_PREFIXES`
+so pre-move CouchDB docs canonicalize to the same `_id` and positions
+survive the move.
+
 * Long-press "Author" edits the tag inside the book files
 <2026-10-06 Tue>
 

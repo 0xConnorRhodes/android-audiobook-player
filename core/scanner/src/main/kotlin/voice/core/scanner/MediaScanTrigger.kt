@@ -78,7 +78,7 @@ internal constructor(
           }
           .let { safFolders ->
             if (safFolders.values.all { it.isEmpty() }) {
-              val defaultFolder = File(Environment.getExternalStorageDirectory(), "Music/Audiobooks")
+              val defaultFolder = File(Environment.getExternalStorageDirectory(), "sync/audiobooks")
               if (defaultFolder.isDirectory) {
                 val withDefault = safFolders.toMutableMap()
                 withDefault[FolderType.Root] =

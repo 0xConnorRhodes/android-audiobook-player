@@ -41,12 +41,12 @@ public data class SyncConfig(
 
   private fun computeRawRelpath(uri: String): String? {
     val externalRoot = android.os.Environment.getExternalStorageDirectory()
-    val localRoot = File(externalRoot, "Music/Audiobooks").absolutePath
+    val localRoot = File(externalRoot, "sync/audiobooks").absolutePath
     if (uri.startsWith("file://$localRoot/")) {
       return decode(uri.removePrefix("file://$localRoot/"))
     }
     if (uri.startsWith("content://com.android.externalstorage.documents/")) {
-      // The SAF document segment is volume-relative (e.g. "primary:Music/Audiobooks/<book>/<file>"),
+      // The SAF document segment is volume-relative (e.g. "primary:sync/audiobooks/<book>/<file>"),
       // so strip the full volume-relative root — not just its last path component.
       val relRoot = localRoot.removePrefix(externalRoot.absolutePath).trimStart('/')
       return safRelpath(uri, relRoot)
@@ -76,6 +76,9 @@ public data class SyncConfig(
 
   private companion object {
     const val ID_PREFIX = "relpath:"
+    // Legacy roots from before the default folder moved to sync/audiobooks.
+    // Kept so old CouchDB docs with the leaked prefix canonicalize to the
+    // same _id as docs written after the move.
     val LEAKED_ROOT_PREFIXES = listOf(
       "Music/Audiobooks/",
       "Audiobooks/",
