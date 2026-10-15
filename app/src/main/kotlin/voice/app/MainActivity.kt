@@ -17,12 +17,18 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.datastore.core.DataStore
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.scene.DialogSceneStrategy
@@ -41,6 +47,7 @@ import voice.core.data.store.ThemeColorSchemeStore
 import voice.core.data.store.ThemeModeStore
 import voice.core.logging.api.Logger
 import voice.core.scanner.MediaScanTrigger
+import voice.core.ui.FullscreenMode
 import voice.core.ui.LocalSharedTransitionScope
 import voice.core.ui.VoiceTheme
 import voice.features.review.ReviewFeature
@@ -76,6 +83,9 @@ class MainActivity : AppCompatActivity() {
   private lateinit var themeColorSchemeStore: DataStore<ThemeColorScheme>
 
   @Inject
+  private lateinit var fullscreenMode: FullscreenMode
+
+  @Inject
   private lateinit var mediaScanTrigger: MediaScanTrigger
 
   private val requestPermissionLauncher: ActivityResultLauncher<String> =
@@ -107,6 +117,19 @@ class MainActivity : AppCompatActivity() {
         themeMode = themeMode,
         themeColorScheme = themeColorScheme,
       ) {
+        val fullscreen by fullscreenMode.fullscreen.collectAsState()
+        val fullscreenView = LocalView.current
+        DisposableEffect(fullscreenView, fullscreen) {
+          val insetsController = WindowCompat.getInsetsController(window, fullscreenView)
+          insetsController.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+          if (fullscreen) {
+            insetsController.hide(WindowInsetsCompat.Type.systemBars())
+          } else {
+            insetsController.show(WindowInsetsCompat.Type.systemBars())
+          }
+          onDispose {}
+        }
         val bottomSheetStrategy = remember { BottomSheetSceneStrategy<Destination.Compose>() }
         val dialogStrategy = remember { DialogSceneStrategy<Destination.Compose>() }
         val density = LocalDensity.current
