@@ -47,6 +47,7 @@ internal fun BookPlayView(
   onSpeedChange: (Float) -> Unit,
   onSkipSilenceClick: () -> Unit,
   onVolumeAdjustClick: () -> Unit,
+  onToggleFullscreenClick: () -> Unit,
   onSkipToNext: () -> Unit,
   onSkipToPrevious: () -> Unit,
   onCloseClick: () -> Unit,
@@ -70,6 +71,7 @@ internal fun BookPlayView(
         onClipClick = onClipClick,
         onSkipSilenceClick = onSkipSilenceClick,
         onVolumeAdjustClick = onVolumeAdjustClick,
+        onToggleFullscreenClick = onToggleFullscreenClick,
         onCloseClick = onCloseClick,
         useLandscapeLayout = useLandscapeLayout,
       )
@@ -146,6 +148,7 @@ private fun BookPlayPreview(
       onSpeedChange = {},
       onSkipSilenceClick = {},
       onVolumeAdjustClick = {},
+      onToggleFullscreenClick = {},
       onSkipToNext = {},
       onSkipToPrevious = {},
       onCloseClick = {},

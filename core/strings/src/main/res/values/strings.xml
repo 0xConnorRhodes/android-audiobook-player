@@ -272,6 +272,8 @@
     <string name="playback.option.skip_silence">Skip Silence</string>
     <!-- Menu and dialog title for changing volume gain. -->
     <string name="playback.option.volume_adjust">Volume adjust</string>
+    <!-- Menu label for showing or hiding the status bar during playback. -->
+    <string name="playback.option.toggle_fullscreen">Toggle fullscreen</string>
     <!-- Title and content description for playback-speed controls. -->
     <string name="playback.speed.title">Playback speed</string>
     <!-- Content description for decreasing playback speed. -->

@@ -1,6 +1,9 @@
 package voice.features.playbackScreen
 
+import android.app.Activity
+import android.content.Context
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
+import android.view.ContextThemeWrapper
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -9,10 +12,16 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation3.runtime.NavEntry
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
@@ -83,6 +92,30 @@ fun BookPlayScreen(bookId: BookId) {
   DisposableEffect(clipViewModel) {
     onDispose { clipViewModel.onScreenDisposed() }
   }
+  var fullscreen by remember { mutableStateOf(false) }
+  val view = LocalView.current
+  DisposableEffect(view, fullscreen) {
+    val window = view.context.findActivity()?.window
+    if (window != null) {
+      val insetsController = WindowCompat.getInsetsController(window, view)
+      insetsController.systemBarsBehavior =
+        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      if (fullscreen) {
+        insetsController.hide(WindowInsetsCompat.Type.systemBars())
+      } else {
+        insetsController.show(WindowInsetsCompat.Type.systemBars())
+      }
+    }
+    onDispose {}
+  }
+  // Bring the system bars back when leaving the player.
+  DisposableEffect(view) {
+    onDispose {
+      val window = view.context.findActivity()?.window ?: return@onDispose
+      WindowCompat.getInsetsController(window, view)
+        .show(WindowInsetsCompat.Type.systemBars())
+    }
+  }
   BookPlayView(
     viewState,
     bookId = bookId,
@@ -108,6 +141,7 @@ fun BookPlayScreen(bookId: BookId) {
     onSkipSilenceClick = viewModel::toggleSkipSilence,
     onSleepTimerClick = viewModel::toggleSleepTimer,
     onVolumeAdjustClick = viewModel::onVolumeGainIconClick,
+    onToggleFullscreenClick = { fullscreen = !fullscreen },
     onSpeedChange = viewModel::onPlaybackSpeedChanged,
     onCloseClick = viewModel::onCloseClick,
     onSkipToNext = viewModel::next,
@@ -163,6 +197,14 @@ fun BookPlayScreen(bookId: BookId) {
 interface BookPlayGraph {
   val bookPlayViewModelFactory: BookPlayViewModel.Factory
   val clipViewModelFactory: ClipViewModel.Factory
+}
+
+private fun Context.findActivity(): Activity? {
+  return when (this) {
+    is Activity -> this
+    is ContextThemeWrapper -> this.baseContext.findActivity()
+    else -> null
+  }
 }
 
 @ContributesTo(AppScope::class)

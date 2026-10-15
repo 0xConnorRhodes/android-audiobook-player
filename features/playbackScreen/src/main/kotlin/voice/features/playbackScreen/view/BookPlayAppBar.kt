@@ -29,6 +29,7 @@ internal fun BookPlayAppBar(
   onClipClick: () -> Unit,
   onSkipSilenceClick: () -> Unit,
   onVolumeAdjustClick: () -> Unit,
+  onToggleFullscreenClick: () -> Unit,
   onCloseClick: () -> Unit,
   useLandscapeLayout: Boolean,
 ) {
@@ -70,6 +71,7 @@ internal fun BookPlayAppBar(
       skipSilence = viewState.skipSilence,
       onSkipSilenceClick = onSkipSilenceClick,
       onVolumeAdjustClick = onVolumeAdjustClick,
+      onToggleFullscreenClick = onToggleFullscreenClick,
     )
   }
   if (useLandscapeLayout) {

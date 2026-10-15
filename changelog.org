@@ -1,3 +1,13 @@
+* Player overflow menu gained a Toggle fullscreen option
+<2026-10-14 Wed>
+
+The 3-dot menu on the player screen now has "Toggle fullscreen" below
+"Volume adjust". Tapping it hides the Android status bar (clock etc.) for
+an immersive player; tapping it again brings the bar back. Leaving the
+player screen also restores the status bar. Implemented with
+`WindowInsetsControllerCompat` in `BookPlayController`; new string
+`playback.option.toggle_fullscreen`.
+
 * Empty library prompts for the SAF folder; default-folder fallback retired
 <2026-10-13 Mon>
 
