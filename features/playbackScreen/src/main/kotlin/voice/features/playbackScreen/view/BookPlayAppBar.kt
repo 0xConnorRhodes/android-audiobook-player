@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import voice.core.strings.R
 import voice.core.ui.icons.VoiceIcons
 import voice.features.playbackScreen.BookPlayViewState
+import voice.features.playbackScreen.SeekHistoryMenuItem
 
 @Composable
 internal fun BookPlayAppBar(
