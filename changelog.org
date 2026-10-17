@@ -1,3 +1,18 @@
+* Player app bar gained a previous-positions (seek undo) menu
+<2026-11-07 Sat>
+
+A History icon now sits left of the sleep timer button in the player top
+bar. Tapping it opens a dropdown of the book's recent playback positions,
+newest first, formatted as book-relative times. Every seek made through
+the playback screen (slider scrub, chapter jump, and picking an entry from
+this menu itself) snapshots the pre-seek position first, so an accidental
+tap on the seek bar can be undone by opening the menu and picking where you
+just were. Selecting an entry seeks via `PlayerController.setPosition`, so
+the normal `PositionUpdater` path persists it locally and pushes it to
+CouchDB as the latest position. Positions live per book in a
+`SeekHistoryStore` (SharedPreferences, capped at 20, ~1 s dedup). New
+strings `playback.seek_history.action.open` / `playback.seek_history.empty`.
+
 * Player overflow menu gained a Toggle fullscreen option
 <2026-10-14 Wed>
 
