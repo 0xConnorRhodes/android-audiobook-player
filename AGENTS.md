@@ -24,29 +24,28 @@
 - Create and register a new module: `./scripts/new_module.main.kts :features:<name>`.
 - Discover available Gradle tasks with `./gradlew tasks --all` when unsure.
 
-### Building on the server
+### Building and testing (the build host only)
 
-This is an AGP 9.x app — it needs **JDK 21**, not the JDK 17 default. Build
-inside the shared shell (`shell.nix`, which provides
-`temurin-bin-21`) with JAVA_HOME pointed at 21:
+**Never run gradle on the server — not `./gradlew`, not `nix-shell`, not even
+a one-off test task.** All builds and test runs happen on the build host, the
+build server:
 
-```sh
-cd audiobook_player
-nix-shell ../shell.nix --run 'env JAVA_HOME=$(dirname $(dirname $(readlink -f $(which java)))) ./gradlew :app:assembleFreeDebug --no-daemon -Dorg.gradle.workers.max=1'
-```
+- **Release APKs**: `the release script audiobook_player` from any
+  machine — on the server it delegates to the build host automatically.
+- **Tests / lint / any gradle task**: ssh to the build host and run it in the
+  `~/builds/apk` clone. Full recipe in
+  `configs/agents/skills/android-dev` ("Running unit tests on the build host").
+  Short version: commit + push your branch, then on tp: fetch + detach at
+  your branch in `~/builds/apk` (under its flock), point `JAVA_HOME` at a
+  temurin-21 store path (default java is 17 and this AGP 9.x app needs 21),
+  seed the gitignored `gradle.properties` from commit `73a749afa` if the
+  clone lacks it (it holds `voice.warningsAsErrors` and the version numbers),
+  and run `./gradlew <task> --no-daemon`.
 
-(or set `org.gradle.java.home` to the temurin-21 nix store path in
-`gradle.properties`). `gradle.properties` is gitignored (holds
-`voice.versionCode`/`versionName` + heap/isolated-projects settings) —
-recreate it if absent; the build falls back to `versionCode=Int.MAX_VALUE`
-otherwise.
-
-**OOM risk.** This 40+ module fork is the known-OOM case on the 8 GB box
-(see `learnings/oom-kill-on-release-build.md`): the kernel OOM-kills the
-gradle daemon when swap fills, not a JVM heap error. Always build with
-`--no-daemon`, `workers.max=1`, and the heap capped at 2g, and free other
-memory first. Prefer `the release script audiobook_player` (it caps
-the heap on the server automatically).
+`gradle.properties` is gitignored (holds `voice.versionCode`/`versionName` +
+heap/isolated-projects settings) — recreate it if absent; the build falls
+back to `versionCode=Int.MAX_VALUE` otherwise (but fails without
+`voice.warningsAsErrors`).
 
 ## Architecture Rules
 
