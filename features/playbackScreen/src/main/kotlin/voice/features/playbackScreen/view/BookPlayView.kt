@@ -14,6 +14,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import voice.core.data.BookId
 import voice.core.ui.VoiceTheme
 import voice.features.playbackScreen.BookPlayViewState
+import voice.features.playbackScreen.SeekHistoryMenuItem
 import voice.features.playbackScreen.clip.ClipSheet
 import voice.features.playbackScreen.clip.ClipViewState
 import kotlin.time.Duration
@@ -29,6 +30,10 @@ internal fun BookPlayView(
   onFastForwardClick: () -> Unit,
   onSeek: (Duration) -> Unit,
   onSleepTimerClick: () -> Unit,
+  seekHistoryItems: List<SeekHistoryMenuItem>?,
+  onSeekHistoryClick: () -> Unit,
+  onSeekHistoryEntrySelected: (SeekHistoryMenuItem) -> Unit,
+  onSeekHistoryDismiss: () -> Unit,
   onBookmarkClick: () -> Unit,
   onBookmarkLongClick: () -> Unit,
   onClipClick: () -> Unit,
@@ -66,6 +71,10 @@ internal fun BookPlayView(
       BookPlayAppBar(
         viewState = viewState,
         onSleepTimerClick = onSleepTimerClick,
+        seekHistoryItems = seekHistoryItems,
+        onSeekHistoryClick = onSeekHistoryClick,
+        onSeekHistoryEntrySelected = onSeekHistoryEntrySelected,
+        onSeekHistoryDismiss = onSeekHistoryDismiss,
         onBookmarkClick = onBookmarkClick,
         onBookmarkLongClick = onBookmarkLongClick,
         onClipClick = onClipClick,
@@ -130,6 +139,10 @@ private fun BookPlayPreview(
       onFastForwardClick = {},
       onSeek = {},
       onSleepTimerClick = {},
+      seekHistoryItems = null,
+      onSeekHistoryClick = {},
+      onSeekHistoryEntrySelected = {},
+      onSeekHistoryDismiss = {},
       onBookmarkClick = {},
       onBookmarkLongClick = {},
       onClipClick = {},

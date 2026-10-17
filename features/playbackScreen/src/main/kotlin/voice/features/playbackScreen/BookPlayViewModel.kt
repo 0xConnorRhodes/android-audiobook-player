@@ -67,6 +67,7 @@ class BookPlayViewModel(
   private val bookmarkRepository: BookmarkRepo,
   private val volumeGainFormatter: VolumeGainFormatter,
   private val batteryOptimization: BatteryOptimization,
+  private val seekHistoryStore: SeekHistoryStore,
   dispatcherProvider: DispatcherProvider,
   @SleepTimerPreferenceStore
   private val sleepTimerPreferenceStore: DataStore<SleepTimerPreference>,
@@ -85,6 +86,9 @@ class BookPlayViewModel(
 
   internal val dialogState: State<BookPlayDialogViewState?>
     field = mutableStateOf<BookPlayDialogViewState?>(null)
+
+  internal val seekHistoryMenu: State<List<SeekHistoryMenuItem>?>
+    field = mutableStateOf<List<SeekHistoryMenuItem>?>(null)
 
   internal val remotePositionPrompt: StateFlow<RemotePositionPrompter.Prompt?> =
     remotePositionPrompter.prompt
@@ -293,6 +297,7 @@ class BookPlayViewModel(
 
   fun onChapterClick(number: Int) {
     scope.launch {
+      recordCurrentPositionForUndo()
       val book = currentBook() ?: return@launch
       var currentIndex = -1
       book.chapters.forEach { chapter ->
@@ -342,11 +347,58 @@ class BookPlayViewModel(
 
   fun seekTo(position: Duration) {
     scope.launch {
+      recordCurrentPositionForUndo()
       val book = currentBook() ?: return@launch
       val currentChapter = book.currentChapter
       val currentMark = currentChapter.markForPosition(book.content.positionInChapter)
       player.setPosition(currentMark.startMs + position.inWholeMilliseconds, currentChapter.id)
     }
+  }
+
+  fun onSeekHistoryClick() {
+    scope.launch {
+      val book = currentBook() ?: return@launch
+      seekHistoryMenu.value = seekHistoryStore.entries(bookId).map { entry ->
+        SeekHistoryMenuItem(
+          entry = entry,
+          timeLabel = formatTime(bookRelativePosition(book, entry)),
+        )
+      }
+    }
+  }
+
+  fun dismissSeekHistoryMenu() {
+    seekHistoryMenu.value = null
+  }
+
+  fun onSeekHistorySelected(item: SeekHistoryMenuItem) {
+    dismissSeekHistoryMenu()
+    scope.launch {
+      recordCurrentPositionForUndo()
+      player.setPosition(item.entry.positionInChapterMs, item.entry.chapterId)
+    }
+  }
+
+  /**
+   * Snapshots where playback is right now, so the seek that is about to land
+   * can be undone from the previous-positions menu.
+   */
+  private suspend fun recordCurrentPositionForUndo() {
+    val live = player.livePlaybackState(bookId)
+    if (live != null) {
+      seekHistoryStore.add(bookId, SeekHistoryEntry(live.chapterId, live.positionMs))
+    } else {
+      val book = currentBook() ?: return
+      seekHistoryStore.add(
+        bookId,
+        SeekHistoryEntry(book.currentChapter.id, book.content.positionInChapter),
+      )
+    }
+  }
+
+  private fun bookRelativePosition(book: Book, entry: SeekHistoryEntry): Long {
+    return book.chapters.takeWhile { it.id != entry.chapterId }
+      .sumOf { it.duration } + entry.positionInChapterMs
   }
 
   fun toggleSleepTimer() {

@@ -4,10 +4,14 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -24,6 +28,10 @@ import voice.features.playbackScreen.BookPlayViewState
 internal fun BookPlayAppBar(
   viewState: BookPlayViewState,
   onSleepTimerClick: () -> Unit,
+  seekHistoryItems: List<SeekHistoryMenuItem>?,
+  onSeekHistoryClick: () -> Unit,
+  onSeekHistoryEntrySelected: (SeekHistoryMenuItem) -> Unit,
+  onSeekHistoryDismiss: () -> Unit,
   onBookmarkClick: () -> Unit,
   onBookmarkLongClick: () -> Unit,
   onClipClick: () -> Unit,
@@ -34,6 +42,33 @@ internal fun BookPlayAppBar(
   useLandscapeLayout: Boolean,
 ) {
   val appBarActions: @Composable RowScope.() -> Unit = {
+    Box {
+      IconButton(onClick = onSeekHistoryClick) {
+        Icon(
+          imageVector = VoiceIcons.History,
+          contentDescription = stringResource(id = R.string.playback_seek_history_action_open),
+        )
+      }
+      DropdownMenu(
+        expanded = seekHistoryItems != null,
+        onDismissRequest = onSeekHistoryDismiss,
+      ) {
+        val items = seekHistoryItems.orEmpty()
+        if (items.isEmpty()) {
+          Text(
+            modifier = Modifier.padding(16.dp),
+            text = stringResource(id = R.string.playback_seek_history_empty),
+          )
+        } else {
+          items.forEach { item ->
+            DropdownMenuItem(
+              text = { Text(item.timeLabel) },
+              onClick = { onSeekHistoryEntrySelected(item) },
+            )
+          }
+        }
+      }
+    }
     IconButton(onClick = onSleepTimerClick) {
       val sleepTimerIcon = if (viewState.sleepTimerState is BookPlayViewState.SleepTimerViewState.Disabled) {
         VoiceIcons.Bedtime

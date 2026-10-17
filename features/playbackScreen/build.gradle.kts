@@ -24,4 +24,6 @@ dependencies {
 
   testImplementation(libs.molecule)
   testImplementation(libs.turbine)
+  testImplementation(libs.androidX.test.core)
+  testImplementation(libs.robolectric)
 }

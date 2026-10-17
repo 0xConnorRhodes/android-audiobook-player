@@ -274,6 +274,10 @@
     <string name="playback.option.volume_adjust">Volume adjust</string>
     <!-- Menu label for showing or hiding the status bar during playback. -->
     <string name="playback.option.toggle_fullscreen">Toggle fullscreen</string>
+    <!-- Content description for the app bar button opening the previous playback positions menu. -->
+    <string name="playback.seek_history.action.open">Previous positions</string>
+    <!-- Shown inside the previous positions menu when there is nothing to restore. -->
+    <string name="playback.seek_history.empty">No previous positions</string>
     <!-- Title and content description for playback-speed controls. -->
     <string name="playback.speed.title">Playback speed</string>
     <!-- Content description for decreasing playback speed. -->

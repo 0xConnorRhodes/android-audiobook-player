@@ -72,6 +72,7 @@ class BookPlayViewModelTest {
   }
 
   private val player = mockk<PlayerController>()
+  private val seekHistoryStore = mockk<SeekHistoryStore>(relaxed = true)
   private val playStateManager = mockk<PlayStateManager> {
     every { playStateFlow } returns MutableStateFlow(PlayStateManager.PlayState.Paused)
   }
@@ -87,6 +88,7 @@ class BookPlayViewModelTest {
     currentBookResolver = currentBookResolver,
     player = player.apply {
       every { pauseIfCurrentBookDifferentFrom(book.id) } just Runs
+      coEvery { player.livePlaybackState(book.id) } returns null
     },
     sleepTimer = sleepTimer,
     playStateManager = playStateManager,
@@ -105,6 +107,7 @@ class BookPlayViewModelTest {
     },
     volumeGainFormatter = mockk(),
     batteryOptimization = mockk(),
+    seekHistoryStore = seekHistoryStore,
     sleepTimerPreferenceStore = sleepTimerDataStore,
     bookId = book.id,
     dispatcherProvider = DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
@@ -237,7 +240,100 @@ class BookPlayViewModelTest {
       player.setPosition(time = 2.minutes.inWholeMilliseconds, id = book.chapters.first().id)
     }
 
+    // The pre-jump position (persisted content: chapter 2 at 2.5 minutes) was
+    // recorded for undo before the seek landed.
+    verify(exactly = 1) {
+      seekHistoryStore.add(
+        book.id,
+        SeekHistoryEntry(book.chapters[1].id, 2.5.minutes.inWholeMilliseconds),
+      )
+    }
+
     assertEquals(expected = null, actual = viewModel.dialogState.value)
+  }
+
+  @Test
+  fun seekToRecordsLivePositionBeforeSeeking() = scope.runTest {
+    coEvery { player.livePlaybackState(book.id) } returns LivePlaybackState(
+      bookId = book.id,
+      chapterId = book.chapters[1].id,
+      positionMs = 3.minutes.inWholeMilliseconds,
+      isPlaying = true,
+      playbackSpeed = 1F,
+    )
+    every { player.setPosition(any(), any()) } just Runs
+
+    viewModel.seekTo(1.minutes)
+    yield()
+
+    // The mark containing 2.5 minutes starts at 2 minutes, so a 1 minute
+    // slider position within the mark seeks to 3 minutes in the chapter.
+    verify(exactly = 1) {
+      player.setPosition(time = 3.minutes.inWholeMilliseconds, id = book.chapters[1].id)
+    }
+    verify(exactly = 1) {
+      seekHistoryStore.add(
+        book.id,
+        SeekHistoryEntry(book.chapters[1].id, 3.minutes.inWholeMilliseconds),
+      )
+    }
+  }
+
+  @Test
+  fun onSeekHistoryClickShowsFormattedBookPositions() = scope.runTest {
+    every { seekHistoryStore.entries(book.id) } returns listOf(
+      SeekHistoryEntry(book.chapters[0].id, 1.minutes.inWholeMilliseconds),
+      SeekHistoryEntry(book.chapters[1].id, 3.minutes.inWholeMilliseconds),
+    )
+
+    viewModel.onSeekHistoryClick()
+    yield()
+
+    // Chapter 1 is 5 minutes long, so an entry in chapter 2 at 3 minutes is
+    // 8 minutes into the book.
+    assertEquals(
+      expected = listOf("1:00", "8:00"),
+      actual = viewModel.seekHistoryMenu.value.orEmpty().map { it.timeLabel },
+    )
+    assertEquals(
+      expected = listOf(book.chapters[0].id, book.chapters[1].id),
+      actual = viewModel.seekHistoryMenu.value.orEmpty().map { it.entry.chapterId },
+    )
+  }
+
+  @Test
+  fun selectingHistoryEntryRecordsCurrentPositionAndSeeks() = scope.runTest {
+    every { player.setPosition(any(), any()) } just Runs
+
+    val entry = SeekHistoryEntry(book.chapters[0].id, 1.minutes.inWholeMilliseconds)
+    viewModel.onSeekHistorySelected(SeekHistoryMenuItem(entry, "1:00"))
+    yield()
+
+    verify(exactly = 1) {
+      player.setPosition(time = 1.minutes.inWholeMilliseconds, id = book.chapters[0].id)
+    }
+    // livePlaybackState is null here, so the undo record falls back to the
+    // persisted book content: current chapter 2 at 2.5 minutes.
+    verify(exactly = 1) {
+      seekHistoryStore.add(
+        book.id,
+        SeekHistoryEntry(book.chapters[1].id, 2.5.minutes.inWholeMilliseconds),
+      )
+    }
+    assertEquals(expected = null, actual = viewModel.seekHistoryMenu.value)
+  }
+
+  @Test
+  fun dismissSeekHistoryMenuClearsState() = scope.runTest {
+    every { seekHistoryStore.entries(book.id) } returns listOf(
+      SeekHistoryEntry(book.chapters[0].id, 1.minutes.inWholeMilliseconds),
+    )
+    viewModel.onSeekHistoryClick()
+    yield()
+    assertEquals(expected = 1, actual = viewModel.seekHistoryMenu.value?.size)
+
+    viewModel.dismissSeekHistoryMenu()
+    assertEquals(expected = null, actual = viewModel.seekHistoryMenu.value)
   }
 
   @Test
@@ -350,6 +446,7 @@ class BookPlayViewModelTest {
       bookmarkRepository = mockk(),
       volumeGainFormatter = mockk(),
       batteryOptimization = mockk(),
+      seekHistoryStore = seekHistoryStore,
       sleepTimerPreferenceStore = sleepTimerDataStore,
       bookId = book.id,
       dispatcherProvider = DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
