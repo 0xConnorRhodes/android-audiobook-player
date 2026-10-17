@@ -30,6 +30,7 @@ import voice.core.featureflag.MemoryFeatureFlag
 import voice.core.playback.CurrentBookResolver
 import voice.core.playback.LivePlaybackState
 import voice.core.playback.PlayerController
+import voice.core.playback.RemotePositionPrompter
 import voice.core.playback.overlay
 import voice.core.playback.playstate.PlayStateManager
 import voice.core.sleeptimer.SleepTimer
@@ -73,6 +74,9 @@ class BookPlayViewModelTest {
 
   private val player = mockk<PlayerController>()
   private val seekHistoryStore = mockk<SeekHistoryStore>(relaxed = true)
+  private val remotePositionPrompter = mockk<RemotePositionPrompter> {
+    every { prompt } returns MutableStateFlow(null)
+  }
   private val playStateManager = mockk<PlayStateManager> {
     every { playStateFlow } returns MutableStateFlow(PlayStateManager.PlayState.Paused)
   }
@@ -86,6 +90,7 @@ class BookPlayViewModelTest {
       every { flow(book.id) } returns MutableStateFlow(book)
     },
     currentBookResolver = currentBookResolver,
+    remotePositionPrompter = remotePositionPrompter,
     player = player.apply {
       every { pauseIfCurrentBookDifferentFrom(book.id) } just Runs
       coEvery { player.livePlaybackState(book.id) } returns null
@@ -432,6 +437,7 @@ class BookPlayViewModelTest {
         every { flow(book.id) } returns MutableStateFlow(book)
       },
       currentBookResolver = currentBookResolver,
+      remotePositionPrompter = remotePositionPrompter,
       player = mockk {
         every { pauseIfCurrentBookDifferentFrom(book.id) } just Runs
         every { livePlaybackStateFlow(book.id) } returns livePlaybackFlow

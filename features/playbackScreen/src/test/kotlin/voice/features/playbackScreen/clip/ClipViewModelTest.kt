@@ -271,10 +271,10 @@ class ClipViewModelTest {
   private fun startClipModeWithEnd() {
     live.value = liveState(2.5.minutes.inWholeMilliseconds)
     viewModel.toggleClipMode()
-    runCurrent()
+    scope.runCurrent()
     live.value = liveState(4.minutes.inWholeMilliseconds)
     viewModel.setEndFromCurrentPosition()
-    runCurrent()
+    scope.runCurrent()
   }
 
   private fun recordEffects(): MutableList<ClipViewEffect> {
@@ -282,7 +282,7 @@ class ClipViewModelTest {
     scope.backgroundScope.launch {
       viewModel.viewEffects.collect { effects += it }
     }
-    runCurrent()
+    scope.runCurrent()
     return effects
   }
 
