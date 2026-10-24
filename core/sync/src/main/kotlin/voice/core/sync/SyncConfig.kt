@@ -92,7 +92,7 @@ public interface SyncConfigModule {
   @SingleIn(AppScope::class)
   public fun provideSyncConfig(): SyncConfig {
     val couchCred = android.util.Base64.encodeToString(
-      "connor:REDACTED".toByteArray(),
+      "connor:${BuildConfig.COUCH_PASSWORD}".toByteArray(),
       android.util.Base64.NO_WRAP,
     )
     return SyncConfig(
@@ -100,7 +100,7 @@ public interface SyncConfigModule {
       couchDb = "audiobook-player-sync",
       couchAuth = "Basic $couchCred",
       apiBaseUrl = "https://api.example.invalid",
-      apiKey = "REDACTED",
+      apiKey = BuildConfig.API_KEY,
       device = "voice",
     )
   }
