@@ -1,3 +1,16 @@
+* Focus steals stop playback instantly (verified, no code change)
+<2026-10-24 Sat>
+
+Audited the player's audio-focus handling after the same complaint in the
+podcast app: when another app steals audio focus, playback here must stop
+instantly rather than fade. Verified that media3 pauses on every focus-loss
+type (permanent, transient, and transient-can-duck) because the player's
+audio attributes use CONTENT_TYPE_SPEECH, which sets willPauseWhenDucked on
+the focus request and makes the platform deliver the loss callback instead
+of auto-ducking with a fade. Added a guard comment on the audio attributes
+in =PlaybackModule.kt= marking the SPEECH content type as load-bearing: any
+other content type reintroduces duck-to-20% fading on can-duck steals.
+
 * Player app bar gained a previous-positions (seek undo) menu
 <2026-11-07 Sat>
 

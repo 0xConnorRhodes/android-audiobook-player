@@ -62,6 +62,11 @@ interface PlaybackModule {
     durationInconsistenciesUpdater: DurationInconsistenciesUpdater,
     @Media3AudioOffloadFeatureFlagQualifier media3AudioOffloadFeatureFlag: FeatureFlag<Boolean>,
   ): Player {
+    // SPEECH content type is load-bearing: media3 pauses on every focus-loss
+    // type (including transient-can-duck) only when contentType == SPEECH;
+    // otherwise a can-duck steal fades the volume instead of stopping playback,
+    // and the listener misses audio. Keep SPEECH so focus steals stop audio
+    // instantly.
     val audioAttributes = AudioAttributes.Builder()
       .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
       .setUsage(C.USAGE_MEDIA)
