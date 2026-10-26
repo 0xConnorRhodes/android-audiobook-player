@@ -1,5 +1,6 @@
 package voice.features.playbackScreen.view
 
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -8,9 +9,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.dp
 import voice.core.data.BookId
 import voice.core.ui.VoiceTheme
 import voice.features.playbackScreen.BookPlayViewState
@@ -19,6 +22,9 @@ import voice.features.playbackScreen.clip.ClipSheet
 import voice.features.playbackScreen.clip.ClipViewState
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+
+// A swipe further down than this dismisses the player back to the book list.
+private val SwipeDownThreshold = 120.dp
 
 @Composable
 internal fun BookPlayView(
@@ -64,6 +70,16 @@ internal fun BookPlayView(
   // it can shrink to nothing in a split-screen pane, but never grows.
   var speedExpanded by remember { mutableStateOf(false) }
   Scaffold(
+    modifier = Modifier.pointerInput(onCloseClick) {
+      var draggedDown = 0f
+      detectVerticalDragGestures(
+        onDragStart = { draggedDown = 0f },
+        onVerticalDrag = { _, dragAmount -> draggedDown += dragAmount },
+        onDragEnd = {
+          if (draggedDown > SwipeDownThreshold.toPx()) onCloseClick()
+        },
+      )
+    },
     snackbarHost = {
       SnackbarHost(hostState = snackbarHostState)
     },
