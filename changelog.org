@@ -1,3 +1,14 @@
+* Preamp dB values now read true dB (interchangeable across all audio apps)
+<2026-10-28 Tue>
+
+=Decibel.milliBel= passed value*100 into LoudnessEnhancer.setTargetGain,
+so "-10 dB" here was a true -1 dB while podcasts2 applied a true -4 dB at
+-4 and audio_preamp a third dialect (value*10). All apps now pass true
+millibels. Stored per-book gains were divided by 10 in Room Migration61
+(schema 60→61), so every book keeps its exact loudness while the number
+now reads true dB — same value now sounds the same in every app. See
+=learnings/preamp-db-standard.md=.
+
 * Focus steals stop playback instantly (verified, no code change)
 <2026-10-24 Sat>
 
