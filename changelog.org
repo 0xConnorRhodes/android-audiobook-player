@@ -1,5 +1,5 @@
 * Preamp dB values now read true dB (interchangeable across all audio apps)
-<2026-10-28 Tue>
+<2026-10-28 Wed>
 
 =Decibel.milliBel= passed value*100 into LoudnessEnhancer.setTargetGain,
 so "-10 dB" here was a true -1 dB while podcasts2 applied a true -4 dB at
