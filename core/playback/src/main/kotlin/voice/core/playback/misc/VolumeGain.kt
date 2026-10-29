@@ -118,8 +118,8 @@ class VolumeGainSetter {
     }
 
     fun release() {
-      runCatching { dp?.release() }
-      runCatching { le?.release() }
+      try { dp?.release() } catch (e: RuntimeException) { Logger.d(e) }
+      try { le?.release() } catch (e: RuntimeException) { Logger.d(e) }
     }
   }
 
