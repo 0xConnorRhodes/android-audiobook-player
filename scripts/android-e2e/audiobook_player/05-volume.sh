@@ -87,6 +87,8 @@ vol_diag() { echo "[ab-volume] $*"; }
 adb_e shell settings put global podcasts2_disable_sync 1 >/dev/null 2>&1 || true
 adb_e shell pm clear "$PKG" >/dev/null
 adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb_e shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO >/dev/null 2>&1 || true
+adb_e shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
 adb_e shell mkdir -p /sdcard/Audiobooks/TestBook
 if ! adb_e shell "[ -f /sdcard/Audiobooks/TestBook/tone.wav ]"; then
     [ -f /tmp/e2e_tone300.wav ] || {
@@ -107,20 +109,24 @@ adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 6
 # onboarding: Choose audiobook folder -> Add -> Folder -> SAF: Audiobooks -> USE THIS FOLDER -> ALLOW
 C=$(dump_and_find "Allow"); [ -n "$C" ] && { adb_e shell input tap $C; sleep 2; }
-C=$(dump_and_find "Choose audiobook folder"); [ -n "$C" ] && adb_e shell input tap $C
-sleep 4
-C=$(dump_and_find "Add"); [ -n "$C" ] && adb_e shell input tap $C
-sleep 4
-C=$(dump_and_find "Audiobooks"); [ -n "$C" ] && adb_e shell input tap $C
-sleep 3
+step() { # DESC — tap or fail loudly
+  C=$(dump_and_find "$1")
+  [ -n "$C" ] || { echo "e2e: FAIL — import step not found: $1" >&2; exit 1; }
+  vol_diag "tap $1 -> $C"
+  adb_e shell input tap $C
+  sleep 4
+}
+step "Choose audiobook folder"
+step "Add"
+step "Audiobooks"
 C=$(dump_and_find "USE THIS FOLDER"); [ -z "$C" ] && C=$(dump_and_find "Use This Folder")
-[ -n "$C" ] && adb_e shell input tap $C
-sleep 3
+[ -n "$C" ] || { echo "e2e: FAIL — USE THIS FOLDER not found" >&2; exit 1; }
+adb_e shell input tap $C; sleep 3
 C=$(dump_and_find "ALLOW"); [ -n "$C" ] && adb_e shell input tap $C
 sleep 3
 C=$(dump_and_find "ALLOW"); [ -n "$C" ] && adb_e shell input tap $C
 sleep 6
-C=$(dump_and_find "Add"); [ -n "$C" ] && adb_e shell input tap $C   # confirm book-root mode
+step "Add"   # confirm book-root mode
 sleep 8
 e2e_wait_text "TestBook" 30 || { echo "e2e: FAIL — TestBook not in library after import" >&2; exit 1; }
 
