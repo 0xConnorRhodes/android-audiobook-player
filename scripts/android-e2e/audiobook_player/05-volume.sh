@@ -118,6 +118,7 @@ step() { # DESC — tap or fail loudly
 }
 step "Choose audiobook folder"
 step "Add"
+step "Folder"    # Voice asks: single file or folder as book?
 step "Audiobooks"
 C=$(dump_and_find "USE THIS FOLDER"); [ -z "$C" ] && C=$(dump_and_find "Use This Folder")
 [ -n "$C" ] || { echo "e2e: FAIL — USE THIS FOLDER not found" >&2; exit 1; }
