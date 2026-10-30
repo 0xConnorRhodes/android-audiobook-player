@@ -1,3 +1,12 @@
+* Status-bar reveal swipe no longer dismisses the player
+<2026-10-29 Thu>
+
+In fullscreen mode, swiping down from the top edge to reveal the hidden
+status bar was also caught by the player's swipe-down-to-dismiss gesture
+and closed the book back to the list. The dismiss detector now ignores
+drags that start within a top dead zone (5% of screen height, 48dp
+floor), the same approach the movie player uses for its pan dead zones.
+
 * Book gain now uses DynamicsProcessing (LE negatives were broken)
 <2026-10-29 Thu>
 

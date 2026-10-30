@@ -27,6 +27,15 @@ import kotlin.time.Duration.Companion.minutes
 // A swipe further down than this dismisses the player back to the book list.
 private val SwipeDownThreshold = 120.dp
 
+// Drags starting in this fraction of the screen height from the top edge are
+// ignored. In fullscreen mode the status bar is hidden, and the swipe that
+// reveals it starts at the top edge — that must not also dismiss the player.
+private const val TopDeadZoneFraction = 0.05f
+
+// Floor for the dead zone so it stays reachable in landscape, where the
+// fraction of a short screen would otherwise be too thin to hit reliably.
+private val TopDeadZoneFloor = 48.dp
+
 @Composable
 internal fun BookPlayView(
   viewState: BookPlayViewState,
@@ -72,10 +81,20 @@ internal fun BookPlayView(
   var speedExpanded by remember { mutableStateOf(false) }
   Scaffold(
     modifier = Modifier.pointerInput(onCloseClick) {
+      val topDeadZone = maxOf(
+        size.height * TopDeadZoneFraction,
+        TopDeadZoneFloor.toPx(),
+      )
       var draggedDown = 0f
+      var startedInDeadZone = false
       detectVerticalDragGestures(
-        onDragStart = { draggedDown = 0f },
-        onVerticalDrag = { _, dragAmount -> draggedDown += dragAmount },
+        onDragStart = { start ->
+          draggedDown = 0f
+          startedInDeadZone = start.y <= topDeadZone
+        },
+        onVerticalDrag = { _, dragAmount ->
+          if (!startedInDeadZone) draggedDown += dragAmount
+        },
         onDragEnd = {
           if (draggedDown > SwipeDownThreshold.toPx()) onCloseClick()
         },
