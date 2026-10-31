@@ -11,6 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -61,10 +63,36 @@ private fun VolumeGainSlider(
   onZeroTap: () -> Unit,
 ) {
   val zeroFraction = (Decibel.Zero.value - minGain.value) / (maxGain.value - minGain.value)
+  // The slider's tap-jump rewrites dialog state mid-gesture, which hands this
+  // composable a fresh onZeroTap lambda. Keying pointerInput on that lambda
+  // would restart the detector coroutine and cancel the in-flight gesture
+  // before the up arrives — the snap would never fire. Read the callback
+  // through state instead, and key only on zeroFraction.
+  val currentOnZeroTap by rememberUpdatedState(onZeroTap)
   Box(
     Modifier
       .fillMaxWidth()
-      .zeroTapDetector(zeroFraction = zeroFraction, onZeroTap = onZeroTap),
+      .pointerInput(zeroFraction) {
+        val touchSlop = viewConfiguration.touchSlop
+        val halfStrip = 22.dp.toPx()
+        awaitEachGesture {
+          val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+          val centerX = zeroFraction * size.width
+          while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            if (abs(change.position.x - down.position.x) > touchSlop) {
+              return@awaitEachGesture
+            }
+            if (change.changedToUp()) {
+              if (abs(change.position.x - centerX) <= halfStrip) {
+                currentOnZeroTap()
+              }
+              return@awaitEachGesture
+            }
+          }
+        }
+      },
   ) {
     Slider(
       value = gain.value,
@@ -98,38 +126,5 @@ private fun CenterTick(
       strokeWidth = 2.5.dp.toPx(),
       cap = StrokeCap.Round,
     )
-  }
-}
-
-/**
- * Tapping the strip around the tick snaps the gain to exactly 0 dB.
- *
- * Observes on [PointerEventPass.Initial] so the tap is seen before the
- * slider consumes events, but never consumes itself: a drag that starts on
- * or passes through the strip keeps working the slider normally, and the
- * slider's own tap-jump toward the tap position is immediately corrected by
- * the snap to zero.
- */
-private fun Modifier.zeroTapDetector(
-  zeroFraction: Float,
-  onZeroTap: () -> Unit,
-) = pointerInput(zeroFraction, onZeroTap) {
-  awaitEachGesture {
-    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-    val centerX = zeroFraction * size.width
-    val halfStrip = 22.dp.toPx()
-    while (true) {
-      val event = awaitPointerEvent(PointerEventPass.Initial)
-      val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-      if (abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) {
-        return@awaitEachGesture
-      }
-      if (change.changedToUp()) {
-        if (abs(change.position.x - centerX) <= halfStrip) {
-          onZeroTap()
-        }
-        return@awaitEachGesture
-      }
-    }
   }
 }
