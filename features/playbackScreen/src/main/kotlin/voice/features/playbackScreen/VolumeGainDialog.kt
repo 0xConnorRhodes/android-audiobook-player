@@ -1,6 +1,8 @@
 package voice.features.playbackScreen
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +19,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.awaitEachGesture
 import androidx.compose.ui.input.pointer.awaitFirstDown
 import androidx.compose.ui.input.pointer.changedToUp
-import androidx.compose.ui.input.pointer.isConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -122,7 +123,6 @@ private fun Modifier.zeroTapDetector(
     while (true) {
       val event = awaitPointerEvent(PointerEventPass.Initial)
       val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-      if (change.isConsumed) return@awaitEachGesture
       if (abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) {
         return@awaitEachGesture
       }
