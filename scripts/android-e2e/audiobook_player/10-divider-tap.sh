@@ -85,6 +85,11 @@ tap_text() { # TEXT — poll for a node containing TEXT (up to 20s), tap it
 
 # --- install + fresh app state + book fixture ----------------------------------
 adb_e install -r "$APK" >/dev/null
+# uiautomator dumps come back with an empty a11y tree while any animation is
+# running (Compose screens never reach uiautomator's idle state); kill scales.
+for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb_e shell settings put global $s 0 >/dev/null
+done
 adb_e shell pm clear "$PKG" >/dev/null
 adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 adb_e shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO >/dev/null 2>&1 || true
