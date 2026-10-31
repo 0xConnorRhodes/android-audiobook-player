@@ -12,6 +12,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -65,10 +67,14 @@ private fun VolumeGainSlider(
   val zeroFraction = (Decibel.Zero.value - minGain.value) / (maxGain.value - minGain.value)
   // The slider's tap-jump rewrites dialog state mid-gesture, which hands this
   // composable a fresh onZeroTap lambda. Keying pointerInput on that lambda
-  // would restart the detector coroutine and cancel the in-flight gesture
-  // before the up arrives — the snap would never fire. Read the callback
-  // through state instead, and key only on zeroFraction.
+  // would restart the detector coroutine and cancel the in-flight gesture.
+  // Read the callback through state instead, and key only on zeroFraction.
   val currentOnZeroTap by rememberUpdatedState(onZeroTap)
+  // True while the finger is down, stationary, inside the divider strip. The
+  // slider reports the tap's raw position (±3 dB inside the strip) whenever
+  // it likes — down, up, or both — and while armed every such value is
+  // forced to exactly zero, so the snap can't lose a write-ordering race.
+  val dividerTapArmed = remember { mutableStateOf(false) }
   Box(
     Modifier
       .fillMaxWidth()
@@ -78,16 +84,23 @@ private fun VolumeGainSlider(
         awaitEachGesture {
           val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
           val centerX = zeroFraction * size.width
+          if (abs(down.position.x - centerX) > halfStrip) return@awaitEachGesture
+          dividerTapArmed.value = true
           while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            val change = event.changes.firstOrNull { it.id == down.id }
+            if (change == null) {
+              dividerTapArmed.value = false
+              return@awaitEachGesture
+            }
             if (abs(change.position.x - down.position.x) > touchSlop) {
+              dividerTapArmed.value = false // became a drag; slider takes over
               return@awaitEachGesture
             }
             if (change.changedToUp()) {
-              if (abs(change.position.x - centerX) <= halfStrip) {
-                currentOnZeroTap()
-              }
+              awaitPointerEvent(PointerEventPass.Final) // after the slider's Main pass
+              dividerTapArmed.value = false
+              currentOnZeroTap() // snap + haptic backstop
               return@awaitEachGesture
             }
           }
@@ -97,7 +110,13 @@ private fun VolumeGainSlider(
     Slider(
       value = gain.value,
       valueRange = minGain.value..maxGain.value,
-      onValueChange = onGainChanged,
+      onValueChange = {
+        if (dividerTapArmed.value) {
+          onGainChanged(Decibel.Zero.value)
+        } else {
+          onGainChanged(it)
+        }
+      },
     )
     // Drawn after the slider so the opaque track doesn't cover it.
     CenterTick(Modifier.matchParentSize(), zeroFraction)
