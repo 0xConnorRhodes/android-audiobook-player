@@ -70,8 +70,13 @@ assert_exact_zero() { # DESC
   tap_diag "$1 -> $v dB (exact zero)"
 }
 
-tap_text() { # TEXT — tap node containing TEXT or fail loudly
-  C=$(dump_and_find "$1")
+tap_text() { # TEXT — poll for a node containing TEXT (up to 20s), tap it
+  local C="" i
+  for i in $(seq 1 10); do
+    C=$(dump_and_find "$1")
+    [ -n "$C" ] && break
+    sleep 2
+  done
   [ -n "$C" ] || { echo "e2e: FAIL — step not found: $1" >&2; exit 1; }
   tap_diag "tap $1 -> $C"
   adb_e shell input tap $C
