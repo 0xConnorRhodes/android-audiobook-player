@@ -31,13 +31,16 @@ tap_diag() { echo "[ab-div] $*"; }
 
 [ -f "$APK" ] || { echo "e2e: FAIL — $APK missing (build :app:assembleFreeDebug first)" >&2; exit 1; }
 
-# Center of the first node whose text OR content-desc CONTAINS $1, as "x y".
-# Empty when not found. Checks both attributes: a FAB often has empty text
-# with only content-desc set, so the first attribute match isn't enough.
+# Center of the first node matching $1, as "x y". Empty when not found.
+# Checks text AND content-desc (a FAB often has desc only), and prefers an
+# exact match over a substring hit: tapping substring matches grabs dialog
+# copy like "...a book or a folder?" instead of the Folder option.
 dump_and_find() {
   e2e_dump | E2E_T="$1" python3 -c '
 import os, re, sys
 target = os.environ["E2E_T"].lower()
+exact = None
+contains = None
 for node in re.finditer(r"<node [^>]*>", sys.stdin.read()):
     tag = node.group(0)
     tm = re.search(r" text=\"([^\"]*)\"", tag)
@@ -45,10 +48,13 @@ for node in re.finditer(r"<node [^>]*>", sys.stdin.read()):
     bm = re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", tag)
     if not bm:
         continue
-    label = (tm.group(1) if tm else "") + "\n" + (dm.group(1) if dm else "")
-    if target in label.lower():
-        print(int((int(bm.group(1)) + int(bm.group(3))) // 2), int((int(bm.group(2)) + int(bm.group(4))) // 2))
-        break'
+    texts = [tm.group(1) if tm else "", dm.group(1) if dm else ""]
+    center = (int((int(bm.group(1)) + int(bm.group(3))) // 2), int((int(bm.group(2)) + int(bm.group(4))) // 2))
+    if any(t.lower() == target for t in texts) and exact is None:
+        exact = center
+    if any(target in t.lower() for t in texts) and contains is None:
+        contains = center
+print(*(exact or contains or ()))'
 }
 
 # Gain number from the dialog title, e.g. "+0.0"; "none" when missing.
@@ -124,10 +130,7 @@ step "Choose audiobook folder"
 step "Add"
 step "Folder"    # Voice asks: single file or folder as book?
 step "Audiobooks"
-C=$(dump_and_find "USE THIS FOLDER")
-[ -z "$C" ] && C=$(dump_and_find "Use This Folder")
-[ -n "$C" ] || { echo "e2e: FAIL — USE THIS FOLDER not found" >&2; exit 1; }
-adb_e shell input tap $C; sleep 3
+step "USE THIS FOLDER"
 C=$(dump_and_find "ALLOW"); [ -n "$C" ] && adb_e shell input tap $C
 sleep 3
 C=$(dump_and_find "ALLOW"); [ -n "$C" ] && adb_e shell input tap $C
