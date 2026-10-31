@@ -75,6 +75,9 @@ tap_text() { # TEXT — poll for a node containing TEXT (up to 20s), tap it
   for i in $(seq 1 10); do
     C=$(dump_and_find "$1")
     tap_diag "poll $i for '$1': [${C:-none}]"
+    if [ -z "$C" ]; then
+      e2e_dump > /tmp/scen-poll-$1-$i.xml 2>/dev/null || true
+    fi
     [ -n "$C" ] && break
     sleep 2
   done
