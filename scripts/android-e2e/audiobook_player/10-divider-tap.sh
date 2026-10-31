@@ -31,17 +31,22 @@ tap_diag() { echo "[ab-div] $*"; }
 
 [ -f "$APK" ] || { echo "e2e: FAIL — $APK missing (build :app:assembleFreeDebug first)" >&2; exit 1; }
 
-# Center of the first node whose text/content-desc CONTAINS $1, as "x y".
-# Empty when not found.
+# Center of the first node whose text OR content-desc CONTAINS $1, as "x y".
+# Empty when not found. Checks both attributes: a FAB often has empty text
+# with only content-desc set, so the first attribute match isn't enough.
 dump_and_find() {
   e2e_dump | E2E_T="$1" python3 -c '
 import os, re, sys
-target = os.environ["E2E_T"]
+target = os.environ["E2E_T"].lower()
 for node in re.finditer(r"<node [^>]*>", sys.stdin.read()):
     tag = node.group(0)
-    tm = re.search(r"(?:text|content-desc)=\"([^\"]*)\"", tag)
+    tm = re.search(r" text=\"([^\"]*)\"", tag)
+    dm = re.search(r" content-desc=\"([^\"]*)\"", tag)
     bm = re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", tag)
-    if tm and bm and target.lower() in tm.group(1).lower():
+    if not bm:
+        continue
+    label = (tm.group(1) if tm else "") + "\n" + (dm.group(1) if dm else "")
+    if target in label.lower():
         print(int((int(bm.group(1)) + int(bm.group(3))) // 2), int((int(bm.group(2)) + int(bm.group(4))) // 2))
         break'
 }
@@ -74,10 +79,6 @@ tap_text() { # TEXT — poll for a node containing TEXT (up to 20s), tap it
   local C="" i
   for i in $(seq 1 10); do
     C=$(dump_and_find "$1")
-    tap_diag "poll $i for '$1': [${C:-none}]"
-    if [ -z "$C" ]; then
-      e2e_dump > /tmp/scen-poll-$1-$i.xml 2>/dev/null || true
-    fi
     [ -n "$C" ] && break
     sleep 2
   done
