@@ -1,3 +1,23 @@
+* Divider tap now snaps to exactly 0.0 dB (was landing at ±0.1…±3)
+<2026-10-31 Fri>
+
+Tapping the center tick left the slider at the tap's raw position
+(−0.1, +0.3, −1.1 were reported). Two stacked causes: the tap detector
+coroutine was restarted mid-gesture by recomposition (pointerInput keyed
+on a fresh lambda every frame), and the slider applies the pressed
+position after the detector's snap, so any ordering-sensitive fix loses.
+Fix: the callback is read through =rememberUpdatedState= (stable
+pointerInput key), and while the finger is down stationary inside the
+divider strip an "armed" flag forces every value the slider reports to
+exactly =Decibel.Zero= — order-proof. Dragging from the strip still
+works: the flag clears the moment movement exceeds touch slop.
+
+Reliability is pinned by a new e2e scenario,
+scripts/android-e2e/audiobook_player/10-divider-tap.sh: ten jittered
+taps + strip-edge taps must read exactly +0.0, a tap outside the strip
+must not zero, a drag from the divider must land ≈−5, and a post-drag
+tap must read exactly +0.0. Two consecutive full passes on the AVD.
+
 * Volume adjust slider: center tick, tap to zero
 <2026-11-01 Sat>
 
