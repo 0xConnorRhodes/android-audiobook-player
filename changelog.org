@@ -1,3 +1,14 @@
+* Volume adjust slider: center tick, tap to zero
+<2026-11-01 Sat>
+
+The volume adjust slider (−25…+25 dB) got a hairline tick standing across
+the track at its exact middle (0 dB), so the no-adjustment position is
+visible instead of implied. Tapping the strip around the tick snaps the
+gain to exactly +0.0 dB with a haptic tick — no more hunting the center
+with the thumb. The tap detector observes the Initial pointer pass and
+never consumes events, so drags that start on or cross the tick still
+work the slider normally.
+
 * Status-bar reveal swipe no longer dismisses the player
 <2026-10-29 Thu>
 
