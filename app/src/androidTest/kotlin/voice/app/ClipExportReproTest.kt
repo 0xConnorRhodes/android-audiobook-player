@@ -10,7 +10,9 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.test.core.app.ApplicationProvider
+import android.Manifest
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.rule.GrantPermissionRule
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -34,6 +36,12 @@ import kotlin.test.fail
  */
 @RunWith(AndroidJUnit4::class)
 class ClipExportReproTest {
+
+  @get:Rule
+  val audioReadPermission: GrantPermissionRule = GrantPermissionRule.grant(
+    Manifest.permission.READ_MEDIA_AUDIO,
+    Manifest.permission.READ_EXTERNAL_STORAGE,
+  )
 
   private fun assetToFile(name: String): File {
     val context: Context = ApplicationProvider.getApplicationContext()
