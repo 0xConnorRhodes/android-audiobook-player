@@ -38,7 +38,7 @@ class BookPlayViewSwipeDismissTest {
             chapterName = "Chapter 1",
             showPreviousNextButtons = true,
             title = "Test Book",
-            sleepTimerState = SleepTimerViewState(customSleepTime = 5),
+            sleepTimerState = BookPlayViewState.SleepTimerViewState.Disabled,
             playedTime = 1.minutes,
             duration = 10.minutes,
             bookPosition = 1.minutes,
