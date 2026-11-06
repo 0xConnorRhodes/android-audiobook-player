@@ -133,13 +133,13 @@ class ClipExportReproTest {
 
   @Test
   fun realFileClipsAt29hOverHttp() = runBlocking {
-    val result = runTransformer(REAL_URI, "book", 104_339_000, 104_359_000)
+    val result = runTransformer(REAL_URI.toUri(), "book", 104_339_000, 104_359_000)
     assertTrue(result.isSuccess, "real file clip at 29h failed")
   }
 
   @Test
   fun realFileClipsAtStartOverHttp() = runBlocking {
-    val result = runTransformer(REAL_URI, "book-start", 1_000, 11_000)
+    val result = runTransformer(REAL_URI.toUri(), "book-start", 1_000, 11_000)
     assertTrue(result.isSuccess, "real file clip at start failed")
   }
 
