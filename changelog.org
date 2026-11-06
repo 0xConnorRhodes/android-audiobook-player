@@ -1,3 +1,28 @@
+* Swipe-down dismiss follows the finger instead of freezing then zooming
+<2026-11-05 Wed>
+
+Swiping down on the playback screen gave no visual feedback during the
+drag (frames froze until release) and then replayed the full 500 ms
+Z-axis scale/fade transition, which contradicted the downward motion and
+read as laggy. Now the whole screen translates with the finger 1:1
+(upward drags rubber-band at 1/3), and on release it either springs back
+or flings offscreen with the gesture's velocity. A fling faster than
+1000 dp/s dismisses even below the 120 dp distance. The pop happens at
+release: a =GestureDismiss= flag makes NavDisplay snap the book list in
+beneath the exiting player (target zIndex −1, visually idle scaleOut
+keeps the player composed ~350 ms), so there is no second transition and
+no blank gap while the list composes. Back-press keeps the existing
+Z-axis transition.
+
+Verified on the AVD with screenrecord frame strips: during the drag the
+screen now tracks the finger frame-by-frame (baseline frames sat frozen
+for 17 of 22 captured frames), the list renders under the exit strip,
+and a short drag springs back without closing. Three Robolectric UI
+tests (BookPlayViewSwipeDismissTest) pin the dismiss, spring-back, and
+upward-drag paths. gfxinfo on the emulator: 10 frames rendered at p90
+650 ms per gesture before, 57 frames at p90 200 ms after (swiftshader
+numbers, direction only).
+
 * Divider tap now snaps to exactly 0.0 dB (was landing at ±0.1…±3)
 <2026-10-31 Fri>
 
