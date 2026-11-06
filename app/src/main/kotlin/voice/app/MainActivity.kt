@@ -132,7 +132,7 @@ class MainActivity : AppCompatActivity() {
           }
           onDispose {}
         }
-        val bottomSheetStrategy = remember { BottomSheetSceneStrategy<Destination.Compose>() }
+        val bottomSheetStrategy = remember { BottomSheetSceneStrategy<Destination.Compose>(fullscreenMode) }
         val dialogStrategy = remember { DialogSceneStrategy<Destination.Compose>() }
         val density = LocalDensity.current
 

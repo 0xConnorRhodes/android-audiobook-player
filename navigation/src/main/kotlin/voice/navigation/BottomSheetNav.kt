@@ -1,7 +1,9 @@
 package voice.navigation
 
 import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavMetadataKey
 import androidx.navigation3.runtime.metadata
 
@@ -34,3 +36,12 @@ data class BottomSheetStyle(val fullBleed: Boolean = false)
  * plain back-stack pop when no sheet is present.
  */
 val LocalBottomSheetRequestClose = compositionLocalOf<(() -> Unit)?> { null }
+
+/**
+ * Provided by the bottom sheet scene while its sheet is composed. While
+ * `false`, swipe-down does not dismiss the sheet (drag gestures spring back
+ * and the hide animation is rejected). Screens with unsafe-to-close state
+ * (e.g. an in-progress clip selection on the playback sheet) set it to
+ * `false`; the default is `true`.
+ */
+val LocalBottomSheetSwipeDismissEnabled = compositionLocalOf<MutableState<Boolean>> { mutableStateOf(true) }

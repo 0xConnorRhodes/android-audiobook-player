@@ -27,6 +27,7 @@ import voice.core.data.folders.DocumentFileWithUri
 import voice.core.data.folders.FolderType
 import voice.core.playback.LivePlaybackState
 import voice.core.playback.PlayerController
+import voice.core.sync.Telemetry
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,6 +53,12 @@ class ClipViewModelTest {
     every { pauseIfCurrentBook(book.id) } just Runs
   }
   private val exporter = FakeClipExporter()
+  private val telemetryEvents = mutableListOf<Pair<String, Map<String, Any?>>>()
+  private val telemetry = mockk<Telemetry> {
+    every { event(any(), any()) } answers {
+      telemetryEvents += firstArg<String>() to secondArg<Map<String, Any?>>()
+    }
+  }
 
   private val bookmarkInChapter1 = Bookmark(
     bookId = book.id,
@@ -96,6 +103,7 @@ class ClipViewModelTest {
       )
     },
     exporter = exporter,
+    telemetry = telemetry,
     bookId = book.id,
     dispatcherProvider = DispatcherProvider(
       scope.coroutineContext,
@@ -257,7 +265,7 @@ class ClipViewModelTest {
   }
 
   @Test
-  fun `saveClip emits save failed on error`() = scope.runTest {
+  fun `saveClip emits save failed with reason on error`() = scope.runTest {
     startClipModeWithEnd()
     val recordedEffects = recordEffects()
 
@@ -265,7 +273,11 @@ class ClipViewModelTest {
     viewModel.saveClip(mockk(), "my clip")
     runCurrent()
 
-    assertEquals(expected = listOf<ClipViewEffect>(ClipViewEffect.SaveFailed), actual = recordedEffects)
+    val effect = assertNotNull(recordedEffects.single()) as ClipViewEffect.SaveFailed
+    assertNull(effect.reason)
+    assertTrue(telemetryEvents.any { (type, _) -> type == "clip_export_started" })
+    val failure = telemetryEvents.filter { (type, _) -> type == "clip_export_failed" }.single()
+    assertEquals(expected = book.id.value, actual = failure.second["bookId"])
 
     viewModel.close()
     runCurrent()

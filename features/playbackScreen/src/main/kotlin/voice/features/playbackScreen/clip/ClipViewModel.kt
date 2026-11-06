@@ -3,6 +3,7 @@ package voice.features.playbackScreen.clip
 import android.net.Uri
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import androidx.media3.transformer.ExportException
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -25,13 +26,17 @@ import voice.core.data.repo.BookRepository
 import voice.core.data.repo.BookmarkRepo
 import voice.core.data.toUri
 import voice.core.logging.api.Logger
+import java.io.IOException
 import voice.core.playback.CurrentBookResolver
 import voice.core.playback.LivePlaybackState
 import voice.core.playback.PlayerController
+import voice.core.sync.Telemetry
 
 internal sealed interface ClipViewEffect {
   data object Saved : ClipViewEffect
-  data object SaveFailed : ClipViewEffect
+
+  /** [reason] is a short technical cause (e.g. "I/O error 2005") or null when unknown. */
+  data class SaveFailed(val reason: String? = null) : ClipViewEffect
 }
 
 private const val DEFAULT_PREVIEW_SPEED = 2F
@@ -45,6 +50,7 @@ class ClipViewModel(
   private val bookmarkRepository: BookmarkRepo,
   private val audiobookFolders: AudiobookFolders,
   private val exporter: ClipExporter,
+  private val telemetry: Telemetry,
   dispatcherProvider: DispatcherProvider,
   @Assisted
   private val bookId: BookId,
@@ -227,13 +233,23 @@ class ClipViewModel(
     val state = clipState.value ?: return
     val endMs = state.endMs ?: return
     dialogState.value = ClipDialogViewState.None
+    val startMs = state.startMs
+    telemetry.event(
+      "clip_export_started",
+      mapOf(
+        "bookId" to bookId.value,
+        "chapterId" to state.chapterId.value,
+        "startMs" to startMs,
+        "endMs" to endMs,
+      ),
+    )
     scope.launch {
       clipState.value = clipState.value?.copy(saving = true)
       val result = try {
         Result.success(
           exporter.export(
             sourceUri = state.chapterId.toUri(),
-            startMs = state.startMs,
+            startMs = startMs,
             endMs = endMs,
             folderUri = folderUri,
             fileName = fileName,
@@ -243,11 +259,51 @@ class ClipViewModel(
         throw e
       } catch (e: Exception) {
         Logger.w(e, "Clip export failed")
+        telemetry.event(
+          "clip_export_failed",
+          mapOf(
+            "bookId" to bookId.value,
+            "chapterId" to state.chapterId.value,
+            "startMs" to startMs,
+            "endMs" to endMs,
+            "errorCode" to (e as? ExportException)?.errorCode,
+            "errorType" to exportErrorReason(e),
+            "message" to e.message,
+            "cause" to e.cause?.toString(),
+          ),
+        )
         Result.failure(e)
       }
+      if (result.isSuccess) {
+        telemetry.event("clip_export_saved", mapOf("bookId" to bookId.value))
+      }
       clipState.value = clipState.value?.copy(saving = false)
-      viewEffects.tryEmit(if (result.isSuccess) ClipViewEffect.Saved else ClipViewEffect.SaveFailed)
+      viewEffects.tryEmit(
+        if (result.isSuccess) {
+          ClipViewEffect.Saved
+        } else {
+          ClipViewEffect.SaveFailed(exportErrorReason(result.exceptionOrNull()!!))
+        },
+      )
     }
+  }
+
+  /** Short technical cause for snackbars/telemetry, e.g. "I/O error 2005". */
+  private fun exportErrorReason(e: Exception): String? = when (e) {
+    is ExportException -> {
+      val category = when (e.errorCode) {
+        in 2000..2099 -> "I/O error"
+        in 3000..3999 -> "decoder error"
+        in 4000..4999 -> "encoder error"
+        in 5000..6999 -> "processing error"
+        in 7000..7999 -> "muxer error"
+        else -> "transformer error"
+      }
+      "$category ${e.errorCode}"
+    }
+    is IOException -> "I/O error"
+    else -> null
+  }
   }
 
   fun preview() {

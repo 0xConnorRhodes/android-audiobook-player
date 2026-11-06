@@ -32,6 +32,7 @@ import voice.navigation.BottomSheetNav
 import voice.navigation.BottomSheetStyle
 import voice.navigation.Destination
 import voice.navigation.LocalBottomSheetRequestClose
+import voice.navigation.LocalBottomSheetSwipeDismissEnabled
 import voice.navigation.NavEntryProvider
 import voice.core.strings.R as StringsR
 
@@ -80,12 +81,28 @@ fun BookPlayScreen(bookId: BookId) {
     clipViewModel.viewEffects.collect { viewEffect ->
       when (viewEffect) {
         ClipViewEffect.Saved -> snackbarHostState.showSnackbar(message = clipSavedMessage)
-        ClipViewEffect.SaveFailed -> snackbarHostState.showSnackbar(message = clipSaveFailedMessage)
+        is ClipViewEffect.SaveFailed -> {
+          val reason = viewEffect.reason
+          val message = if (reason == null) {
+            clipSaveFailedMessage
+          } else {
+            "$clipSaveFailedMessage ($reason)"
+          }
+          snackbarHostState.showSnackbar(message = message)
+        }
       }
     }
   }
   DisposableEffect(clipViewModel) {
     onDispose { clipViewModel.onScreenDisposed() }
+  }
+  val clipModeOpen = clipViewModel.clipState.value != null
+  val swipeDismissEnabled = LocalBottomSheetSwipeDismissEnabled.current
+  DisposableEffect(clipModeOpen) {
+    // An in-progress clip selection must survive accidental swipe-downs on
+    // the sheet, so swipe-dismiss is rejected while the clip panel is open.
+    swipeDismissEnabled.value = !clipModeOpen
+    onDispose { swipeDismissEnabled.value = true }
   }
   val fullscreenMode = remember { rootGraphAs<BookPlayGraph>().fullscreenMode }
   val requestClose = LocalBottomSheetRequestClose.current
@@ -121,9 +138,15 @@ fun BookPlayScreen(bookId: BookId) {
     onToggleFullscreenClick = fullscreenMode::toggle,
     onSpeedChange = viewModel::onPlaybackSpeedChanged,
     onCloseClick = {
-      // Inside the sheet: play the slide-down animation, then pop. Outside
-      // (e.g. previews): plain back-stack pop.
-      if (requestClose != null) requestClose() else viewModel.onCloseClick()
+      when {
+        // Don't throw away an in-progress clip selection: the first × press
+        // closes the clip panel; only then does the sheet slide down.
+        clipModeOpen -> clipViewModel.close()
+        // Inside the sheet: play the slide-down animation, then pop. Outside
+        // (e.g. previews): plain back-stack pop.
+        requestClose != null -> requestClose()
+        else -> viewModel.onCloseClick()
+      }
     },
     onSkipToNext = viewModel::next,
     onSkipToPrevious = viewModel::previous,
