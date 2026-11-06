@@ -1,3 +1,33 @@
+* Clip export: transient-I/O retry + telemetry; clip panel blocks swipe-down; fullscreen works on the sheet (v46)
+<2026-11-06 Fri>
+
+Three player bugs from real use. First: saving a clip on Dusk of the Vale (single-file 34.7h m4b) failed with "Could not save clip" and left
+no trace — the exporter had no telemetry. Reproduced on the AVD: the
+real file at the exact failing window exports fine (the Apple chapter
+bin_data track is NOT the problem), so the phone failure was
+environmental I/O. The exporter now retries once on Transformer I/O
+codes 2000-2008, emits clip_export_started/saved/failed telemetry
+(error code, reason, positions) so the next failure diagnoses itself
+from CouchDB, and the snackbar shows the reason. Regression test:
+ClipExporterConnectedTest on a synthetic chaptered m4b; full diagnosis
+in learnings/clip-export-io-failures.md.
+
+Second: with the clip panel open, a swipe down dismissed the whole
+player (v45 made the player a ModalBottomSheet, whose drag dismisses
+the sheet) and threw away the in-progress clip selection. The sheet
+now springs back while clip mode is active (SheetState
+confirmValueChange rejects Hidden; the panel flips
+LocalBottomSheetSwipeDismissEnabled) and the top-left × closes the
+clip panel first instead of discarding it.
+
+Third: since v45, Toggle fullscreen did nothing visible — MainActivity
+hid the system bars on the ACTIVITY window, but the player composes in
+the sheet's own dialog window, which kept showing bars. The sheet now
+applies the same FullscreenMode state to its dialog window; verified
+on the AVD (bars hide, Android shows the immersive hint). New e2e
+scenario: scripts/android-e2e/audiobook_player/
+20-clip-swipe-fullscreen.sh covers both player fixes end-to-end.
+
 * Player is a full-bleed sheet; the list shows through mid-gesture (v45)
 <2026-11-05 Wed>
 
