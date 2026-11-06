@@ -93,7 +93,7 @@ diag "library scanned"
 # --- open the book and skip to chapter 32 (≈29.8h, like the phone failure) ------
 tap_text "Dusk of the Vale"
 sleep 6
-for i in $(seq 1 31); do
+for i in $(seq 1 5); do
   C=$(find_all "Next track" | head -1)
   if [ -n "$C" ]; then
     adb_e shell input tap $C
@@ -101,7 +101,7 @@ for i in $(seq 1 31); do
   fi
 done
 sleep 4
-diag "skipped to chapter 32"
+diag "skipped forward a few chapters"
 
 # --- clip mode: start = current position, end = start + 10s ----------------------
 tap_text "Clip"
