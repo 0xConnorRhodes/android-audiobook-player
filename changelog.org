@@ -1,3 +1,29 @@
+* Player is a full-bleed sheet; the list shows through mid-gesture (v45)
+<2026-11-05 Wed>
+
+Dragging the player down still revealed a bare backdrop: nav composes
+only the active scene, so the book list did not exist until the pop and
+popped in after the gesture ended. Playback is now a full-bleed
+ModalBottomSheet destination (the podcast app's pattern, wired through
+the existing BottomSheetSceneStrategy with a new fullBleed style):
+square corners, no drag handle, full width/height, theme background.
+The list stays composed beneath the whole time, so ANY pull shows it
+through immediately, with M3's scrim dimming it; M3's own drag handles
+finger-following, velocity dismissal, and spring-back. The custom drag
+code (thresholds, dead zone, fling spring) and the GestureDismiss pop
+flag are deleted; the × button now plays the sheet's slide-down via
+LocalBottomSheetRequestClose instead of popping abruptly; scene swaps
+around sheet destinations are instant None/None so the sheet's own
+animation is the only motion. The open animation changed from the
+Z-axis zoom to the sheet slide-up — same as the podcast app. Sheet
+scenes disable shared-element modifiers (they cannot cross the sheet's
+dialog window). Bookmarks pushed from the player cover it as before;
+returning re-runs the sheet slide-up.
+
+Verified on the AVD: mid-drag screenshots show the live list behind the
+displaced sheet; short drags spring back; fast drags and the × button
+slide off with the list already in place.
+
 * Fling completes before the pop (v44): lift-off jank fix
 <2026-11-05 Wed>
 
