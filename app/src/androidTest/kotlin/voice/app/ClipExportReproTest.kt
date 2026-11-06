@@ -13,7 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.junit.runner.RunWith
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import voice.features.playbackScreen.clip.TransformerClipExporter
 import java.io.File
 import kotlin.coroutines.resume
@@ -41,7 +41,7 @@ class ClipExportReproTest {
     return out
   }
 
-  private suspend fun runTransformer(source: File, startMs: Long, endMs: Long): Result<ExportResult> {
+  private suspend fun runTransformer(source: File, startMs: Long, endMs: Long): Result<ExportResult> = withContext(Dispatchers.Main) {
     val context: Context = ApplicationProvider.getApplicationContext()
     val outFile = File(context.cacheDir, "repro_${source.nameWithoutExtension}_$startMs.m4a")
     val transformer = Transformer.Builder(context).build()
@@ -94,25 +94,25 @@ class ClipExportReproTest {
   }
 
   @Test
-  fun syntheticChapterTrackClipsMiddle() = runTest {
+  fun syntheticChapterTrackClipsMiddle() = runBlocking {
     val result = runTransformer(assetToFile("chaptered.m4b"), 5_000, 15_000)
     assertTrue(result.isSuccess, "chapter-track clip failed")
   }
 
   @Test
-  fun syntheticPlainClipsMiddle() = runTest {
+  fun syntheticPlainClipsMiddle() = runBlocking {
     val result = runTransformer(assetToFile("plain.m4b"), 5_000, 15_000)
     assertTrue(result.isSuccess, "plain clip failed")
   }
 
   @Test
-  fun auphonicChaptersDemoClipsMiddle() = runTest {
+  fun auphonicChaptersDemoClipsMiddle() = runBlocking {
     val result = runTransformer(assetToFile("auphonic_chapters_demo.m4a"), 10_000, 20_000)
     assertTrue(result.isSuccess, "auphonic demo clip failed")
   }
 
   @Test
-  fun exporterWritesFile() = runTest {
+  fun exporterWritesFile() = runBlocking {
     val context: Context = ApplicationProvider.getApplicationContext()
     val source = assetToFile("chaptered.m4b")
     val cacheFile = File(context.cacheDir, "exporter_test_input.m4b")
