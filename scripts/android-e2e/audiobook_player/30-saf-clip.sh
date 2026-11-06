@@ -90,18 +90,11 @@ sleep 8
 e2e_wait_text "Dusk of the Vale" 60 || { echo "e2e: FAIL — book not in library" >&2; e2e_screenshot fail-no-book; exit 1; }
 diag "library scanned"
 
-# --- open the book and skip to chapter 32 (≈29.8h, like the phone failure) ------
+# --- open the book ----------------------------------------------------------------
+# The giant moov sample table is parsed on export regardless of clip position,
+# so no seek is needed to exercise the failure.
 tap_text "Dusk of the Vale"
 sleep 6
-for i in $(seq 1 5); do
-  C=$(find_all "Next track" | head -1)
-  if [ -n "$C" ]; then
-    adb_e shell input tap $C
-    sleep 1
-  fi
-done
-sleep 4
-diag "skipped forward a few chapters"
 
 # --- clip mode: start = current position, end = start + 10s ----------------------
 tap_text "Clip"
