@@ -1,3 +1,15 @@
+* Back gesture closes the clip panel before leaving the player (v48)
+<2026-11-06 Fri>
+
+With the clip panel open on the playback screen, the system back
+gesture dismissed the whole playback sheet, throwing away the
+in-progress clip selection. The × button already closed the panel
+first; back did not. Added a BackHandler in BookPlayScreen enabled
+only while clip mode is open — it calls ClipViewModel.close() so back
+lands on the playback screen, and a second back still dismisses the
+sheet as before. Matches the swipe-dismiss guard that already
+springs drags back while the panel is open.
+
 * Clipping on huge single-file m4b: largeHeap fixes the moov OOM (v47)
 <2026-11-06 Fri>
 
