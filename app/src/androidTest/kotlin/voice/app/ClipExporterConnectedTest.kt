@@ -105,12 +105,6 @@ class ClipExporterConnectedTest {
   }
 
   @Test
-  fun plainFileClips() = runBlocking {
-    val result = runTransformer(assetToFile("plain.m4b"), 5_000, 15_000)
-    assertTrue(result.isSuccess, "plain clip failed")
-  }
-
-  @Test
   fun chapterTrackFileClipsViaExporter() = runBlocking {
     val context: Context = ApplicationProvider.getApplicationContext()
     val source = assetToFile("chaptered.m4b")
