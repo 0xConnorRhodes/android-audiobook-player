@@ -1,5 +1,11 @@
 package voice.app.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RectangleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue.Expanded
@@ -7,6 +13,10 @@ import androidx.compose.material3.SheetValue.Hidden
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.rememberLifecycleOwner
 import androidx.navigation3.runtime.NavEntry
@@ -15,7 +25,11 @@ import androidx.navigation3.scene.OverlayScene
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
+import kotlinx.coroutines.launch
+import voice.core.ui.LocalSharedTransitionScope
 import voice.navigation.BottomSheetNav
+import voice.navigation.BottomSheetStyle
+import voice.navigation.LocalBottomSheetRequestClose
 
 class BottomSheetSceneStrategy<T : Any> : SceneStrategy<T> {
 
@@ -30,6 +44,7 @@ class BottomSheetSceneStrategy<T : Any> : SceneStrategy<T> {
         overlaidEntries = entries.dropLast(1),
         entry = lastEntry,
         modalBottomSheetProperties = properties,
+        style = lastEntry.metadata[BottomSheetNav.BottomSheetStyleKey] ?: BottomSheetStyle(),
         onBack = onBack,
       )
     }
@@ -42,6 +57,7 @@ private data class BottomSheetScene<T : Any>(
   override val overlaidEntries: List<NavEntry<T>>,
   private val entry: NavEntry<T>,
   private val modalBottomSheetProperties: ModalBottomSheetProperties,
+  private val style: BottomSheetStyle,
   private val onBack: () -> Unit,
 ) : OverlayScene<T> {
 
@@ -53,13 +69,54 @@ private data class BottomSheetScene<T : Any>(
       initialValue = Hidden,
       enabledValues = setOf(Hidden, Expanded),
     )
-    ModalBottomSheet(
-      onDismissRequest = onBack,
-      properties = modalBottomSheetProperties,
-      sheetState = sheetState,
-    ) {
-      CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
-        entry.Content()
+    val scope = rememberCoroutineScope()
+    // Hide plays the sheet's slide-down animation; M3 then fires
+    // onDismissRequest, which pops the entry.
+    val requestClose: () -> Unit = { scope.launch { sheetState.hide() } }
+    val sheetContent: @Composable () -> Unit = {
+      CompositionLocalProvider(
+        LocalLifecycleOwner provides lifecycleOwner,
+        LocalBottomSheetRequestClose provides requestClose,
+        // The sheet lives in its own dialog window; shared-element overlays
+        // can't bridge windows, so switch them off inside the sheet.
+        LocalSharedTransitionScope provides null,
+      ) {
+        if (style.fullBleed) {
+          Box(
+            Modifier
+              .fillMaxWidth()
+              .height(LocalConfiguration.current.screenHeightDp.dp),
+          ) {
+            entry.Content()
+          }
+        } else {
+          entry.Content()
+        }
+      }
+    }
+    if (style.fullBleed) {
+      // Edge-to-edge sheet: looks like a regular screen but the scene behind
+      // stays composed and visible while the sheet is dragged down.
+      ModalBottomSheet(
+        onDismissRequest = onBack,
+        properties = modalBottomSheetProperties,
+        sheetState = sheetState,
+        sheetMaxWidth = LocalConfiguration.current.screenWidthDp.dp,
+        dragHandle = null,
+        shape = RectangleShape,
+        tonalElevation = 0.dp,
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+      ) {
+        sheetContent()
+      }
+    } else {
+      ModalBottomSheet(
+        onDismissRequest = onBack,
+        properties = modalBottomSheetProperties,
+        sheetState = sheetState,
+      ) {
+        sheetContent()
       }
     }
   }

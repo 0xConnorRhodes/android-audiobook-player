@@ -28,7 +28,10 @@ import voice.features.playbackScreen.clip.ClipBookmarkPickerDialog
 import voice.features.playbackScreen.clip.SaveClipDialog
 import voice.features.playbackScreen.view.BookPlayView
 import voice.features.sleepTimer.SleepTimerDialog
+import voice.navigation.BottomSheetNav
+import voice.navigation.BottomSheetStyle
 import voice.navigation.Destination
+import voice.navigation.LocalBottomSheetRequestClose
 import voice.navigation.NavEntryProvider
 import voice.core.strings.R as StringsR
 
@@ -116,7 +119,12 @@ fun BookPlayScreen(bookId: BookId) {
     onVolumeAdjustClick = viewModel::onVolumeGainIconClick,
     onToggleFullscreenClick = fullscreenMode::toggle,
     onSpeedChange = viewModel::onPlaybackSpeedChanged,
-    onCloseClick = viewModel::onCloseClick,
+    onCloseClick = {
+      // Inside the sheet: play the slide-down animation, then pop. Outside
+      // (e.g. previews): plain back-stack pop.
+      val requestClose = LocalBottomSheetRequestClose.current
+      if (requestClose != null) requestClose() else viewModel.onCloseClick()
+    },
     onSkipToNext = viewModel::next,
     onSkipToPrevious = viewModel::previous,
     onCurrentChapterClick = viewModel::onCurrentChapterClick,
@@ -179,7 +187,12 @@ interface BookPlayProvider {
   @Provides
   @IntoSet
   fun bookPlayNavEntryProvider(): NavEntryProvider<*> = NavEntryProvider<Destination.Playback> { key ->
-    NavEntry(key) {
+    NavEntry(
+      key,
+      // Full-bleed sheet so the book list behind stays composed and visible
+      // while the player is dragged down to dismiss.
+      metadata = BottomSheetNav.bottomSheet(style = BottomSheetStyle(fullBleed = true)),
+    ) {
       BookPlayScreen(bookId = key.bookId)
     }
   }

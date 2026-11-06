@@ -27,15 +27,4 @@ dependencies {
   testImplementation(libs.androidX.test.core)
   testImplementation(libs.androidX.test.junit)
   testImplementation(libs.robolectric)
-  testImplementation(platform(libs.compose.bom))
-  testImplementation(libs.compose.ui.testJunit)
-  debugImplementation(libs.compose.ui.testManifest)
-}
-
-android {
-  testOptions {
-    unitTests {
-      isIncludeAndroidResources = true
-    }
-  }
 }

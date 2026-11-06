@@ -54,7 +54,6 @@ import voice.core.ui.LocalSharedTransitionScope
 import voice.core.ui.VoiceTheme
 import voice.features.review.ReviewFeature
 import voice.navigation.Destination
-import voice.navigation.GestureDismiss
 import voice.navigation.NavigationCommand
 import voice.navigation.Navigator
 
@@ -144,23 +143,29 @@ class MainActivity : AppCompatActivity() {
               sceneStrategies = listOf(bottomSheetStrategy, dialogStrategy),
               sharedTransitionScope = this,
               transitionSpec = {
-                if (isBookOverviewPlaybackTransition(initialState.destination(), targetState.destination())) {
-                  SharedZAxisEnterTransition togetherWith SharedZAxisExitTransition
+                if (initialState.isBottomSheet() || targetState.isBottomSheet()) {
+                  // The sheet animates itself (slide up on open); animating
+                  // the scene swap on top would double the motion.
+                  EnterTransition.None togetherWith ExitTransition.None
                 } else {
                   SharedXAxisEnterTransition(density) togetherWith SharedXAxisExitTransition(density)
                 }
               },
               popTransitionSpec = {
-                if (GestureDismiss.consume()) {
-                  // The swipe gesture flung the screen fully offscreen before
-                  // popping; swap instantly instead of animating anything.
+                if (initialState.isBottomSheet() || targetState.isBottomSheet()) {
+                  // Closing plays the sheet's own slide-down; the swap is
+                  // instant and the scene behind was composed all along.
                   EnterTransition.None togetherWith ExitTransition.None
                 } else {
                   SharedZAxisEnterTransition togetherWith SharedZAxisExitTransition
                 }
               },
               predictivePopTransitionSpec = {
-                SharedZAxisEnterTransition togetherWith SharedZAxisExitTransition
+                if (initialState.isBottomSheet() || targetState.isBottomSheet()) {
+                  EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                  SharedZAxisEnterTransition togetherWith SharedZAxisExitTransition
+                }
               },
               onBack = {
                 if (backStack.size > 1) {

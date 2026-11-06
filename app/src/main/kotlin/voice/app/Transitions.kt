@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.get
 import androidx.navigation3.scene.Scene
-import voice.app.navigation.DestinationMetadataKey
+import voice.navigation.BottomSheetNav
 import voice.navigation.Destination
 
 private val pathForAnimation =
@@ -114,14 +114,8 @@ val SharedZAxisExitTransition =
       animationSpec = tween(durationMillis = DurationMedium2, easing = EmphasizedAccelerateEasing),
     )
 
-internal fun Scene<Destination.Compose>.destination(): Destination.Compose? {
-  return entries.lastOrNull()?.metadata?.get(DestinationMetadataKey)
-}
-
-internal fun isBookOverviewPlaybackTransition(
-  initial: Destination.Compose?,
-  target: Destination.Compose?,
-): Boolean {
-  return (initial == Destination.BookOverview && target is Destination.Playback) ||
-    (initial is Destination.Playback && target == Destination.BookOverview)
+// Sheet destinations animate themselves (M3 slide up/down), so the scene
+// swap around them must be instant.
+internal fun Scene<Destination.Compose>.isBottomSheet(): Boolean {
+  return entries.firstOrNull()?.metadata?.get(BottomSheetNav.BottomSheetKey) != null
 }
