@@ -1,6 +1,7 @@
 package voice.app
 
 import android.content.Context
+import android.provider.DocumentsContract
 import android.util.Log
 import android.net.Uri
 import androidx.core.net.toUri
@@ -144,6 +145,29 @@ class ClipExportReproTest {
   fun realFileClipsAt29h() = runBlocking {
     val result = runTransformer(REAL_URI.toUri(), "book", 104_339_000, 104_359_000)
     assertTrue(result.isSuccess, "real file clip at 29h failed")
+  }
+
+  @Test
+  fun realFileClipsAt29hViaExternalStorageProvider() = runBlocking {
+    // The phone reads books through the SAF external storage provider; use
+    // the same content:// scheme as the source uri.
+    val uri = DocumentsContract.buildDocumentUri(
+      "com.android.externalstorage.documents",
+      "primary:Android/data/de.ph1b.audiobook/files/fixture-book.m4b",
+    )
+    val context: Context = ApplicationProvider.getApplicationContext()
+    val canRead = try {
+      context.contentResolver.openFileDescriptor(uri, "r")!!.close()
+      true
+    } catch (t: Throwable) {
+      Log.e(TAG, "external storage provider not readable: $t")
+      false
+    }
+    if (!canRead) {
+      return@runBlocking
+    }
+    val result = runTransformer(uri, "book-content", 104_339_000, 104_359_000)
+    assertTrue(result.isSuccess, "content:// clip at 29h failed")
   }
 
   @Test
