@@ -125,12 +125,12 @@ internal fun BookPlayView(
 
         fun dismissWithVelocity(velocity: Float) {
           dismissing = true
-          // Pop right away: the exit transition keeps this screen composed
-          // while the fling below carries it offscreen, and the book list
-          // snaps in beneath it instead of after a blank gap.
-          GestureDismiss.active = true
-          onCloseClick()
           coroutineScope.launch {
+            // Fling fully offscreen BEFORE popping. The pop's first frame
+            // composes the whole book list (a 50-100 ms stall on the debug
+            // build); landing that stall mid-fling breaks the motion into
+            // one or two jumped frames. After the fling it's just a static
+            // pause on the backdrop — invisible.
             dragOffset.animateTo(
               size.height + thresholdPx * 2f,
               spring(
@@ -139,6 +139,8 @@ internal fun BookPlayView(
               ),
               initialVelocity = velocity,
             )
+            GestureDismiss.active = true
+            onCloseClick()
           }
         }
 

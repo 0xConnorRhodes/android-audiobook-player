@@ -13,12 +13,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -154,14 +152,9 @@ class MainActivity : AppCompatActivity() {
               },
               popTransitionSpec = {
                 if (GestureDismiss.consume()) {
-                  // The swipe gesture slides the screen out itself: the list
-                  // snaps in beneath it (zIndex −1) while a visually idle
-                  // scaleOut (1→1) keeps the player composed for the fling.
-                  ContentTransform(
-                    targetContentEnter = EnterTransition.None,
-                    initialContentExit = scaleOut(targetScale = 1f, animationSpec = tween(350)),
-                    targetContentZIndex = -1f,
-                  )
+                  // The swipe gesture flung the screen fully offscreen before
+                  // popping; swap instantly instead of animating anything.
+                  EnterTransition.None togetherWith ExitTransition.None
                 } else {
                   SharedZAxisEnterTransition togetherWith SharedZAxisExitTransition
                 }
