@@ -1,3 +1,21 @@
+* Fling completes before the pop (v44): lift-off jank fix
+<2026-11-05 Wed>
+
+v43 still froze at release: the pop fired at lift-off and its first
+frame composes the whole book list (~50-100 ms stall on the debug
+build), which starved the fling into one or two jumped frames — exactly
+what was reported. Now the fling runs to full offscreen first (same
+cheap Animatable+graphicsLayer path as the drag, which is smooth), and
+only then pops with an instant None/None swap. The stall becomes a
+static pause on the backdrop instead of a freeze mid-motion, so it
+disappears visually. The zIndex/keep-alive ContentTransform hack from
+v43 is gone — with the player already offscreen, the pop needs nothing.
+
+Lesson: the AVD (swiftshader, ~100 ms frames) cannot expose per-frame
+cost bugs — every path looks equally slow there. Frame-budget reasoning
+against the 120 Hz device budget is the real test; measure with
+dumpsys gfxinfo on the phone when it's attached.
+
 * Swipe-down dismiss follows the finger instead of freezing then zooming
 <2026-11-05 Wed>
 
