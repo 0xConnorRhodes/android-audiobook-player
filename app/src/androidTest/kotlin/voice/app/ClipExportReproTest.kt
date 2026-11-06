@@ -79,17 +79,15 @@ class ClipExportReproTest {
     } catch (t: Throwable) {
       Result.failure(t)
     }
-    result.fold(
-      onSuccess = {
-        Log.e(TAG, "SUCCESS $source [$startMs..$endMs] durationMs=${it.durationMs}")
-      },
-      onFailure = { t ->
-        Log.e(TAG, "FAILURE $source [$startMs..$endMs]", t)
-        if (t is ExportException) {
-          Log.e(TAG, "errorCode=${t.errorCode}")
-        }
-      },
-    )
+    if (result.isSuccess) {
+      Log.e(TAG, "SUCCESS $source [$startMs..$endMs]")
+    } else {
+      val t = result.exceptionOrNull()!!
+      Log.e(TAG, "FAILURE $source [$startMs..$endMs]", t)
+      if (t is ExportException) {
+        Log.e(TAG, "errorCode=${t.errorCode}")
+      }
+    }
     outFile.delete()
     return result
   }
