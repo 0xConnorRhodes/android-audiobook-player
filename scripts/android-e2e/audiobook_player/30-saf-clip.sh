@@ -66,9 +66,11 @@ adb_e shell pm clear "$PKG" >/dev/null
 adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 adb_e shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO >/dev/null 2>&1 || true
 adb_e shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
-adb_e shell mkdir -p "/sdcard/Audiobooks/Dusk of the Vale"
-adb_e push "$E2E_OUT/fixture-book.m4b" "/sdcard/Audiobooks/Dusk of the Vale/Dusk of the Vale.m4b" >/dev/null
-diag "book fixture pushed"
+adb_e shell "mkdir -p '/sdcard/Audiobooks/Dusk of the Vale'"
+if ! adb_e shell "[ -f '/sdcard/Audiobooks/Dusk of the Vale/Dusk of the Vale.m4b' ]"; then
+  adb_e push "$E2E_OUT/fixture-book.m4b" "/sdcard/Audiobooks/Dusk of the Vale/Dusk of the Vale.m4b" >/dev/null
+fi
+diag "book fixture ready"
 
 adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 6
