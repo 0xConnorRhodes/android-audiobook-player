@@ -1,11 +1,32 @@
+* Clipping on huge single-file m4b: largeHeap fixes the moov OOM (v47)
+<2026-11-06 Fri>
+
+v46's telemetry pinned the "Could not save clip" failure on Dusk of the Vale: ExportException 2000 (IO_UNSPECIFIED), "Asset loader error",
+failing fast and deterministically on both attempts. AVD reproduction
+with the real book through the app's real SAF tree caught the leaf
+cause: media3's BoxParser.parseStbl allocating a 43062528-byte long[]
+— the book's moov is 21.5 MB with 5.38M audio frames, so parsing needs
+~120 MB of heap peak, which OOMs under the Transformer pipeline's extra
+pressure (OutOfMemoryError gets wrapped in UnexpectedLoaderException,
+an IOException, and surfaces as "I/O error 2000"). Position-
+independent and book-specific: multi-file mp3 books have tiny moovs,
+which is why clips worked there. Playback survives because the parse
+fits when the pipeline is idle.
+
+Fix: android:largeHeap="true". Verified end-to-end on the AVD with the
+real book through the app's real SAF tree (scenario
+scripts/android-e2e/audiobook_player/30-saf-clip.sh): the book
+scans, the clip exports, "Clip saved". Full write-up in
+learnings/clip-export-io-failures.md.
+
 * Clip export: transient-I/O retry + telemetry; clip panel blocks swipe-down; fullscreen works on the sheet (v46)
 <2026-11-06 Fri>
 
 Three player bugs from real use. First: saving a clip on Dusk of the Vale (single-file 34.7h m4b) failed with "Could not save clip" and left
-no trace — the exporter had no telemetry. Reproduced on the AVD: the
-real file at the exact failing window exports fine (the Apple chapter
-bin_data track is NOT the problem), so the phone failure was
-environmental I/O. The exporter now retries once on Transformer I/O
+no trace — the exporter had no telemetry. The telemetry then pinned the
+failure (initially misread as environmental I/O; the true root cause —
+a moov sample-table OOM — landed in v47). The exporter now retries once
+on Transformer I/O
 codes 2000-2008, emits clip_export_started/saved/failed telemetry
 (error code, reason, positions) so the next failure diagnoses itself
 from CouchDB, and the snackbar shows the reason. Regression test:
