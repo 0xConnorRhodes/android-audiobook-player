@@ -108,8 +108,12 @@ diag "clip window set"
 # --- save through the app's SAF tree ----------------------------------------------
 tap_text "Save"     # opens the save dialog
 sleep 2
-tap_nth "Save" 4    # confirm button (later exact "Save" nodes are the dialog's)
-diag "save requested"
+# Confirm button: the dialog's last "Save" node (text-only node inside the
+# TextButton — tapping its coordinates hits the button).
+C=$(find_all "Save" | tail -1)
+[ -n "$C" ] || { echo "e2e: FAIL — save dialog has no Save button" >&2; e2e_screenshot fail-no-save-button; exit 1; }
+diag "confirm save -> $C"
+adb_e shell input tap $C
 
 # --- observe outcome ---------------------------------------------------------------
 RESULT=""
