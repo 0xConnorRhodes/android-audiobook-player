@@ -156,6 +156,6 @@ class ClipExportReproTest {
 
     // The real Dusk of the Vale file pushed onto the emulator's shared
     // storage via adb (needs READ_MEDIA_AUDIO granted to the test app).
-    const val REAL_URI = "file:///storage/emulated/0/Download/fixture-book.m4b"
+    const val REAL_URI = "file:///storage/emulated/0/Android/data/de.ph1b.audiobook/files/fixture-book.m4b"
   }
 }
