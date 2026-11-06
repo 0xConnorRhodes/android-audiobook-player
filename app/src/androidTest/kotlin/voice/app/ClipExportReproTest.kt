@@ -11,9 +11,11 @@ import androidx.media3.transformer.Transformer
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import kotlinx.coroutines.suspendCancellableCoroutine
-import org.junit.runner.RunWith
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import org.junit.runner.RunWith
 import voice.features.playbackScreen.clip.TransformerClipExporter
 import java.io.File
 import kotlin.coroutines.resume
@@ -90,7 +92,7 @@ class ClipExportReproTest {
       }
     }
     outFile.delete()
-    return result
+    result
   }
 
   @Test
