@@ -174,6 +174,9 @@ BRIGHT_BEFORE=$(top_brightness)
 tap_text "More"
 tap_text "Toggle fullscreen"
 sleep 2
+# Immersive mode shows a transient "Viewing full screen" teach card; dismiss
+# it so it doesn't brighten the measurement.
+C=$(dump_and_find "Got it"); [ -n "$C" ] && { adb_e shell input tap $C; sleep 2; }
 BRIGHT_OFF=$(top_brightness)
 tap_text "More"
 tap_text "Toggle fullscreen"
