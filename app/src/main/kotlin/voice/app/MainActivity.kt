@@ -13,6 +13,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.togetherWith
@@ -52,6 +54,7 @@ import voice.core.ui.LocalSharedTransitionScope
 import voice.core.ui.VoiceTheme
 import voice.features.review.ReviewFeature
 import voice.navigation.Destination
+import voice.navigation.GestureDismiss
 import voice.navigation.NavigationCommand
 import voice.navigation.Navigator
 
@@ -148,7 +151,13 @@ class MainActivity : AppCompatActivity() {
                 }
               },
               popTransitionSpec = {
-                SharedZAxisEnterTransition togetherWith SharedZAxisExitTransition
+                if (GestureDismiss.consume()) {
+                  // A swipe-down dismissal already animated the screen out;
+                  // replaying the Z-axis transition on top reads as lag.
+                  EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                  SharedZAxisEnterTransition togetherWith SharedZAxisExitTransition
+                }
               },
               predictivePopTransitionSpec = {
                 SharedZAxisEnterTransition togetherWith SharedZAxisExitTransition
