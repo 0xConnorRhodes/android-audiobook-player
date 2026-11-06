@@ -88,6 +88,7 @@ fun BookPlayScreen(bookId: BookId) {
     onDispose { clipViewModel.onScreenDisposed() }
   }
   val fullscreenMode = remember { rootGraphAs<BookPlayGraph>().fullscreenMode }
+  val requestClose = LocalBottomSheetRequestClose.current
   BookPlayView(
     viewState,
     bookId = bookId,
@@ -122,7 +123,6 @@ fun BookPlayScreen(bookId: BookId) {
     onCloseClick = {
       // Inside the sheet: play the slide-down animation, then pop. Outside
       // (e.g. previews): plain back-stack pop.
-      val requestClose = LocalBottomSheetRequestClose.current
       if (requestClose != null) requestClose() else viewModel.onCloseClick()
     },
     onSkipToNext = viewModel::next,
