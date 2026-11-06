@@ -289,7 +289,7 @@ class ClipViewModel(
   }
 
   /** Short technical cause for snackbars/telemetry, e.g. "I/O error 2005". */
-  private fun exportErrorReason(e: Exception): String? = when (e) {
+  private fun exportErrorReason(e: Throwable): String? = when (e) {
     is ExportException -> {
       val category = when (e.errorCode) {
         in 2000..2099 -> "I/O error"
@@ -303,7 +303,6 @@ class ClipViewModel(
     }
     is IOException -> "I/O error"
     else -> null
-  }
   }
 
   fun preview() {
