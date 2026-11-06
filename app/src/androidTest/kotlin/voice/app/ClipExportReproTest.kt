@@ -10,6 +10,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.junit.runner.RunWith
 import kotlinx.coroutines.test.runTest
@@ -34,7 +35,7 @@ class ClipExportReproTest {
   private fun assetToFile(name: String): File {
     val context: Context = ApplicationProvider.getApplicationContext()
     val out = File(context.getExternalFilesDir(null), name)
-    context.assets.open(name).use { input ->
+    InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input ->
       out.outputStream().use { output -> input.copyTo(output) }
     }
     return out
