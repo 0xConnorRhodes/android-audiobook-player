@@ -15,7 +15,6 @@ import org.robolectric.annotation.Config
 import voice.core.data.BookId
 import voice.core.ui.VoiceTheme
 import voice.features.playbackScreen.BookPlayViewState
-import voice.features.sleepTimer.SleepTimerViewState
 import voice.navigation.GestureDismiss
 import kotlin.time.Duration.Companion.minutes
 
@@ -39,7 +38,7 @@ class BookPlayViewSwipeDismissTest {
             chapterName = "Chapter 1",
             showPreviousNextButtons = true,
             title = "Test Book",
-            sleepTimerState = SleepTimerViewState.Disabled,
+            sleepTimerState = SleepTimerViewState(customSleepTime = 5),
             playedTime = 1.minutes,
             duration = 10.minutes,
             bookPosition = 1.minutes,
