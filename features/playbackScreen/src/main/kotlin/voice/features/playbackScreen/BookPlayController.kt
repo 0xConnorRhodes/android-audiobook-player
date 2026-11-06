@@ -1,6 +1,7 @@
 package voice.features.playbackScreen
 
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -103,6 +104,13 @@ fun BookPlayScreen(bookId: BookId) {
     // the sheet, so swipe-dismiss is rejected while the clip panel is open.
     swipeDismissEnabled.value = !clipModeOpen
     onDispose { swipeDismissEnabled.value = true }
+  }
+  // The back gesture mirrors the × button: while the clip panel is open it
+  // closes just the panel; only when it is closed does back dismiss the
+  // whole playback sheet. Without this, back would throw away the panel's
+  // in-progress selection by popping the sheet.
+  BackHandler(enabled = clipModeOpen) {
+    clipViewModel.close()
   }
   val fullscreenMode = remember { rootGraphAs<BookPlayGraph>().fullscreenMode }
   val requestClose = LocalBottomSheetRequestClose.current
