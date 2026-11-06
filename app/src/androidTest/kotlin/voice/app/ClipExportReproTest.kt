@@ -11,6 +11,7 @@ import androidx.media3.transformer.Transformer
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.suspendCancellableCoroutine
+import org.junit.runner.RunWith
 import kotlinx.coroutines.test.runTest
 import voice.features.playbackScreen.clip.TransformerClipExporter
 import java.io.File
@@ -85,7 +86,7 @@ class ClipExportReproTest {
       onFailure = { t ->
         Log.e(TAG, "FAILURE $source [$startMs..$endMs]", t)
         if (t is ExportException) {
-          Log.e(TAG, "errorCode=${t.errorCode} exportResult=${t.exportResult}")
+          Log.e(TAG, "errorCode=${t.errorCode}")
         }
       },
     )
