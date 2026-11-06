@@ -132,13 +132,13 @@ class ClipExportReproTest {
   }
 
   @Test
-  fun realFileClipsAt29hOverHttp() = runBlocking {
+  fun realFileClipsAt29h() = runBlocking {
     val result = runTransformer(REAL_URI.toUri(), "book", 104_339_000, 104_359_000)
     assertTrue(result.isSuccess, "real file clip at 29h failed")
   }
 
   @Test
-  fun realFileClipsAtStartOverHttp() = runBlocking {
+  fun realFileClipsAtStart() = runBlocking {
     val result = runTransformer(REAL_URI.toUri(), "book-start", 1_000, 11_000)
     assertTrue(result.isSuccess, "real file clip at start failed")
   }
@@ -146,8 +146,8 @@ class ClipExportReproTest {
   private companion object {
     const val TAG = "ClipExportRepro"
 
-    // The emulator reaches the build host as 10.0.2.2; a tiny python range
-    // server on tp serves /tmp/fixture-book.m4b on port 8069.
-    const val REAL_URI = "http://10.0.2.2:8069/fixture-book.m4b"
+    // The real Dusk of the Vale file pushed onto the emulator's shared
+    // storage via adb (needs READ_MEDIA_AUDIO granted to the test app).
+    const val REAL_URI = "file:///storage/emulated/0/Download/fixture-book.m4b"
   }
 }
