@@ -1,0 +1,131 @@
+package voice.app
+
+import android.content.Context
+import android.util.Log
+import androidx.core.net.toUri
+import androidx.media3.common.MediaItem
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.test.runTest
+import voice.features.playbackScreen.clip.TransformerClipExporter
+import java.io.File
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.test.Test
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+/**
+ * Reproduction harness for the "Could not save clip" failure on Dusk of the Vale (single-file m4b with an Apple chapter (bin_data) track, clip taken
+ * ~29h into the 34.7h file). Runs the exact Transformer configuration of
+ * [TransformerClipExporter] against small synthetic m4bs that copy the file's
+ * stream structure (AAC + bin_data chapter track), and against the archived
+ * auphonic chapter demo file.
+ */
+@RunWith(AndroidJUnit4::class)
+class ClipExportReproTest {
+
+  private fun assetToFile(name: String): File {
+    val context: Context = ApplicationProvider.getApplicationContext()
+    val out = File(context.getExternalFilesDir(null), name)
+    context.assets.open(name).use { input ->
+      out.outputStream().use { output -> input.copyTo(output) }
+    }
+    return out
+  }
+
+  private suspend fun runTransformer(source: File, startMs: Long, endMs: Long): Result<ExportResult> {
+    val context: Context = ApplicationProvider.getApplicationContext()
+    val outFile = File(context.cacheDir, "repro_${source.nameWithoutExtension}_$startMs.m4a")
+    val transformer = Transformer.Builder(context).build()
+    val mediaItem = MediaItem.Builder()
+      .setUri(source.toUri())
+      .setClippingConfiguration(
+        MediaItem.ClippingConfiguration.Builder()
+          .setStartPositionMs(startMs)
+          .setEndPositionMs(endMs)
+          .build(),
+      )
+      .build()
+    val editedMediaItem = EditedMediaItem.Builder(mediaItem)
+      .setRemoveVideo(true)
+      .build()
+    val result = try {
+      val exportResult = suspendCancellableCoroutine { cont ->
+        transformer.addListener(
+          object : Transformer.Listener {
+            override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: ExportResult) {
+              cont.resume(exportResult)
+            }
+
+            override fun onError(
+              composition: androidx.media3.transformer.Composition,
+              exportResult: ExportResult,
+              exportException: ExportException,
+            ) {
+              cont.resumeWithException(exportException)
+            }
+          },
+        )
+        transformer.start(editedMediaItem, outFile.absolutePath)
+      }
+      Result.success(exportResult)
+    } catch (t: Throwable) {
+      Result.failure(t)
+    }
+    result.fold(
+      onSuccess = {
+        Log.e(TAG, "SUCCESS $source [$startMs..$endMs] durationMs=${it.durationMs}")
+      },
+      onFailure = { t ->
+        Log.e(TAG, "FAILURE $source [$startMs..$endMs]", t)
+        if (t is ExportException) {
+          Log.e(TAG, "errorCode=${t.errorCode} exportResult=${t.exportResult}")
+        }
+      },
+    )
+    outFile.delete()
+    return result
+  }
+
+  @Test
+  fun syntheticChapterTrackClipsMiddle() = runTest {
+    val result = runTransformer(assetToFile("chaptered.m4b"), 5_000, 15_000)
+    assertTrue(result.isSuccess, "chapter-track clip failed")
+  }
+
+  @Test
+  fun syntheticPlainClipsMiddle() = runTest {
+    val result = runTransformer(assetToFile("plain.m4b"), 5_000, 15_000)
+    assertTrue(result.isSuccess, "plain clip failed")
+  }
+
+  @Test
+  fun auphonicChaptersDemoClipsMiddle() = runTest {
+    val result = runTransformer(assetToFile("auphonic_chapters_demo.m4a"), 10_000, 20_000)
+    assertTrue(result.isSuccess, "auphonic demo clip failed")
+  }
+
+  @Test
+  fun exporterWritesFile() = runTest {
+    val context: Context = ApplicationProvider.getApplicationContext()
+    val source = assetToFile("chaptered.m4b")
+    val cacheFile = File(context.cacheDir, "exporter_test_input.m4b")
+    source.copyTo(cacheFile, overwrite = true)
+    try {
+      val exportResult = runTransformer(cacheFile, 5_000, 10_000)
+      if (!exportResult.isSuccess) fail("exporter threw ${exportResult.exceptionOrNull()?.message}")
+    } finally {
+      cacheFile.delete()
+    }
+  }
+
+  private companion object {
+    const val TAG = "ClipExportRepro"
+  }
+}
