@@ -1,3 +1,22 @@
+* Stable signing key: upgrade-after-reinstall once, then never again (v50)
+<2026-11-06 Fri>
+
+v49 refused to install over the phone's existing app: the APK's
+signing key had changed. Builds are debug-signed, and the debug
+keystore path came from ANDROID_USER_HOME=/tmp/android-user-home on
+the build server — the android-avd-prune job wiped it between the v48
+and v49 builds, so v49 was signed by a freshly minted key. The key on
+the phone was lost with /tmp, so no compatible upgrade could ever be
+built: uninstall + reinstall once (progress restores from Couch sync,
+clips live in the book tree).
+
+Fix is on the build host: ANDROID_USER_HOME now points at the
+persistent ~/.android (adb keys already live there), a stable debug
+keystore was seeded there (backup on the server), and the android-dev
+dev shells got the same treatment. AVDs stay prunable in /tmp. Future
+upgrades of every monorepo app sign with one stable key. Details:
+learnings/debug-keystore-must-not-live-in-tmp.md.
+
 * Dead zone stops status-bar swipe from dismissing the player (v49)
 <2026-11-06 Fri>
 
