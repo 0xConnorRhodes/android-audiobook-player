@@ -486,5 +486,5 @@ private class FakeAudiobookFolders(configuredTypes: Set<FolderType>) : Audiobook
     folderType: FolderType,
   ) = Unit
 
-  override suspend fun hasAnyFolders(): Boolean = folders.value.any { it.isNotEmpty() }
+  override suspend fun hasAnyFolders(): Boolean = folders.value.any { it.value.isNotEmpty() }
 }
