@@ -1,3 +1,19 @@
+* Empty-library setup prompt stays until a folder is picked (v51)
+<2026-11-06 Fri>
+
+On a fresh install, the "No audiobooks yet / Choose audiobook folder"
+card hid the moment a scan run started and only came back if that run
+finished cleanly. On the phone the card flashed for under a second and
+never returned, leaving a blank library with no visible way to add a
+folder. The card is now driven by whether an audiobook folder has been
+picked at all: with none configured it always shows, independent of
+scan state (a wedged or dead scan can no longer blank it); devices
+with folders configured keep the old behavior (card only when a scan
+ends with zero books). Unit tests cover the regression (scan stuck
+active with no folder picked); verified on the AVD: fresh install →
+grant permission → card persists for the whole session, the button
+opens the folder picker, and the card is still there on return.
+
 * Stable signing key: upgrade-after-reinstall once, then never again (v50)
 <2026-11-06 Fri>
 
