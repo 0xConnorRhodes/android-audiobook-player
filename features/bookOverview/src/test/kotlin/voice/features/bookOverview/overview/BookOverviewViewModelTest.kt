@@ -2,6 +2,7 @@ package voice.features.bookOverview.overview
 
 import android.net.Uri
 import androidx.datastore.core.DataStore
+import java.io.File
 import app.cash.molecule.RecompositionMode
 import app.cash.molecule.launchMolecule
 import app.cash.turbine.test
@@ -379,17 +380,17 @@ class BookOverviewViewModelTest {
     backgroundScope.launchMolecule(RecompositionMode.Immediate) {
       viewModel.state()
     }.onEach { s ->
-      println("PROBE2 emission: loading=${s == BookOverviewViewState.Loading} hint=${s.showAddBookHint} scannerActive=${s.isLoading}")
+      File("/tmp/probe2.log").appendText("emission: loading=${s == BookOverviewViewState.Loading} hint=${s.showAddBookHint} scannerActive=${s.isLoading}\n")
     }.test {
-      println("PROBE2 awaiting Loading")
+      File("/tmp/probe2.log").appendText("awaiting Loading\n")
       assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
-      println("PROBE2 awaiting real state")
+      File("/tmp/probe2.log").appendText("awaiting real state\n")
       assertEquals(expected = false, actual = awaitItem().showAddBookHint)
-      println("PROBE2 got real state, flipping scannerActiveFlow")
+      File("/tmp/probe2.log").appendText("got real state, flipping scannerActiveFlow\n")
       scannerActiveFlow.value = false
-      println("PROBE2 awaiting post-flip")
+      File("/tmp/probe2.log").appendText("awaiting post-flip\n")
       assertEquals(expected = true, actual = awaitItem().showAddBookHint)
-      println("PROBE2 done")
+      File("/tmp/probe2.log").appendText("done\n")
       expectNoEvents()
     }
   }
