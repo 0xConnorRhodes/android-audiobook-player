@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
@@ -20,7 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
@@ -115,7 +118,15 @@ private data class BottomSheetScene<T : Any>(
             insetsController.show(WindowInsetsCompat.Type.systemBars())
           }
           onDispose {
-            insetsController.show(WindowInsetsCompat.Type.systemBars())
+            // Only re-show when fullscreen is off. While fullscreen stays on,
+            // the dying sheet window must not request the bars visible:
+            // SystemUI honors that request for a moment before the window is
+            // removed, which flashes the status bar while the playing book is
+            // swiped away. The activity window behind keeps its own hide
+            // request, so there is nothing to restore here anyway.
+            if (!fullscreen) {
+              insetsController.show(WindowInsetsCompat.Type.systemBars())
+            }
           }
         } else {
           onDispose {}
@@ -136,6 +147,9 @@ private data class BottomSheetScene<T : Any>(
               .height(LocalConfiguration.current.screenHeightDp.dp),
           ) {
             entry.Content()
+            if (fullscreen) {
+              StatusBarGestureDeadZone()
+            }
           }
         } else {
           entry.Content()
@@ -168,4 +182,41 @@ private data class BottomSheetScene<T : Any>(
       }
     }
   }
+}
+
+/**
+ * Invisible touch-eating strip across the status bar area of a fullscreen
+ * sheet, so swiping down from the top edge reveals the system bars without
+ * dragging the sheet down with it.
+ *
+ * While the bars are hidden, the same top-edge swipe reaches both the app
+ * window and SystemUI: Android reveals the transient bars but still delivers
+ * the touch, which starts the sheet's drag gesture and dismisses the playing
+ * book. This strip consumes every pointer event that starts within the
+ * status bar height; SystemUI reads the gesture before it reaches the app,
+ * so the bars still come down regardless of app-side consumption.
+ *
+ * Exactly the status bar tall: the sheet's top bar buttons sit below the
+ * inset and stay tappable.
+ */
+@Composable
+private fun StatusBarGestureDeadZone() {
+  val density = LocalDensity.current
+  // Regular insets report 0 while the bars are hidden; the
+  // *IgnoringVisibility variants keep the geometric height.
+  val deadZoneHeight = with(density) {
+    WindowInsets.statusBarsIgnoringVisibility.getTop(density).toDp()
+  }
+  Box(
+    Modifier
+      .fillMaxWidth()
+      .height(deadZoneHeight)
+      .pointerInput(Unit) {
+        awaitPointerEventScope {
+          while (true) {
+            awaitPointerEvent().changes.forEach { it.consume() }
+          }
+        }
+      },
+  )
 }

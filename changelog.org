@@ -1,3 +1,26 @@
+* Dead zone stops status-bar swipe from dismissing the player (v49)
+<2026-11-06 Fri>
+
+In fullscreen, swiping down from the top to reveal the status bar
+also started the playback sheet's drag gesture, so the same swipe
+dismissed the currently playing book. Two fixes, both in
+BottomSheetSceneStrategy:
+
+1. While fullscreen is on, the full-bleed sheet now lays an invisible
+strip across the status bar area (statusBarsIgnoringVisibility height,
+so it survives the hidden-bars zero inset) that consumes every pointer
+event starting there. SystemUI reads the top-edge swipe independently
+of app-side consumption, so the bars still come down; the sheet no
+longer moves. The strip is exactly the status bar tall — the player's
+top-bar buttons sit below the inset and stay tappable.
+
+2. The sheet window's insets DisposableEffect no longer re-shows the
+system bars on dispose while fullscreen is on. The dying dialog
+window's show() request won for a moment during swipe-away dismissal,
+flashing the status bar before the activity window's hide request took
+over again. The activity keeps its own hide request, so there is
+nothing to restore.
+
 * Back gesture closes the clip panel before leaving the player (v48)
 <2026-11-06 Fri>
 
