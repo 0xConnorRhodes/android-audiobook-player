@@ -84,7 +84,7 @@ EOF
 vol_diag() { echo "[ab-volume] $*"; }
 
 # --- fresh app state + book fixture -------------------------------------------
-adb_e shell settings put global podcasts2_disable_sync 1 >/dev/null 2>&1 || true
+adb_e shell settings put global podcasts_disable_sync 1 >/dev/null 2>&1 || true
 adb_e shell pm clear "$PKG" >/dev/null
 adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 adb_e shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO >/dev/null 2>&1 || true
