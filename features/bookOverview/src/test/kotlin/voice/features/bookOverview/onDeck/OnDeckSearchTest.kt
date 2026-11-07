@@ -13,7 +13,7 @@ class OnDeckSearchTest {
       phoneName = "Harborlight Dawn",
       title = "Harborlight Dawn",
       author = "Author Two",
-      series = OnDeckSeries(name = "The Harborlight Saga", place = 1),
+      series = OnDeckSeries(name = "The Harborlight Saga", place = 1.0),
       location = "server",
     ),
     OnDeckBook(
@@ -21,7 +21,7 @@ class OnDeckSearchTest {
       phoneName = "Harborlight War",
       title = "Harborlight War",
       author = "Author Two",
-      series = OnDeckSeries(name = "The Harborlight Saga", place = 2),
+      series = OnDeckSeries(name = "The Harborlight Saga", place = 2.0),
       location = "server",
     ),
     OnDeckBook(
@@ -29,7 +29,7 @@ class OnDeckSearchTest {
       phoneName = "Northbound",
       title = "Northbound",
       author = "Author One",
-      series = OnDeckSeries(name = "The Longshore Series", place = 12),
+      series = OnDeckSeries(name = "The Longshore Series", place = 12.0),
       location = "server",
     ),
     OnDeckBook(
