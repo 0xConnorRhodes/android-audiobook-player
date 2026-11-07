@@ -13,6 +13,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -377,12 +378,18 @@ class BookOverviewViewModelTest {
 
     backgroundScope.launchMolecule(RecompositionMode.Immediate) {
       viewModel.state()
+    }.onEach { s ->
+      println("PROBE2 emission: loading=${s == BookOverviewViewState.Loading} hint=${s.showAddBookHint} scannerActive=${s.isLoading}")
     }.test {
+      println("PROBE2 awaiting Loading")
       assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
+      println("PROBE2 awaiting real state")
       assertEquals(expected = false, actual = awaitItem().showAddBookHint)
-
+      println("PROBE2 got real state, flipping scannerActiveFlow")
       scannerActiveFlow.value = false
+      println("PROBE2 awaiting post-flip")
       assertEquals(expected = true, actual = awaitItem().showAddBookHint)
+      println("PROBE2 done")
       expectNoEvents()
     }
   }
