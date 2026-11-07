@@ -110,6 +110,7 @@ class BookOverviewViewModel(
       .collectAsState(initial = false).value
     val gridMode = remember { gridModeStore.data }
       .collectAsState(initial = null).value
+      .also { File("/tmp/probe2.log").appendText("state(): gridMode=$it\n") }
       ?: return BookOverviewViewState.Loading
 
     val noBooks = !scannerActive && books.isEmpty()
