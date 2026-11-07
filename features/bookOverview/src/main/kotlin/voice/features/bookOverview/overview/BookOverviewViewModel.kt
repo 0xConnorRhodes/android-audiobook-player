@@ -29,6 +29,7 @@ import voice.core.data.GridMode
 import voice.core.data.KioskModeDemoData
 import voice.core.data.repo.BookContentRepo
 import voice.core.data.repo.BookRepository
+import voice.core.data.folders.AudiobookFolders
 import voice.core.data.repo.internals.dao.RecentBookSearchDao
 import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.FolderPickerMovedDialogShownStore
@@ -55,6 +56,7 @@ import kotlin.time.Instant
 @Inject
 class BookOverviewViewModel(
   private val repo: BookRepository,
+  private val audiobookFolders: AudiobookFolders,
   private val mediaScanner: MediaScanTrigger,
   private val playStateManager: PlayStateManager,
   private val playerController: PlayerController,
@@ -111,6 +113,13 @@ class BookOverviewViewModel(
       ?: return BookOverviewViewState.Loading
 
     val noBooks = !scannerActive && books.isEmpty()
+    // Whether the user has picked an audiobook folder yet. Null until the
+    // DataStore flow emits; treated as "configured" so configured devices
+    // keep the existing noBooks logic.
+    val hasAnyFolders = remember { audiobookFolders.all() }
+      .collectAsState(initial = null).value
+      ?.values
+      ?.any { it.isNotEmpty() }
 
     val layoutMode = when (gridMode) {
       GridMode.LIST -> BookOverviewLayoutMode.List
@@ -154,10 +163,13 @@ class BookOverviewViewModel(
       } else {
         BookOverviewViewState.PlayButtonState.Paused
       }.takeIf { currentBookId != null },
-      showAddBookHint = if (hasStoragePermissionBug) {
-        false
-      } else {
-        noBooks
+      showAddBookHint = when {
+        hasStoragePermissionBug -> false
+        // No folder picked yet: keep the setup prompt up until the user
+        // picks one, regardless of scan state — a scan run that never
+        // finishes must not leave a blank library.
+        hasAnyFolders == false && books.isEmpty() -> true
+        else -> noBooks
       },
       showSearchIcon = books.isNotEmpty(),
       isLoading = scannerActive,

@@ -21,6 +21,9 @@ import voice.core.common.DispatcherProvider
 import voice.core.data.BookId
 import voice.core.data.GridMode
 import voice.core.data.KioskModeDemoData
+import voice.core.data.folders.AudiobookFolders
+import voice.core.data.folders.DocumentFileWithUri
+import voice.core.data.folders.FolderType
 import voice.core.data.repo.BookContentRepo
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.internals.dao.RecentBookSearchDao
@@ -54,6 +57,7 @@ class BookOverviewViewModelTest {
       repo = mockk<BookRepository> {
         every { flow() } returns MutableStateFlow(listOf(currentBook, otherBook))
       },
+      audiobookFolders = audiobookFolders(),
       mediaScanner = mockk<MediaScanTrigger> {
         every { scannerActive } returns MutableStateFlow(false)
         every { scan(any()) } just Runs
@@ -121,6 +125,7 @@ class BookOverviewViewModelTest {
       repo = mockk<BookRepository> {
         every { flow() } returns MutableStateFlow(emptyList())
       },
+      audiobookFolders = audiobookFolders(),
       mediaScanner = mockk<MediaScanTrigger> {
         every { scannerActive } returns MutableStateFlow(false)
         every { scan(any()) } just Runs
@@ -279,6 +284,108 @@ class BookOverviewViewModelTest {
     }
   }
 
+  @Test
+  fun `add books card stays visible while scanner is active when no folder is picked`() = runTest {
+    val scannerActive = MutableStateFlow(true)
+    val viewModel = BookOverviewViewModel(
+      repo = mockk<BookRepository> {
+        every { flow() } returns MutableStateFlow(emptyList())
+      },
+      audiobookFolders = audiobookFolders(),
+      mediaScanner = mockk<MediaScanTrigger> {
+        every { scannerActive } returns scannerActive
+        every { scan(any()) } just Runs
+      },
+      playStateManager = PlayStateManager(),
+      playerController = mockk(),
+      currentBookStoreDataStore = MemoryDataStore(null),
+      folderPickerMovedDialogShownStore = MemoryDataStore(false),
+      gridModeStore = MemoryDataStore(GridMode.LIST),
+      gridCount = mockk<GridCount> {
+        every { useGridAsDefault() } returns false
+      },
+      navigator = mockk<Navigator>(),
+      appInfoProvider = appInfoProvider(),
+      recentBookSearchDao = mockk<RecentBookSearchDao> {
+        every { recentBookSearches() } returns MutableStateFlow(emptyList())
+      },
+      search = mockk<BookSearch> {
+        coEvery { search(any()) } returns emptyList()
+      },
+      contentRepo = mockk<BookContentRepo>(),
+      deviceHasStoragePermissionBug = mockk<DeviceHasStoragePermissionBug> {
+        every { hasBug } returns MutableStateFlow(false)
+      },
+      folderPickerInSettingsFeatureFlag = MemoryFeatureFlag(false),
+      experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(false),
+      kioskModeFeatureFlag = MemoryFeatureFlag(false),
+      dispatcherProvider = dispatcherProvider,
+    )
+
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) {
+      viewModel.state()
+    }.test {
+      assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
+      // Scanner running and no folder picked: the prompt must show (this is
+      // the fresh-install regression — it used to flash and never return).
+      assertEquals(expected = true, actual = awaitItem().showAddBookHint)
+
+      scannerActive.value = false
+      assertEquals(expected = true, actual = awaitItem().showAddBookHint)
+      expectNoEvents()
+    }
+  }
+
+  @Test
+  fun `add books card hidden while scanner is active when a folder is picked`() = runTest {
+    val scannerActive = MutableStateFlow(true)
+    val viewModel = BookOverviewViewModel(
+      repo = mockk<BookRepository> {
+        every { flow() } returns MutableStateFlow(emptyList())
+      },
+      audiobookFolders = audiobookFolders(FolderType.Root),
+      mediaScanner = mockk<MediaScanTrigger> {
+        every { scannerActive } returns scannerActive
+        every { scan(any()) } just Runs
+      },
+      playStateManager = PlayStateManager(),
+      playerController = mockk(),
+      currentBookStoreDataStore = MemoryDataStore(null),
+      folderPickerMovedDialogShownStore = MemoryDataStore(false),
+      gridModeStore = MemoryDataStore(GridMode.LIST),
+      gridCount = mockk<GridCount> {
+        every { useGridAsDefault() } returns false
+      },
+      navigator = mockk<Navigator>(),
+      appInfoProvider = appInfoProvider(),
+      recentBookSearchDao = mockk<RecentBookSearchDao> {
+        every { recentBookSearches() } returns MutableStateFlow(emptyList())
+      },
+      search = mockk<BookSearch> {
+        coEvery { search(any()) } returns emptyList()
+      },
+      contentRepo = mockk<BookContentRepo>(),
+      deviceHasStoragePermissionBug = mockk<DeviceHasStoragePermissionBug> {
+        every { hasBug } returns MutableStateFlow(false)
+      },
+      folderPickerInSettingsFeatureFlag = MemoryFeatureFlag(false),
+      experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(false),
+      kioskModeFeatureFlag = MemoryFeatureFlag(false),
+      dispatcherProvider = dispatcherProvider,
+    )
+
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) {
+      viewModel.state()
+    }.test {
+      assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
+      assertEquals(expected = false, actual = awaitItem().showAddBookHint)
+
+      scannerActive.value = false
+      assertEquals(expected = true, actual = awaitItem().showAddBookHint)
+      expectNoEvents()
+    }
+  }
+
   private fun BookOverviewViewState.currentBook(bookId: BookId): BookOverviewItemViewState {
     return books.getValue(BookOverviewCategory.CURRENT).getValue(bookId).value
   }
@@ -293,6 +400,7 @@ class BookOverviewViewModelTest {
       repo = mockk<BookRepository> {
         every { flow() } returns MutableStateFlow(emptyList())
       },
+      audiobookFolders = audiobookFolders(),
       mediaScanner = mockk<MediaScanTrigger> {
         every { scannerActive } returns MutableStateFlow(false)
         every { scan(any()) } just Runs
@@ -322,6 +430,21 @@ class BookOverviewViewModelTest {
       kioskModeFeatureFlag = MemoryFeatureFlag(false),
       dispatcherProvider = dispatcherProvider,
     )
+  }
+
+  private fun audiobookFolders(vararg configuredTypes: FolderType): AudiobookFolders {
+    val folders = MutableStateFlow(
+      FolderType.entries.associateWith { type ->
+        if (type in configuredTypes) {
+          listOf(mockk<DocumentFileWithUri>())
+        } else {
+          emptyList()
+        }
+      },
+    )
+    return mockk {
+      every { all() } returns folders
+    }
   }
 
   private fun appInfoProvider(installTime: Instant = Instant.parse("2026-06-16T00:00:00Z")): AppInfoProvider {
