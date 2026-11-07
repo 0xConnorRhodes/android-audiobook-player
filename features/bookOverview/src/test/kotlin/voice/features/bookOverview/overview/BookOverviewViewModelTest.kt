@@ -14,7 +14,6 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -379,18 +378,16 @@ class BookOverviewViewModelTest {
 
     backgroundScope.launchMolecule(RecompositionMode.Immediate) {
       viewModel.state()
-    }.onEach { s ->
-      File("/tmp/probe2.log").appendText("emission: loading=${s == BookOverviewViewState.Loading} hint=${s.showAddBookHint} scannerActive=${s.isLoading}\n")
     }.test {
-      File("/tmp/probe2.log").appendText("awaiting Loading\n")
       assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
-      File("/tmp/probe2.log").appendText("awaiting real state\n")
-      assertEquals(expected = false, actual = awaitItem().showAddBookHint)
-      File("/tmp/probe2.log").appendText("got real state, flipping scannerActiveFlow\n")
+      // With a folder configured and a scan running, the state is
+      // indistinguishable from Loading (hint hidden): molecule emits nothing
+      // until the scan finishes, at which point the empty scan result shows
+      // the card again.
       scannerActiveFlow.value = false
-      File("/tmp/probe2.log").appendText("awaiting post-flip\n")
-      assertEquals(expected = true, actual = awaitItem().showAddBookHint)
-      File("/tmp/probe2.log").appendText("done\n")
+      val afterScan = awaitItem()
+      assertEquals(expected = true, actual = afterScan.showAddBookHint)
+      assertEquals(expected = false, actual = afterScan.isLoading)
       expectNoEvents()
     }
   }
