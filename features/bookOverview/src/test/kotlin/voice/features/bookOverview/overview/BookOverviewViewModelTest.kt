@@ -286,14 +286,14 @@ class BookOverviewViewModelTest {
 
   @Test
   fun `add books card stays visible while scanner is active when no folder is picked`() = runTest {
-    val scannerActive = MutableStateFlow(true)
+    val scannerActiveFlow = MutableStateFlow(true)
     val viewModel = BookOverviewViewModel(
       repo = mockk<BookRepository> {
         every { flow() } returns MutableStateFlow(emptyList())
       },
       audiobookFolders = audiobookFolders(),
       mediaScanner = mockk<MediaScanTrigger> {
-        every { scannerActive } returns scannerActive
+        every { scannerActive } returns scannerActiveFlow
         every { scan(any()) } just Runs
       },
       playStateManager = PlayStateManager(),
@@ -330,7 +330,7 @@ class BookOverviewViewModelTest {
       // the fresh-install regression — it used to flash and never return).
       assertEquals(expected = true, actual = awaitItem().showAddBookHint)
 
-      scannerActive.value = false
+      scannerActiveFlow.value = false
       assertEquals(expected = true, actual = awaitItem().showAddBookHint)
       expectNoEvents()
     }
@@ -338,14 +338,14 @@ class BookOverviewViewModelTest {
 
   @Test
   fun `add books card hidden while scanner is active when a folder is picked`() = runTest {
-    val scannerActive = MutableStateFlow(true)
+    val scannerActiveFlow = MutableStateFlow(true)
     val viewModel = BookOverviewViewModel(
       repo = mockk<BookRepository> {
         every { flow() } returns MutableStateFlow(emptyList())
       },
       audiobookFolders = audiobookFolders(FolderType.Root),
       mediaScanner = mockk<MediaScanTrigger> {
-        every { scannerActive } returns scannerActive
+        every { scannerActive } returns scannerActiveFlow
         every { scan(any()) } just Runs
       },
       playStateManager = PlayStateManager(),
@@ -380,7 +380,7 @@ class BookOverviewViewModelTest {
       assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
       assertEquals(expected = false, actual = awaitItem().showAddBookHint)
 
-      scannerActive.value = false
+      scannerActiveFlow.value = false
       assertEquals(expected = true, actual = awaitItem().showAddBookHint)
       expectNoEvents()
     }
