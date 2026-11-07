@@ -1,5 +1,6 @@
 package voice.features.bookOverview.overview
 
+import android.net.Uri
 import androidx.datastore.core.DataStore
 import app.cash.molecule.RecompositionMode
 import app.cash.molecule.launchMolecule
@@ -433,18 +434,7 @@ class BookOverviewViewModelTest {
   }
 
   private fun audiobookFolders(vararg configuredTypes: FolderType): AudiobookFolders {
-    val folders = MutableStateFlow(
-      FolderType.entries.associateWith { type ->
-        if (type in configuredTypes) {
-          listOf(mockk<DocumentFileWithUri>())
-        } else {
-          emptyList()
-        }
-      },
-    )
-    return mockk {
-      every { all() } returns folders
-    }
+    return FakeAudiobookFolders(configuredTypes.toSet())
   }
 
   private fun appInfoProvider(installTime: Instant = Instant.parse("2026-06-16T00:00:00Z")): AppInfoProvider {
@@ -463,4 +453,31 @@ private class MemoryDataStore<T>(initial: T) : DataStore<T> {
   override suspend fun updateData(transform: suspend (t: T) -> T): T {
     return value.updateAndGet { transform(it) }
   }
+}
+
+private class FakeAudiobookFolders(configuredTypes: Set<FolderType>) : AudiobookFolders {
+
+  private val folders = MutableStateFlow(
+    FolderType.entries.associateWith { type ->
+      if (type in configuredTypes) {
+        listOf(mockk<DocumentFileWithUri>())
+      } else {
+        emptyList()
+      }
+    },
+  )
+
+  override fun all(): Flow<Map<FolderType, List<DocumentFileWithUri>>> = folders
+
+  override fun add(
+    uri: Uri,
+    type: FolderType,
+  ) = Unit
+
+  override fun remove(
+    uri: Uri,
+    folderType: FolderType,
+  ) = Unit
+
+  override suspend fun hasAnyFolders(): Boolean = folders.value.any { it.isNotEmpty() }
 }
