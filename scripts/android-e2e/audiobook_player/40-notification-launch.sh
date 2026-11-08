@@ -1,0 +1,203 @@
+#!/usr/bin/env bash
+# audiobook_player: tapping the playback notification must land on the player
+# directly — no book-list detour, no sheet slide-up.
+#
+# Entry points that mean "open the current book" (the media notification's
+# content intent, backed by MainActivity.goToBookIntent) rebuild MainActivity
+# with the niGotoBook extra. The bug this guards against: the playback sheet
+# composed from Hidden over the freshly drawn book list, so the user watched
+# the list first and then a slide-up onto the player; on a recreated activity
+# the saveable back stack could even win over the intent (list-only, no
+# playback at all).
+#
+#   1. start playing the fixture book, go home
+#   2. screenrecord while expanding the shade and tapping the notification
+#   3. burst-capture screenshots over the launch window
+#   4. assert the player screen is shown, and BACK from it returns to the list
+#   5. tap the notification again from the list (restored-stack path) — player again
+#
+# The mp4 + burst frames land in $E2E_OUT; the animation verdict (list first?
+# slide-up?) is read off those artifacts. Deterministic assertions here only
+# cover navigation.
+#
+# Standalone run (multi-flavor app; build :app:assembleFreeDebug first):
+#   ANDROID_SERIAL=emulator-5554 E2E_OUT=/tmp/ab-notif \
+#     AB_APK=/path/to/app-free-debug.apk \
+#     bash scripts/android-e2e/audiobook_player/40-notification-launch.sh
+. "${BASH_SOURCE[0]%/*}/../lib.sh"
+PKG="${E2E_PKG:-de.ph1b.audiobook}"
+ANDROID_SERIAL="${ANDROID_SERIAL:?set to the audiobook_player AVD}"
+E2E_OUT="${E2E_OUT:?set to an artifact dir}"
+APK=${AB_APK:-${E2E_APK:-app/build/outputs/apk/free/debug/app-free-debug.apk}}
+
+notif_diag() { echo "[ab-notif] $*"; }
+
+[ -f "$APK" ] || { echo "e2e: FAIL — $APK missing (build :app:assembleFreeDebug first)" >&2; exit 1; }
+
+# Center of the first node matching $1, as "x y". Empty when not found.
+# Checks text AND content-desc, exact match preferred over substring (a
+# substring hit grabs notification subtext / dialog copy instead of the title).
+dump_and_find() {
+  e2e_dump | E2E_T="$1" python3 -c '
+import os, re, sys
+target = os.environ["E2E_T"].lower()
+exact = None
+contains = None
+for node in re.finditer(r"<node [^>]*>", sys.stdin.read()):
+    tag = node.group(0)
+    tm = re.search(r" text=\"([^\"]*)\"", tag)
+    dm = re.search(r" content-desc=\"([^\"]*)\"", tag)
+    bm = re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", tag)
+    if not bm:
+        continue
+    texts = [tm.group(1) if tm else "", dm.group(1) if dm else ""]
+    center = (int((int(bm.group(1)) + int(bm.group(3))) // 2), int((int(bm.group(2)) + int(bm.group(4))) // 2))
+    if any(t.lower() == target for t in texts) and exact is None:
+        exact = center
+    if any(target in t.lower() for t in texts) and contains is None:
+        contains = center
+print(*(exact or contains or ()))'
+}
+
+tap_text() { # TEXT — poll for a node containing TEXT (up to 20s), tap it
+  local C="" i
+  for i in $(seq 1 10); do
+    C=$(dump_and_find "$1")
+    [ -n "$C" ] && break
+    sleep 2
+  done
+  [ -n "$C" ] || { echo "e2e: FAIL — step not found: $1" >&2; exit 1; }
+  notif_diag "tap $1 -> $C"
+  adb_e shell input tap $C
+  sleep 3
+}
+
+find_node() { # TEXT — poll, print center, no tap
+  local C="" i
+  for i in $(seq 1 10); do
+    C=$(dump_and_find "$1")
+    [ -n "$C" ] && { echo "$C"; return 0; }
+    sleep 2
+  done
+  return 1
+}
+
+open_notification_and_tap_title() { # — expand shade, tap the book-title node
+  adb_e shell cmd statusbar expand-notifications >/dev/null
+  sleep 2
+  local C
+  C=$(find_node "TestBook") || {
+    echo "e2e: FAIL — playback notification (title TestBook) not found in shade" >&2
+    e2e_screenshot fail-no-notification
+    exit 1
+  }
+  notif_diag "notification title at $C — tapping (screenrecord covers this)"
+  adb_e shell input tap $C
+}
+
+# --- install + fresh app state + book fixture ----------------------------------
+adb_e install -r "$APK" >/dev/null
+# uiautomator dumps come back with an empty a11y tree while any animation is
+# running (Compose screens never reach uiautomator's idle state); kill scales.
+for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb_e shell settings put global $s 0 >/dev/null
+done
+adb_e shell pm clear "$PKG" >/dev/null
+adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb_e shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO >/dev/null 2>&1 || true
+adb_e shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
+adb_e shell mkdir -p /sdcard/Audiobooks/TestBook
+if ! adb_e shell "[ -f /sdcard/Audiobooks/TestBook/tone.wav ]"; then
+    [ -f /tmp/e2e_tone300.wav ] || {
+        python3 - <<'EOF'
+import wave, math, struct
+w = wave.open("/tmp/e2e_tone300.wav", "w")
+w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
+frames = bytearray()
+for i in range(44100 * 300):
+    frames += struct.pack("<h", int(22000 * math.sin(2 * math.pi * 440 * i / 44100)))
+w.writeframes(bytes(frames)); w.close()
+EOF
+    }
+    adb_e push /tmp/e2e_tone300.wav /sdcard/Audiobooks/TestBook/tone.wav >/dev/null
+fi
+
+adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+sleep 6
+# onboarding: Choose audiobook folder -> Add -> Folder -> SAF: Audiobooks -> USE THIS FOLDER -> ALLOW
+C=$(dump_and_find "Allow"); [ -n "$C" ] && { adb_e shell input tap $C; sleep 2; }
+step() { tap_text "$1"; sleep 1; }
+step "Choose audiobook folder"
+step "Add"
+step "Folder"    # Voice asks: single file or folder as book?
+step "Audiobooks"
+step "USE THIS FOLDER"
+C=$(dump_and_find "ALLOW"); [ -n "$C" ] && adb_e shell input tap $C
+sleep 3
+C=$(dump_and_find "ALLOW"); [ -n "$C" ] && adb_e shell input tap $C
+sleep 6
+step "Add"   # confirm book-root mode
+sleep 8
+e2e_wait_text "TestBook" 30 || { echo "e2e: FAIL — TestBook not in library after import" >&2; exit 1; }
+
+# --- 1. open the book, start playback -------------------------------------------
+tap_text "TestBook"   # opens the playback sheet over the list
+sleep 2
+tap_text "Play / Pause"
+# playing=true flips the FAB's content-desc to Pause
+for i in $(seq 1 15); do
+  [ -n "$(dump_and_find 'Pause')" ] && break
+  sleep 2
+done
+[ -n "$(dump_and_find 'Pause')" ] || { echo "e2e: FAIL — playback never started (no Pause control)" >&2; e2e_screenshot fail-not-playing; exit 1; }
+notif_diag "playback started"
+
+# --- 2. home, then record the notification tap ----------------------------------
+adb_e shell input keyevent 3   # HOME
+sleep 2
+
+adb_e shell rm -f /data/local/tmp/e2e_notif.mp4 >/dev/null 2>&1
+adb_e shell "screenrecord --time-limit 15 /data/local/tmp/e2e_notif.mp4" </dev/null >/dev/null 2>&1 &
+REC_PID=$!
+sleep 1.5   # let the recorder spin up before the shade moves
+
+open_notification_and_tap_title
+
+# burst-capture the launch window (~4s: cold/warm activity start + sheet birth)
+for i in $(seq 1 10); do
+  adb_e exec-out screencap -p > "$E2E_OUT/burst-$(printf '%02d' $i).png" 2>/dev/null
+  sleep 0.35
+done
+
+# --- 3. deterministic: player screen is shown ------------------------------------
+e2e_wait_text "More" 30 || { echo "e2e: FAIL — player screen not shown after notification tap" >&2; exit 1; }
+if ! e2e_dump | grep -q 'class="android.widget.SeekBar"'; then
+  echo "e2e: FAIL — player screen lacks its seek bar" >&2
+  e2e_screenshot fail-no-seekbar
+  exit 1
+fi
+notif_diag "player screen shown after notification tap"
+e2e_screenshot 01-player-after-notification
+
+# let the recorder hit its time limit and pull the video
+wait $REC_PID 2>/dev/null || true
+adb_e pull /data/local/tmp/e2e_notif.mp4 "$E2E_OUT/notification-tap.mp4" >/dev/null
+notif_diag "video saved: $E2E_OUT/notification-tap.mp4"
+
+# --- 4. BACK from the player returns to the book list ----------------------------
+adb_e shell input keyevent 4   # BACK dismisses the sheet
+sleep 2
+e2e_wait_text "TestBook" 15 || { echo "e2e: FAIL — BACK from player did not show the book list" >&2; exit 1; }
+notif_diag "sheet dismissed to list"
+e2e_screenshot 02-list-after-back
+
+# --- 5. second notification tap from the list (restored-stack path) --------------
+adb_e shell input keyevent 3   # HOME
+sleep 2
+open_notification_and_tap_title
+e2e_wait_text "More" 30 || { echo "e2e: FAIL — second notification tap did not reach the player" >&2; exit 1; }
+[ -n "$(e2e_dump | grep 'class="android.widget.SeekBar"')" ] || { echo "e2e: FAIL — second tap: no seek bar" >&2; exit 1; }
+notif_diag "second notification tap reached the player (re-anchored restored stack)"
+e2e_screenshot 03-player-after-second-tap
+
+notif_diag "PASS — notification taps land on the player; BACK still returns to the list"
