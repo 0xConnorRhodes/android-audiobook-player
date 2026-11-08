@@ -188,7 +188,7 @@ notif_diag "player screen shown after notification tap"
 e2e_screenshot 01-player-after-notification
 
 # let the recorder hit its time limit and pull the video
-adb_e shell "while pgrep -f 'screenrecord.*e2e_notif' >/dev/null; do sleep 1; done" >/dev/null 2>&1
+adb_e shell "while pgrep -f 'screenrecord.*e2e_noti[f]' >/dev/null; do sleep 1; done" >/dev/null 2>&1
 adb_e pull /data/local/tmp/e2e_notif.mp4 "$E2E_OUT/notification-tap.mp4" >/dev/null
 notif_diag "video saved: $E2E_OUT/notification-tap.mp4"
 
@@ -212,7 +212,7 @@ e2e_wait_text "More" 30 || { echo "e2e: FAIL — second notification tap did not
 notif_diag "second notification tap reached the player (re-anchored restored stack)"
 e2e_screenshot 03-player-after-second-tap
 
-adb_e shell "while pgrep -f 'screenrecord.*e2e_notif' >/dev/null; do sleep 1; done" >/dev/null 2>&1
+adb_e shell "while pgrep -f 'screenrecord.*e2e_noti[f]' >/dev/null; do sleep 1; done" >/dev/null 2>&1
 adb_e pull /data/local/tmp/e2e_notif.mp4 "$E2E_OUT/notification-tap-second.mp4" >/dev/null || true
 
 notif_diag "PASS — notification taps land on the player; BACK still returns to the list"
