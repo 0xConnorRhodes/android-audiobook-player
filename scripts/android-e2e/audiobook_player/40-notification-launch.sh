@@ -101,6 +101,7 @@ open_notification_and_tap_title() { # — expand shade, tap the media notificati
 
 # --- install + fresh app state + book fixture ----------------------------------
 adb_e install -r "$APK" >/dev/null
+adb_e shell am force-stop "$PKG" >/dev/null
 # uiautomator dumps come back with an empty a11y tree while any animation is
 # running (Compose screens never reach uiautomator's idle state); kill scales.
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do
@@ -111,11 +112,10 @@ adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&
 adb_e shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO >/dev/null 2>&1 || true
 adb_e shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
 adb_e shell mkdir -p /sdcard/Audiobooks/TestBook
-if ! adb_e shell "[ -f /sdcard/Audiobooks/TestBook/tone.wav ]"; then
-    # 2400s: long enough that a leisurely scenario never runs the book out —
-    # a finished book stops the session and the notification goes stale.
-    [ -f /tmp/e2e_tone2400.wav ] || {
-        python3 - <<'EOF'
+# Push unconditionally (cached wav): a stale shorter tone.wav would keep the
+# old duration, and a book at its end instantly stops playback on Play.
+[ -f /tmp/e2e_tone2400.wav ] || {
+    python3 - <<'EOF'
 import wave, math, struct
 w = wave.open("/tmp/e2e_tone2400.wav", "w")
 w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
@@ -124,10 +124,11 @@ for i in range(44100 * 2400):
     frames += struct.pack("<h", int(22000 * math.sin(2 * math.pi * 440 * i / 44100)))
 w.writeframes(bytes(frames)); w.close()
 EOF
-    }
-    adb_e push /tmp/e2e_tone2400.wav /sdcard/Audiobooks/TestBook/tone.wav >/dev/null
-fi
+}
+adb_e shell rm -f /sdcard/Audiobooks/TestBook/tone.wav >/dev/null
+adb_e push /tmp/e2e_tone2400.wav /sdcard/Audiobooks/TestBook/tone.wav >/dev/null
 
+adb_e shell cmd statusbar collapse >/dev/null 2>&1 || true
 adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 6
 # onboarding: Choose audiobook folder -> Add -> Folder -> SAF: Audiobooks -> USE THIS FOLDER -> ALLOW
