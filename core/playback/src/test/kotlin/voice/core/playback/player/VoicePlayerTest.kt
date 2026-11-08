@@ -113,6 +113,7 @@ class VoicePlayerTest {
     sleepTimer = sleepTimer,
     analytics = mockk(relaxed = true),
     couchSync = mockk(relaxed = true),
+    remotePositionPrompter = mockk(relaxed = true),
     playbackActive = PlaybackActive(),
   )
 
