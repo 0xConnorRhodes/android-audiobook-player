@@ -82,12 +82,16 @@ find_node() { # TEXT — poll, print center, no tap
   return 1
 }
 
-open_notification_and_tap_title() { # — expand shade, tap the book-title node
+open_notification_and_tap_title() { # — expand shade, tap the media notification body
   adb_e shell cmd statusbar expand-notifications >/dev/null
   sleep 2
+  # The media notification's title text is the current CHAPTER name (the
+  # fixture file's chapter is "tone"), not the book name. Its action buttons
+  # (Play/Rewind/Fast forward) are separate nodes; the title node's center is
+  # the notification body = the content intent we want.
   local C
-  C=$(find_node "TestBook") || {
-    echo "e2e: FAIL — playback notification (title TestBook) not found in shade" >&2
+  C=$(find_node "tone") || {
+    echo "e2e: FAIL — playback notification (chapter title tone) not found in shade" >&2
     e2e_screenshot fail-no-notification
     exit 1
   }
@@ -108,18 +112,20 @@ adb_e shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO >/dev/null 2>&1 
 adb_e shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
 adb_e shell mkdir -p /sdcard/Audiobooks/TestBook
 if ! adb_e shell "[ -f /sdcard/Audiobooks/TestBook/tone.wav ]"; then
-    [ -f /tmp/e2e_tone300.wav ] || {
+    # 2400s: long enough that a leisurely scenario never runs the book out —
+    # a finished book stops the session and the notification goes stale.
+    [ -f /tmp/e2e_tone2400.wav ] || {
         python3 - <<'EOF'
 import wave, math, struct
-w = wave.open("/tmp/e2e_tone300.wav", "w")
+w = wave.open("/tmp/e2e_tone2400.wav", "w")
 w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
 frames = bytearray()
-for i in range(44100 * 300):
+for i in range(44100 * 2400):
     frames += struct.pack("<h", int(22000 * math.sin(2 * math.pi * 440 * i / 44100)))
 w.writeframes(bytes(frames)); w.close()
 EOF
     }
-    adb_e push /tmp/e2e_tone300.wav /sdcard/Audiobooks/TestBook/tone.wav >/dev/null
+    adb_e push /tmp/e2e_tone2400.wav /sdcard/Audiobooks/TestBook/tone.wav >/dev/null
 fi
 
 adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
@@ -143,7 +149,8 @@ e2e_wait_text "TestBook" 30 || { echo "e2e: FAIL — TestBook not in library aft
 # --- 1. open the book, start playback -------------------------------------------
 tap_text "TestBook"   # opens the playback sheet over the list
 sleep 2
-tap_text "Play / Pause"
+tap_text "Play"   # FAB desc: Play (stopped) / Pause (playing)
+sleep 2
 # playing=true flips the FAB's content-desc to Pause
 for i in $(seq 1 15); do
   [ -n "$(dump_and_find 'Pause')" ] && break
