@@ -232,7 +232,7 @@ PYEOF
 # still visible below). Measured on the kept emulator: list = (232,250,250,
 # 250,236), mid-slide = (250,185,250,235,250), player = (250,27,27,250,236).
 assert_no_detour() { # FILE LIST (glob expanded by the caller)
-  local f v n=0
+  local f v n=0 light_count=0
   for f in "$@"; do
     [ -f "$f" ] || continue
     n=$((n + 1)); [ "$n" -gt 12 ] && break
@@ -242,15 +242,22 @@ assert_no_detour() { # FILE LIST (glob expanded by the caller)
       continue  # launch transition / shade collapse flash
     fi
     if python3 -c "import sys; sys.exit(0 if min($S5,$S30,$S55,$S75,$S90) >= 200 else 1)"; then
-      echo "e2e: FAIL — $f: all-light frame — the book list was visible before the player" >&2
-      return 1
+      # One all-light frame is the white activity window of the launch itself
+      # (same as any icon launch); two means a real page — the book list —
+      # was drawn before the player.
+      light_count=$((light_count + 1))
+      if [ "$light_count" -ge 2 ]; then
+        echo "e2e: FAIL — $f: second all-light frame — the book list was visible before the player" >&2
+        return 1
+      fi
+      continue
     fi
     if python3 -c "import sys; sys.exit(0 if (100 < $S30 < 215 or 100 < $S55 < 215) and $S75 >= 200 else 1)"; then
       echo "e2e: FAIL — $f: half-lit frame — the playback sheet was captured mid-slide" >&2
       return 1
     fi
     if python3 -c "import sys; sys.exit(0 if $S30 <= 100 and $S55 <= 100 else 1)"; then
-      notif_diag "no-detour: player covers the screen at $f (strips $v)"
+      notif_diag "no-detour: player covers the screen at $f (strips $v, light frames before it: $light_count)"
       return 0
     fi
   done
