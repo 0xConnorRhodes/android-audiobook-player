@@ -505,11 +505,10 @@ class VoicePlayerTest {
   private fun Player.shouldHavePosition(
     currentMediaItemIndex: Int,
     currentPosition: Long,
-  ): Player {
+  ) {
     scope.advanceUntilIdle()
     assertEquals(expected = currentMediaItemIndex, actual = this.currentMediaItemIndex)
     assertEquals(expected = currentPosition, actual = this.currentPosition)
-    return this
   }
 
   private class FakeSleepTimer : SleepTimer {
