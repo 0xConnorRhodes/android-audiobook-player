@@ -231,10 +231,12 @@ PYEOF
 # light Material page) or a half-lit frame (dark cover at 30-55%, light list
 # still visible below). Measured on the kept emulator: list = (232,250,250,
 # 250,236), mid-slide = (250,185,250,235,250), player = (250,27,27,250,236).
-assert_no_detour() { # BURST_GLOB
-  local f v
-  for f in $(ls "$1" 2>/dev/null | head -12); do
-    v=$(strips "$f")
+assert_no_detour() { # FILE LIST (glob expanded by the caller)
+  local f v n=0
+  for f in "$@"; do
+    [ -f "$f" ] || continue
+    n=$((n + 1)); [ "$n" -gt 12 ] && break
+    v=$(strips "$f") || continue
     read -r S5 S30 S55 S75 S90 <<< "$v"
     if [ "$(python3 -c "print(1 if $S5 <= 50 else 0)")" = "1" ]; then
       continue  # launch transition / shade collapse flash
@@ -335,7 +337,7 @@ for i in $(seq 1 14); do
   adb_e exec-out screencap -p > "$E2E_OUT/cold-burst-$(printf '%02d' $i).png" 2>/dev/null
   sleep 0.25
 done
-assert_no_detour "$E2E_OUT/cold-burst-*.png" || {
+assert_no_detour "$E2E_OUT"/cold-burst-*.png || {
   e2e_screenshot fail-detour
   exit 1
 }
