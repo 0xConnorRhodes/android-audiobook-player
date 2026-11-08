@@ -221,8 +221,12 @@ interface BookPlayProvider {
     NavEntry(
       key,
       // Full-bleed sheet so the book list behind stays composed and visible
-      // while the player is dragged down to dismiss.
-      metadata = BottomSheetNav.bottomSheet(style = BottomSheetStyle(fullBleed = true)),
+      // while the player is dragged down to dismiss. Entry points that mean
+      // "show me the current book" (notification/widget tap) set openExpanded
+      // so the sheet starts expanded instead of sliding up over the list.
+      metadata = BottomSheetNav.bottomSheet(
+        style = BottomSheetStyle(fullBleed = true, openExpanded = key.openExpanded),
+      ),
     ) {
       BookPlayScreen(bookId = key.bookId)
     }

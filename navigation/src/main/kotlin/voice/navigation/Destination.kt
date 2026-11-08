@@ -10,7 +10,11 @@ import voice.core.data.BookId
 sealed interface Destination {
 
   @Serializable
-  data class Playback(val bookId: BookId) : Compose {
+  data class Playback(
+    val bookId: BookId,
+    /** Opens the playback sheet already expanded, without the slide-up. */
+    val openExpanded: Boolean = false,
+  ) : Compose {
     override val trackingName: String get() = "Playback"
   }
 

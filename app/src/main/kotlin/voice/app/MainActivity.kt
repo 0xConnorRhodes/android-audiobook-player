@@ -103,11 +103,34 @@ class MainActivity : AppCompatActivity() {
     super.onCreate(savedInstanceState)
 
     enableEdgeToEdge()
+    // A recreated activity (e.g. the notification's CLEAR_TOP intent hitting a
+    // live task) restores the saved back stack instead of using the intent's
+    // start destination. Compute the re-anchor target once so the composition
+    // can correct the restored stack before the first frame.
+    val goToBookAnchor = if (
+      savedInstanceState != null &&
+      intent.getBooleanExtra(NI_GO_TO_BOOK, false)
+    ) {
+      startDestinationProvider.goToCurrentBook()
+    } else {
+      null
+    }
     requestStoragePermissionIfNeeded()
 
     setContent {
       @Suppress("UNCHECKED_CAST")
       val backStack = rememberNavBackStack(*startDestinationProvider(intent).toTypedArray()) as MutableList<Destination.Compose>
+      // A recreated activity restores the saved back stack and ignores the
+      // launch intent, so a notification tap could otherwise land wherever
+      // the user left off (or nowhere near playback at all). When the intent
+      // asks for the current book, re-anchor the restored stack once, before
+      // the first frame renders.
+      remember {
+        if (goToBookAnchor != null && backStack != goToBookAnchor) {
+          backStack.clear()
+          backStack.addAll(goToBookAnchor)
+        }
+      }
       LaunchedEffect(backStack.last()) {
         analytics.screenView(backStack.last().trackingName)
       }
