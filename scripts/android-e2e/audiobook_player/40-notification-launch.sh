@@ -112,6 +112,10 @@ adb_e shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE >/dev/null 
 # survives pm clear, so a reused book "resumes" at the previous run's end
 # position and Play finishes instantly. A fresh book has no record to match.
 BOOK="TestBook-$$"
+# Wipe the fixture root: earlier runs' books otherwise re-import and their
+# stale list rows win the exact-match tap (their resumption position sits at
+# the end, so Play finishes instantly).
+adb_e shell rm -rf /sdcard/Audiobooks/* >/dev/null
 adb_e shell mkdir -p "/sdcard/Audiobooks/$BOOK"
 # Push unconditionally (cached wav).
 [ -f /tmp/e2e_tone2400.wav ] || {
