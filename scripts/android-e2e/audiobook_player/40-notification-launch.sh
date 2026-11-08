@@ -146,9 +146,19 @@ step "Add"   # confirm book-root mode
 sleep 8
 e2e_wait_text "TestBook" 30 || { echo "e2e: FAIL — TestBook not in library after import" >&2; exit 1; }
 
-# --- 1. open the book, start playback -------------------------------------------
+# --- 1. open the book, seek to start, start playback -----------------------------
 tap_text "TestBook"   # opens the playback sheet over the list
 sleep 2
+# The system's media-session resumption record survives pm clear, so the
+# book may "resume" at the previous run's end position — Play would then
+# finish instantly and look like a playback failure. Seek near the start.
+read SL ST SR SB <<< "$(e2e_dump | python3 -c '
+import re, sys
+bars = re.findall(r"class=\"android.widget.SeekBar\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())
+left, top, right, bot = map(int, bars[0])
+print(left, top, right, bot)')"
+adb_e shell input tap $((SL + (SR - SL) * 3 / 100)) $(((ST + SB) / 2))
+sleep 1
 tap_text "Play"   # FAB desc: Play (stopped) / Pause (playing)
 sleep 2
 # playing=true flips the FAB's content-desc to Pause
