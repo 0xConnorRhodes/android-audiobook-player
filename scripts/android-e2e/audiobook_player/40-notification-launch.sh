@@ -108,9 +108,12 @@ adb_e shell pm clear "$PKG" >/dev/null
 adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 adb_e shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO >/dev/null 2>&1 || true
 adb_e shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
-adb_e shell mkdir -p /sdcard/Audiobooks/TestBook
-# Push unconditionally (cached wav): a stale shorter tone.wav would keep the
-# old duration, and a book at its end instantly stops playback on Play.
+# Unique book directory per run: the system's media-session resumption record
+# survives pm clear, so a reused book "resumes" at the previous run's end
+# position and Play finishes instantly. A fresh book has no record to match.
+BOOK="TestBook-$$"
+adb_e shell mkdir -p "/sdcard/Audiobooks/$BOOK"
+# Push unconditionally (cached wav).
 [ -f /tmp/e2e_tone2400.wav ] || {
     python3 - <<'EOF'
 import wave, math, struct
@@ -124,8 +127,7 @@ w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
 w.writeframes(frames); w.close()
 EOF
 }
-adb_e shell rm -f /sdcard/Audiobooks/TestBook/tone.wav >/dev/null
-adb_e push /tmp/e2e_tone2400.wav /sdcard/Audiobooks/TestBook/tone.wav >/dev/null
+adb_e push /tmp/e2e_tone2400.wav "/sdcard/Audiobooks/$BOOK/tone.wav" >/dev/null
 
 adb_e shell cmd statusbar collapse >/dev/null 2>&1 || true
 adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
@@ -144,21 +146,11 @@ C=$(dump_and_find "ALLOW"); [ -n "$C" ] && adb_e shell input tap $C
 sleep 6
 step "Add"   # confirm book-root mode
 sleep 8
-e2e_wait_text "TestBook" 30 || { echo "e2e: FAIL — TestBook not in library after import" >&2; exit 1; }
+e2e_wait_text "TestBook" 30 || { echo "e2e: FAIL — book not in library after import" >&2; exit 1; }
 
-# --- 1. open the book, seek to start, start playback -----------------------------
+# --- 1. open the book, start playback -------------------------------------------
 tap_text "TestBook"   # opens the playback sheet over the list
 sleep 2
-# The system's media-session resumption record survives pm clear, so the
-# book may "resume" at the previous run's end position — Play would then
-# finish instantly and look like a playback failure. Seek near the start.
-read SL ST SR SB <<< "$(e2e_dump | python3 -c '
-import re, sys
-bars = re.findall(r"class=\"android.widget.SeekBar\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())
-left, top, right, bot = map(int, bars[0])
-print(left, top, right, bot)')"
-adb_e shell input tap $((SL + (SR - SL) * 3 / 100)) $(((ST + SB) / 2))
-sleep 1
 tap_text "Play"   # FAB desc: Play (stopped) / Pause (playing)
 sleep 2
 # playing=true flips the FAB's content-desc to Pause
