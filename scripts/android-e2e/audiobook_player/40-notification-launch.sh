@@ -223,16 +223,19 @@ w,h,px,bpp = decode(sys.argv[1])
 def lum(x, y):
     o=(y*w+x)*bpp
     return 0.299*px[o]+0.587*px[o+1]+0.114*px[o+2]
-n = dark = 0; sy = 0
+n = dark = 0; sy = 0; tot = 0
 for y in range(150, h-150, 24):
     for x in range(100, w-100, 24):
         n += 1
-        if lum(x, y) < 100:
+        l = lum(x, y)
+        tot += l
+        if l < 100:
             dark += 1
             sy += y
 frac = dark / n
 cy = (sy / dark) / h if dark else 0.0
-print(f'{frac:.3f} {cy:.3f}')
+mean = tot / n
+print(f'{frac:.3f} {cy:.3f} {mean:.0f}')
 PYEOF
 }
 
