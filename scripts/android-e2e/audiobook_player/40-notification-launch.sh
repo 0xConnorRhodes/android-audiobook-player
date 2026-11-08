@@ -72,41 +72,28 @@ tap_text() { # TEXT — poll for a node containing TEXT (up to 20s), tap it
   sleep 3
 }
 
-find_node() { # TEXT — poll, print center, no tap
-  local C="" i
-  for i in $(seq 1 10); do
-    C=$(dump_and_find "$1")
-    [ -n "$C" ] && { echo "$C"; return 0; }
-    sleep 2
-  done
-  return 1
-}
+NOTIF_TAP_X=540
+NOTIF_TAP_Y=759
 
-open_notification_and_tap_title() { # — expand shade, find the body, record, tap
+open_notification_and_tap_title() { # — expand shade, record, tap the media notification
   adb_e shell cmd statusbar expand-notifications >/dev/null
   sleep 2.5
-  # The media notification's title text is the current CHAPTER name (the
-  # fixture file's chapter is "tone"), not the book name. Its action buttons
-  # (Play/Rewind/Fast forward) are separate nodes; the title node's center is
-  # the notification body = the content intent we want.
-  # Find BEFORE starting screenrecord: the recording indicator in the status
-  # bar keeps the a11y tree busy, and uiautomator dumps fail with "could not
-  # get idle state" for as long as it churns (a long-open shade decays too —
-  # always find right after the fresh expansion).
-  local C
-  C=$(find_node "tone") || {
-    echo "e2e: FAIL — playback notification (chapter title tone) not found in shade" >&2
-    adb_e shell cmd statusbar collapse >/dev/null
-    e2e_screenshot fail-no-notification
-    exit 1
-  }
-  # Now start the recorder covering the tap → launch window. The indicator
-  # appears in the status bar (visible in the video — harmless).
+  # No uiautomator here on purpose: while a book plays, the Android 13+ media
+  # notification's progress bar ticks every second and the shade's a11y tree
+  # never reaches idle ("could not get idle state"). On this fixture AVD the
+  # playing media notification is the only notification, directly under the
+  # QS tiles at [44,506][1036,1012] — the tap lands on its body, which is the
+  # content intent we want (verified: the shade screenshot artifact).
+  e2e_screenshot shade-open
+  # Start the recorder covering the tap → launch window. Its indicator lands
+  # in the status bar (visible in the video — harmless).
   adb_e shell rm -f /data/local/tmp/e2e_notif.mp4 >/dev/null 2>&1
   adb_e shell "screenrecord --time-limit 12 /data/local/tmp/e2e_notif.mp4" </dev/null >/dev/null 2>&1 &
   sleep 1.5
-  notif_diag "notification body at $C — tapping (screenrecord covers this)"
-  adb_e shell input tap $C
+  notif_diag "tapping notification body at $NOTIF_TAP_X,$NOTIF_TAP_Y (screenrecord covers this)"
+  adb_e shell input tap $NOTIF_TAP_X $NOTIF_TAP_Y
+  sleep 1
+  adb_e shell cmd statusbar collapse >/dev/null 2>&1 || true
 }
 
 # --- install + fresh app state + book fixture ----------------------------------
