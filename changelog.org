@@ -1,3 +1,27 @@
+* Notification tap opens the current book instantly (v52)
+<2026-11-08 Sun>
+
+Tapping the playback notification recreated MainActivity with the
+niGotoBook intent, rebuilt the stack [BookOverview, Playback] and born
+the full-bleed player sheet from Hidden — so the screen showed the
+book list first and then a ~0.5s slide-up onto the player. Cold starts
+(app swiped from recents, playback still running) showed the full
+detour; warm recreations could land on the saved stack instead of the
+intent and show nothing but the list.
+
+Now the notification (and widget session-activity) entry points birth
+the player sheet already expanded: Destination.Playback carries an
+openExpanded flag plumbed through BottomSheetStyle so the M3 sheet
+starts at Expanded and show() becomes a no-op, and MainActivity
+re-anchors a restored back stack onto the current book before the
+first frame when the intent asks for it. Icon launch and in-app
+list-tap behavior are unchanged (their sheet still slides). StartDestinationProvider unit tests cover the stack; the e2e scenario
+scripts/android-e2e/audiobook_player/40-notification-launch.sh drives
+the real notification and pixel-asserts the cold-tap burst frames (no
+list frame, no mid-slide frame before the player covers the screen).
+The screenrecording and burst frames from the pre-fix build are kept in
+/tmp/android-e2e-connor/audiobook-notification-evidence/.
+
 * Empty-library setup prompt stays until a folder is picked (v51)
 <2026-11-06 Fri>
 
