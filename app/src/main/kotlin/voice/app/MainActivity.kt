@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
@@ -205,6 +206,16 @@ class MainActivity : AppCompatActivity() {
                 navEntryResolver.create(key)
               },
             )
+          }
+        }
+
+        // Direct entry starts on the player alone — the library is not in the
+        // stack, so NavDisplay has nothing to pop and would let back close the
+        // app. Reopen the library instead.
+        if (backStack.size == 1 && backStack.lastOrNull() is Destination.Playback) {
+          BackHandler {
+            backStack.clear()
+            backStack.add(Destination.BookOverview)
           }
         }
 
