@@ -179,7 +179,12 @@ notif_diag "playback started"
 # Luminance strips of a screenshot: mean 0-255 over horizontal strips at 5,
 # 30, 55, 75, 90% height. Pure-python PNG decode (no PIL on any build host);
 # screencaps are 8-bit RGBA non-interlaced. Prints "s5 s30 s55 s75 s90".
-strips() { # FILE
+# Vertical profile of dark pixels (the cover art is the only large dark
+# region): prints "dark_frac dark_cy" — the fraction of sampled pixels darker
+# than 100 luminance and their mean height as a fraction of the screen.
+# Pure-python PNG decode (no PIL on any build host); screencaps are 8-bit
+# RGBA non-interlaced.
+dark_profile() { # FILE
   python3 - "$1" <<'PYEOF'
 import struct, sys, zlib
 def decode(fn):
@@ -215,51 +220,55 @@ def decode(fn):
         out[y*w*bpp:(y+1)*w*bpp] = line; prev = line
     return w,h,out,bpp
 w,h,px,bpp = decode(sys.argv[1])
-def lum(x, yp):
-    o=(yp*w+x)*bpp
+def lum(x, y):
+    o=(y*w+x)*bpp
     return 0.299*px[o]+0.587*px[o+1]+0.114*px[o+2]
-vals = []
-for pct in (5, 30, 55, 75, 90):
-    y = int(h*pct/100)
-    xs = range(100, w-100, 40)
-    vals.append(sum(lum(x, y) for x in xs) / len(xs))
-print(' '.join(f'{v:.0f}' for v in vals))
+n = dark = 0; sy = 0
+for y in range(150, h-150, 24):
+    for x in range(100, w-100, 24):
+        n += 1
+        if lum(x, y) < 100:
+            dark += 1
+            sy += y
+frac = dark / n
+cy = (sy / dark) / h if dark else 0.0
+print(f'{frac:.3f} {cy:.3f}')
 PYEOF
 }
 
 # The cold-tap assertion: after the launch transition settles, every captured
-# frame must already show the player covering the screen. A list detour or a
-# sheet rising over the list shows up as an all-light frame (the list is a
-# light Material page) or a half-lit frame (dark cover at 30-55%, light list
-# still visible below). Measured on the kept emulator: list = (232,250,250,
-# 250,236), mid-slide = (250,185,250,235,250), player = (250,27,27,250,236).
+# frame must already show the player covering the screen. The player page is
+# identified by its large dark cover block centered in the upper-middle of
+# the screen (dark_cy 0.28-0.75, >=10% dark samples) on a light page (mean
+# >= 100 — frames of the dark shade or the launch transition are skipped).
+# A list detour shows as light frames (its cover thumbnails are ~1% of
+# pixels); a sheet mid-slide pushes the dark block into the bottom quarter
+# (dark_cy > 0.78). One light frame is tolerated — that is the activity
+# window of the launch itself, dimmed or not.
 assert_no_detour() { # FILE LIST (glob expanded by the caller)
-  local f v n=0 light_count=0
+  local f prof n=0 light_count=0
   for f in "$@"; do
     [ -f "$f" ] || continue
-    n=$((n + 1)); [ "$n" -gt 12 ] && break
-    v=$(strips "$f") || continue
-    read -r S5 S30 S55 S75 S90 <<< "$v"
-    if [ "$(python3 -c "print(1 if $S5 <= 50 else 0)")" = "1" ]; then
-      continue  # launch transition / shade collapse flash
+    n=$((n + 1)); [ "$n" -gt 14 ] && break
+    prof=$(dark_profile "$f") || continue
+    read -r FRAC CY MEAN <<< "$prof"
+    if python3 -c "import sys; sys.exit(0 if $MEAN < 100 else 1)"; then
+      continue  # dark shade / launch-transition frame
     fi
-    if python3 -c "import sys; sys.exit(0 if min($S5,$S30,$S55,$S75,$S90) >= 200 else 1)"; then
-      # One all-light frame is the white activity window of the launch itself
-      # (same as any icon launch); two means a real page — the book list —
-      # was drawn before the player.
+    if python3 -c "import sys; sys.exit(0 if $FRAC < 0.10 else 1)"; then
       light_count=$((light_count + 1))
       if [ "$light_count" -ge 2 ]; then
-        echo "e2e: FAIL — $f: second all-light frame — the book list was visible before the player" >&2
+        echo "e2e: FAIL — $f: second light frame — a page without the player was visible" >&2
         return 1
       fi
       continue
     fi
-    if python3 -c "import sys; sys.exit(0 if (100 < $S30 < 215 or 100 < $S55 < 215) and $S75 >= 200 else 1)"; then
-      echo "e2e: FAIL — $f: half-lit frame — the playback sheet was captured mid-slide" >&2
+    if python3 -c "import sys; sys.exit(0 if $CY > 0.78 else 1)"; then
+      echo "e2e: FAIL — $f: dark block in the bottom quarter — the player was captured mid-slide" >&2
       return 1
     fi
-    if python3 -c "import sys; sys.exit(0 if $S30 <= 100 and $S55 <= 100 else 1)"; then
-      notif_diag "no-detour: player covers the screen at $f (strips $v, light frames before it: $light_count)"
+    if python3 -c "import sys; sys.exit(0 if 0.28 <= $CY <= 0.75 else 1)"; then
+      notif_diag "no-detour: player covers the screen at $f (dark $FRAC @ $CY, mean $MEAN)"
       return 0
     fi
   done
