@@ -218,17 +218,23 @@ interface BookPlayProvider {
   @Provides
   @IntoSet
   fun bookPlayNavEntryProvider(): NavEntryProvider<*> = NavEntryProvider<Destination.Playback> { key ->
-    NavEntry(
-      key,
-      // Full-bleed sheet so the book list behind stays composed and visible
-      // while the player is dragged down to dismiss. Entry points that mean
-      // "show me the current book" (notification/widget tap) set openExpanded
-      // so the sheet starts expanded instead of sliding up over the list.
-      metadata = BottomSheetNav.bottomSheet(
-        style = BottomSheetStyle(fullBleed = true, openExpanded = key.openExpanded),
-      ),
-    ) {
-      BookPlayScreen(bookId = key.bookId)
+    if (key.directEntry) {
+      // Direct entry (notification/widget/relaunch while playing): render as
+      // a regular screen in the activity window. The player is then part of
+      // the first drawn frame — as a sheet it pops in a few frames after the
+      // freshly drawn library, which reads as a flicker.
+      NavEntry(key) {
+        BookPlayScreen(bookId = key.bookId)
+      }
+    } else {
+      NavEntry(
+        key,
+        // Full-bleed sheet so the book list behind stays composed and visible
+        // while the player is dragged down to dismiss.
+        metadata = BottomSheetNav.bottomSheet(style = BottomSheetStyle(fullBleed = true)),
+      ) {
+        BookPlayScreen(bookId = key.bookId)
+      }
     }
   }
 }

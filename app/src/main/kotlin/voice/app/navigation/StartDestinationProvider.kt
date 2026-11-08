@@ -28,22 +28,32 @@ class StartDestinationProvider(
       val bookId = runBlocking { currentBookStore.data.first() }
       if (bookId != null) {
         playerController.play()
-        return listOf(Destination.BookOverview, Destination.Playback(bookId))
+        return listOf(Destination.Playback(bookId, directEntry = true))
       }
     }
+
+    // Icon/launcher relaunch while a book is playing: land on the player,
+    // exactly like the notification tap.
+    if (intent.action == Intent.ACTION_MAIN && playerController.isPlaybackActive) {
+      val bookId = runBlocking { currentBookStore.data.first() }
+      if (bookId != null) {
+        return listOf(Destination.Playback(bookId, directEntry = true))
+      }
+    }
+
     return listOf(Destination.BookOverview)
   }
 
   /**
    * Stack for the "open the current book" entry points (playback notification,
-   * widget session activity). The playback sheet opens already expanded: no
-   * list detour and no slide-up, matching an icon relaunch onto an open
-   * playback screen.
+   * widget session activity, icon relaunch while playing): the player as a
+   * plain full screen, nothing behind it. The library never draws, so there
+   * is no list-then-pop-in flicker; back from the player reopens the library.
    */
   fun goToCurrentBook(): List<Destination.Compose> {
     val bookId = runBlocking { currentBookStore.data.first() }
     return if (bookId != null) {
-      listOf(Destination.BookOverview, Destination.Playback(bookId, openExpanded = true))
+      listOf(Destination.Playback(bookId, directEntry = true))
     } else {
       listOf(Destination.BookOverview)
     }

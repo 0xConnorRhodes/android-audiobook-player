@@ -85,11 +85,8 @@ private data class BottomSheetScene<T : Any>(
   override val content: @Composable (() -> Unit) = {
     val lifecycleOwner = rememberLifecycleOwner()
     val swipeDismissEnabled = remember { mutableStateOf(true) }
-    // Entry points that re-anchor onto the current book (notification/widget
-    // tap) pass openExpanded so the sheet is born expanded: show() below then
-    // animates Expanded→Expanded, i.e. no slide-up over the list.
     val sheetState = rememberBottomSheetState(
-      initialValue = if (style.openExpanded) Expanded else Hidden,
+      initialValue = Hidden,
       enabledValues = setOf(Hidden, Expanded),
       // While a screen marks swipe-dismiss unsafe (e.g. the playback sheet
       // with an open clip selection), drags spring back to the expanded

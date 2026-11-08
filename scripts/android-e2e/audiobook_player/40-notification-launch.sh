@@ -18,6 +18,8 @@
 #      COLD tap: the actual bug path. Pixel-asserts the burst frames: once
 #      the launch transition settles, the player must cover the screen
 #      immediately — no all-light list frame, no partial sheet frame.
+#   5. BACK out again, then launch from the HOME-SCREEN ICON while playing —
+#      the player must show here too (icon launch == notification launch).
 #
 # animator_duration_scale stays at 1 (Compose honors it — the M3 sheet slide
 # is invisible at 0, which would neuter the cold-path assertion); only the
@@ -356,4 +358,28 @@ e2e_screenshot 04-player-after-cold-tap
 adb_e shell "while pgrep -f 'screenrecord.*e2e_noti[f]' >/dev/null; do sleep 1; done" >/dev/null 2>&1
 adb_e pull /data/local/tmp/e2e_notif.mp4 "$E2E_OUT/notification-tap-cold.mp4" >/dev/null || true
 
-notif_diag "PASS — warm, restored and cold notification taps land on the player; BACK still returns to the list"
+# --- 7. icon relaunch while playing ----------------------------------------------
+# The other "open the app" entry point: with the activity finished and the
+# book still playing, launching from the launcher must land on the player
+# directly (same as the notification), not on the book list.
+adb_e shell input keyevent 4   # BACK: player -> list
+sleep 2
+e2e_wait_text "TestBook" 15 || { echo "e2e: FAIL — BACK from player did not show the book list (icon phase)" >&2; exit 1; }
+adb_e shell input keyevent 4   # BACK: list -> activity finishes
+sleep 3
+if ! adb_e shell dumpsys media_session 2>/dev/null | grep -q 'state=PLAYING'; then
+  echo "e2e: FAIL — playback stopped before the icon-relaunch phase" >&2
+  e2e_screenshot fail-not-playing-icon
+  exit 1
+fi
+adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+for i in $(seq 1 10); do
+  adb_e exec-out screencap -p > "$E2E_OUT/icon-burst-$(printf '%02d' $i).png" 2>/dev/null
+  sleep 0.3
+done
+e2e_wait_text "More" 30 || { echo "e2e: FAIL — icon launch while playing did not reach the player" >&2; exit 1; }
+[ -n "$(e2e_dump | grep 'class="android.widget.SeekBar"')" ] || { echo "e2e: FAIL — icon launch: no seek bar" >&2; exit 1; }
+notif_diag "icon relaunch while playing landed on the player"
+e2e_screenshot 05-player-after-icon-launch
+
+notif_diag "PASS — warm, restored, cold and icon notification launches land on the player; BACK still returns to the list"

@@ -24,6 +24,7 @@ import voice.core.data.store.AutoRewindAmountStore
 import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.SeekTimeStore
 import voice.core.logging.api.Logger
+import voice.core.playback.PlaybackActive
 import voice.core.playback.RemotePositionPrompter
 import voice.core.playback.misc.Decibel
 import voice.core.playback.misc.VolumeGain
@@ -62,6 +63,7 @@ class VoicePlayer(
   private val analytics: Analytics,
   private val couchSync: CouchSync,
   private val remotePositionPrompter: RemotePositionPrompter,
+  private val playbackActive: PlaybackActive,
 ) : ForwardingPlayer(player) {
 
   /**
@@ -105,6 +107,15 @@ class VoicePlayer(
 
   init {
     player.addListener(endOfChapterSleepTimerListener)
+    // Track real playback activity for synchronous "is a book playing"
+    // checks at app entry points (icon launch, notification tap).
+    player.addListener(
+      object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+          playbackActive.isPlaying = isPlaying
+        }
+      },
+    )
     remotePositionPrompter.responder = { seek, prompt ->
       onRemotePositionResponse(seek, prompt)
     }

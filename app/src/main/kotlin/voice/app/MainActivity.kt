@@ -193,6 +193,12 @@ class MainActivity : AppCompatActivity() {
               onBack = {
                 if (backStack.size > 1) {
                   backStack.removeLastOrNull()
+                } else if (backStack.lastOrNull() is Destination.Playback) {
+                  // Direct entry (notification/widget/relaunch while playing)
+                  // starts on the player with no library behind it; back
+                  // reopens the library instead of emptying the stack.
+                  backStack.clear()
+                  backStack.add(Destination.BookOverview)
                 }
               },
               entryProvider = { key ->

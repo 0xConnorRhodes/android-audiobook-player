@@ -12,8 +12,12 @@ sealed interface Destination {
   @Serializable
   data class Playback(
     val bookId: BookId,
-    /** Opens the playback sheet already expanded, without the slide-up. */
-    val openExpanded: Boolean = false,
+    /**
+     * Entered directly (notification, widget, relaunch while playing): the
+     * player renders as a regular full screen — first thing drawn, nothing
+     * behind it. In-app navigation keeps the sheet over the library.
+     */
+    val directEntry: Boolean = false,
   ) : Compose {
     override val trackingName: String get() = "Playback"
   }

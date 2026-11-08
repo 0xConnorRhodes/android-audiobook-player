@@ -50,7 +50,16 @@ class PlayerController(
   private val currentBookStoreId: DataStore<BookId?>,
   private val bookRepository: BookRepository,
   private val mediaItemProvider: MediaItemProvider,
+  private val playbackActive: PlaybackActive,
 ) {
+
+  /**
+   * Synchronous "is audio actually playing" for entry-point decisions made
+   * before the first frame (icon launch → player). Backed by the session
+   * side ([VoicePlayer] player callbacks) via [PlaybackActive].
+   */
+  val isPlaybackActive: Boolean
+    get() = playbackActive.isPlaying
 
   private var _controller: Deferred<MediaController> = newControllerAsync()
 

@@ -30,6 +30,7 @@ import voice.core.data.MarkData
 import voice.core.logging.api.LogWriter
 import voice.core.logging.api.Logger
 import voice.core.playback.MemoryDataStore
+import voice.core.playback.PlaybackActive
 import voice.core.playback.session.MediaItemProvider
 import voice.core.playback.session.realChapterId
 import voice.core.playback.session.search.book
@@ -112,6 +113,7 @@ class VoicePlayerTest {
     sleepTimer = sleepTimer,
     analytics = mockk(relaxed = true),
     couchSync = mockk(relaxed = true),
+    playbackActive = PlaybackActive(),
   )
 
   @Test
