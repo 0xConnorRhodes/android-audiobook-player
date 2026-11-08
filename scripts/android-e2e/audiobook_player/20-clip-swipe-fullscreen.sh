@@ -72,18 +72,40 @@ while pos < len(data):
     length, ctype = struct.unpack(">I4s", data[pos:pos+8])
     chunk = data[pos+8:pos+8+length]
     if ctype == b"IHDR":
-        w, h = struct.unpack(">II", chunk[:8])
+        w, h, _, ctype = struct.unpack(">IIBB", chunk[:10])
     elif ctype == b"IDAT":
         idat += chunk
     pos += 12 + length
 raw = zlib.decompress(idat)
-stride = w * 4 + 1  # RGBA8
+bpp = 4 if ctype == 6 else 3
+stride = w * bpp + 1
+# Unfilter every row before measuring: screencap picks SUB/UP/Paeth per row,
+# and raw filtered bytes decode to garbage (a light status bar reads ~1.5).
+prev = bytearray(w * bpp)
 total = count = 0
+p = 0
 for row in range(0, min(90, h)):
-    line = raw[row*stride+1:(row*stride)+w*4]
-    for px in range(0, len(line), 4):
+    f = raw[p]; p += 1
+    line = bytearray(raw[p:p+w*bpp]); p += w*bpp
+    if f == 1:
+        for i in range(bpp, len(line)): line[i] = (line[i]+line[i-bpp]) & 255
+    elif f == 2:
+        for i in range(len(line)): line[i] = (line[i]+prev[i]) & 255
+    elif f == 3:
+        for i in range(len(line)):
+            a = line[i-bpp] if i >= bpp else 0
+            line[i] = (line[i]+((a+prev[i])>>1)) & 255
+    elif f == 4:
+        for i in range(len(line)):
+            a = line[i-bpp] if i >= bpp else 0
+            b = prev[i]; c = prev[i-bpp] if i >= bpp else 0
+            pp = a+b-c; pa=abs(pp-a); pb=abs(pp-b); pc=abs(pp-c)
+            pr = a if (pa<=pb and pa<=pc) else (b if pb<=pc else c)
+            line[i] = (line[i]+pr) & 255
+    for px in range(0, len(line), bpp):
         total += (line[px] + line[px+1] + line[px+2]) / 3
         count += 1
+    prev = line
 print(round(total / max(count, 1), 1))
 PY
 }
