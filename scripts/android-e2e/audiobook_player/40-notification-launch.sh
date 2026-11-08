@@ -114,12 +114,14 @@ adb_e shell mkdir -p /sdcard/Audiobooks/TestBook
 [ -f /tmp/e2e_tone2400.wav ] || {
     python3 - <<'EOF'
 import wave, math, struct
+# 441 Hz at 44100 = exactly 100 samples per period: precompute one period and
+# tile it — a per-sample python loop over 2400s of audio takes minutes.
+period = [int(22000 * math.sin(2 * math.pi * i / 100)) for i in range(100)]
+n = 44100 * 2400
+frames = struct.pack("<" + "h" * 100, *period) * (n // 100)
 w = wave.open("/tmp/e2e_tone2400.wav", "w")
 w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
-frames = bytearray()
-for i in range(44100 * 2400):
-    frames += struct.pack("<h", int(22000 * math.sin(2 * math.pi * 440 * i / 44100)))
-w.writeframes(bytes(frames)); w.close()
+w.writeframes(frames); w.close()
 EOF
 }
 adb_e shell rm -f /sdcard/Audiobooks/TestBook/tone.wav >/dev/null
