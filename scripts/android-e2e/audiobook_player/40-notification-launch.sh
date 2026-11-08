@@ -82,20 +82,30 @@ find_node() { # TEXT — poll, print center, no tap
   return 1
 }
 
-open_notification_and_tap_title() { # — expand shade, tap the media notification body
+open_notification_and_tap_title() { # — expand shade, find the body, record, tap
   adb_e shell cmd statusbar expand-notifications >/dev/null
-  sleep 2
+  sleep 2.5
   # The media notification's title text is the current CHAPTER name (the
   # fixture file's chapter is "tone"), not the book name. Its action buttons
   # (Play/Rewind/Fast forward) are separate nodes; the title node's center is
   # the notification body = the content intent we want.
+  # Find BEFORE starting screenrecord: the recording indicator in the status
+  # bar keeps the a11y tree busy, and uiautomator dumps fail with "could not
+  # get idle state" for as long as it churns (a long-open shade decays too —
+  # always find right after the fresh expansion).
   local C
   C=$(find_node "tone") || {
     echo "e2e: FAIL — playback notification (chapter title tone) not found in shade" >&2
+    adb_e shell cmd statusbar collapse >/dev/null
     e2e_screenshot fail-no-notification
     exit 1
   }
-  notif_diag "notification title at $C — tapping (screenrecord covers this)"
+  # Now start the recorder covering the tap → launch window. The indicator
+  # appears in the status bar (visible in the video — harmless).
+  adb_e shell rm -f /data/local/tmp/e2e_notif.mp4 >/dev/null 2>&1
+  adb_e shell "screenrecord --time-limit 12 /data/local/tmp/e2e_notif.mp4" </dev/null >/dev/null 2>&1 &
+  sleep 1.5
+  notif_diag "notification body at $C — tapping (screenrecord covers this)"
   adb_e shell input tap $C
 }
 
@@ -164,11 +174,6 @@ notif_diag "playback started"
 adb_e shell input keyevent 3   # HOME
 sleep 2
 
-adb_e shell rm -f /data/local/tmp/e2e_notif.mp4 >/dev/null 2>&1
-adb_e shell "screenrecord --time-limit 15 /data/local/tmp/e2e_notif.mp4" </dev/null >/dev/null 2>&1 &
-REC_PID=$!
-sleep 1.5   # let the recorder spin up before the shade moves
-
 open_notification_and_tap_title
 
 # burst-capture the launch window (~4s: cold/warm activity start + sheet birth)
@@ -188,7 +193,7 @@ notif_diag "player screen shown after notification tap"
 e2e_screenshot 01-player-after-notification
 
 # let the recorder hit its time limit and pull the video
-wait $REC_PID 2>/dev/null || true
+adb_e shell "while pgrep -f 'screenrecord.*e2e_notif' >/dev/null; do sleep 1; done" >/dev/null 2>&1
 adb_e pull /data/local/tmp/e2e_notif.mp4 "$E2E_OUT/notification-tap.mp4" >/dev/null
 notif_diag "video saved: $E2E_OUT/notification-tap.mp4"
 
@@ -203,9 +208,16 @@ e2e_screenshot 02-list-after-back
 adb_e shell input keyevent 3   # HOME
 sleep 2
 open_notification_and_tap_title
+for i in $(seq 1 10); do
+  adb_e exec-out screencap -p > "$E2E_OUT/burst2-$(printf '%02d' $i).png" 2>/dev/null
+  sleep 0.35
+done
 e2e_wait_text "More" 30 || { echo "e2e: FAIL — second notification tap did not reach the player" >&2; exit 1; }
 [ -n "$(e2e_dump | grep 'class="android.widget.SeekBar"')" ] || { echo "e2e: FAIL — second tap: no seek bar" >&2; exit 1; }
 notif_diag "second notification tap reached the player (re-anchored restored stack)"
 e2e_screenshot 03-player-after-second-tap
+
+adb_e shell "while pgrep -f 'screenrecord.*e2e_notif' >/dev/null; do sleep 1; done" >/dev/null 2>&1
+adb_e pull /data/local/tmp/e2e_notif.mp4 "$E2E_OUT/notification-tap-second.mp4" >/dev/null || true
 
 notif_diag "PASS — notification taps land on the player; BACK still returns to the list"
