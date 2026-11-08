@@ -8,6 +8,7 @@ import io.mockk.verify
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import org.junit.runner.RunWith
 import voice.app.MainActivity
 import voice.core.data.BookId
 import voice.core.playback.PlayerController
