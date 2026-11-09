@@ -1,3 +1,26 @@
+* Direct entry renders the player as its own screen; icon launch joins it (v53)
+<2026-11-08 Sun>
+
+v52 still flickered: the player is a bottom sheet in its own dialog
+window, which attaches a few frames after the activity draws the
+library beneath it — on the phone that read as the book list
+(empty, then populated) before the player popped up.
+
+Direct entry (playback notification, widget, and now icon launch while
+a book is playing) no longer uses the sheet: the player renders as a
+regular full-screen scene in the activity's first drawn frame, with
+nothing behind it, so the library never appears. Back from the player
+reopens the library (back on a single-entry stack used to close the
+app; it is intercepted and seeds the library). In-app navigation from
+the list keeps the drag-down sheet as before.
+
+Icon launch is covered by a synchronous isPlaybackActive flag on
+PlayerController (fed by VoicePlayer's real player callbacks): a
+launcher relaunch while a book plays starts on the player; paused or
+idle launches keep the library. PlayerController unit tests cover the
+entry branches, and the e2e scenario grew an icon-relaunch-while-
+playing phase whose burst frames are asserted the same way.
+
 * Notification tap opens the current book instantly (v52)
 <2026-11-08 Sun>
 
