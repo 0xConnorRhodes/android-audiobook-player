@@ -155,6 +155,19 @@ class MainActivity : AppCompatActivity() {
           }
           onDispose {}
         }
+        val popOrReopenLibrary = {
+          if (backStack.size > 1) {
+            backStack.removeLastOrNull()
+          } else if (backStack.lastOrNull() is Destination.Playback) {
+            // Direct entry starts on the player alone — the library is not in
+            // the stack, so a pop would empty it (and close the app). Reopen
+            // the library instead.
+            backStack.clear()
+            backStack.add(Destination.BookOverview)
+          }
+          Unit
+        }
+
         val bottomSheetStrategy = remember { BottomSheetSceneStrategy<Destination.Compose>(fullscreenMode) }
         val dialogStrategy = remember { DialogSceneStrategy<Destination.Compose>() }
         val density = LocalDensity.current
@@ -196,19 +209,6 @@ class MainActivity : AppCompatActivity() {
               },
             )
           }
-        }
-
-        val popOrReopenLibrary = {
-          if (backStack.size > 1) {
-            backStack.removeLastOrNull()
-          } else if (backStack.lastOrNull() is Destination.Playback) {
-            // Direct entry starts on the player alone — the library is not in
-            // the stack, so a pop would empty it (and close the app). Reopen
-            // the library instead.
-            backStack.clear()
-            backStack.add(Destination.BookOverview)
-          }
-          Unit
         }
 
         LaunchedEffect(navigator) {
