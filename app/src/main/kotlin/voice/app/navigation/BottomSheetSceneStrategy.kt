@@ -85,8 +85,11 @@ private data class BottomSheetScene<T : Any>(
   override val content: @Composable (() -> Unit) = {
     val lifecycleOwner = rememberLifecycleOwner()
     val swipeDismissEnabled = remember { mutableStateOf(true) }
+    // Direct entry (notification/widget/relaunch while playing) passes
+    // openExpanded: the sheet is born Expanded over the plain window
+    // background, so M3's show() is a no-op — no slide, nothing behind it.
     val sheetState = rememberBottomSheetState(
-      initialValue = Hidden,
+      initialValue = if (style.openExpanded) Expanded else Hidden,
       enabledValues = setOf(Hidden, Expanded),
       // While a screen marks swipe-dismiss unsafe (e.g. the playback sheet
       // with an open clip selection), drags spring back to the expanded

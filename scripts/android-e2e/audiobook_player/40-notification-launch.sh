@@ -17,8 +17,9 @@
 #   4. BACK out of the app entirely (task removed, playback continues) —
 #      COLD tap: the actual bug path. Pixel-asserts the burst frames: once
 #      the launch transition settles, the player must cover the screen
-#      immediately — no all-light list frame, no partial sheet frame.
-#   5. BACK out again, then launch from the HOME-SCREEN ICON while playing —
+#      immediately — no list frame, no partial sheet frame.
+#   5. swipe-down on the direct-entry player must still dismiss to the library
+#   6. BACK out again, then launch from the HOME-SCREEN ICON while playing —
 #      the player must show here too (icon launch == notification launch).
 #
 # animator_duration_scale stays at 1 (Compose honors it — the M3 sheet slide
@@ -367,6 +368,15 @@ e2e_wait_text "More" 30 || { echo "e2e: FAIL — cold notification tap did not r
 notif_diag "cold notification tap landed directly on the player"
 e2e_screenshot 04-player-after-cold-tap
 
+# Swipe-down must still dismiss the player from the direct-entry state (it is
+# a sheet again — born expanded over the empty window background), and the
+# dismissal must reopen the library.
+adb_e shell input swipe 540 900 540 2200 350
+sleep 2
+e2e_wait_text "Current" 15 || { echo "e2e: FAIL — swipe-down on the direct-entry player did not dismiss to the library" >&2; e2e_screenshot fail-swipe-dismiss; exit 1; }
+notif_diag "swipe-down dismissed the player to the library"
+e2e_screenshot 05-library-after-swipe
+
 adb_e shell "while pgrep -f 'screenrecord.*e2e_noti[f]' >/dev/null; do sleep 1; done" >/dev/null 2>&1
 adb_e pull /data/local/tmp/e2e_notif.mp4 "$E2E_OUT/notification-tap-cold.mp4" >/dev/null || true
 
@@ -374,10 +384,8 @@ adb_e pull /data/local/tmp/e2e_notif.mp4 "$E2E_OUT/notification-tap-cold.mp4" >/
 # The other "open the app" entry point: with the activity finished and the
 # book still playing, launching from the launcher must land on the player
 # directly (same as the notification), not on the book list.
-adb_e shell input keyevent 4   # BACK: player -> list
-sleep 2
-e2e_wait_text "TestBook" 15 || { echo "e2e: FAIL — BACK from player did not show the book list (icon phase)" >&2; exit 1; }
-adb_e shell input keyevent 4   # BACK: list -> activity finishes
+# (The library is showing after the swipe dismissal in phase 6.)
+adb_e shell input keyevent 4   # BACK: library -> activity finishes
 sleep 3
 if ! adb_e shell dumpsys media_session 2>/dev/null | grep -q 'state=PLAYING'; then
   echo "e2e: FAIL — playback stopped before the icon-relaunch phase" >&2

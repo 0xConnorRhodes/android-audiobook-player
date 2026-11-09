@@ -28,7 +28,7 @@ object BottomSheetNav {
  * playback destination so the list behind stays composed and visible while
  * the sheet is dragged down.
  */
-data class BottomSheetStyle(val fullBleed: Boolean = false)
+data class BottomSheetStyle(val fullBleed: Boolean = false, val openExpanded: Boolean = false)
 
 /**
  * Provided by the bottom sheet scene while its sheet is composed. Calling it
