@@ -159,14 +159,15 @@ class MainActivity : AppCompatActivity() {
           if (backStack.size > 1) {
             backStack.removeLastOrNull()
           } else if (backStack.lastOrNull() is Destination.Playback) {
-            // Direct entry starts on the player alone — the library is not in
-            // the stack, so a pop would empty it (and close the app). Reopen
-            // the library instead.
+            // Direct entry starts on the player over its bare backdrop — the
+            // library is not in the stack, so a pop would empty it (and close
+            // the app). Reopen the library instead.
             backStack.clear()
             backStack.add(Destination.BookOverview)
-          } else if (backStack.lastOrNull() is Destination.PlaybackBackdrop) {
-            // A dismissed direct-entry player leaves its backdrop behind; the
-            // backdrop is never a page on its own — show the library.
+          }
+          // A dismissed direct-entry player leaves its backdrop behind; the
+          // backdrop is never a page on its own — show the library.
+          if (backStack.lastOrNull() is Destination.PlaybackBackdrop) {
             backStack.clear()
             backStack.add(Destination.BookOverview)
           }
