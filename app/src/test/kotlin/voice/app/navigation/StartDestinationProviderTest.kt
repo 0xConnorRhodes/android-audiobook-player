@@ -58,7 +58,7 @@ class StartDestinationProviderTest {
     playing(false)
     currentBookStore.updateData { BookId("book") }
     assertEquals(
-      listOf(Destination.Playback(BookId("book"), directEntry = true)),
+      listOf(Destination.PlaybackBackdrop, Destination.Playback(BookId("book"), directEntry = true)),
       provider(notificationIntent()),
     )
   }
@@ -83,7 +83,7 @@ class StartDestinationProviderTest {
     currentBookStore.updateData { BookId("book") }
     val intent = Intent(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
     assertEquals(
-      listOf(Destination.Playback(BookId("book"), directEntry = true)),
+      listOf(Destination.PlaybackBackdrop, Destination.Playback(BookId("book"), directEntry = true)),
       provider(intent),
     )
   }
@@ -110,7 +110,7 @@ class StartDestinationProviderTest {
     currentBookStore.updateData { BookId("book") }
     val intent = Intent().apply { action = "playCurrent" }
     assertEquals(
-      listOf(Destination.Playback(BookId("book"), directEntry = true)),
+      listOf(Destination.PlaybackBackdrop, Destination.Playback(BookId("book"), directEntry = true)),
       provider(intent),
     )
     verify { playerController.play() }

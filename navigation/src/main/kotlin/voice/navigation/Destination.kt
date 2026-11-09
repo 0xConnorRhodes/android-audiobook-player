@@ -14,12 +14,25 @@ sealed interface Destination {
     val bookId: BookId,
     /**
      * Entered directly (notification, widget, relaunch while playing): the
-     * player renders as a regular full screen — first thing drawn, nothing
-     * behind it. In-app navigation keeps the sheet over the library.
+     * player is born expanded as the only real destination — a backdrop
+     * ([PlaybackBackdrop]) sits beneath it because nav3 overlays require a
+     * non-empty base, and it is swapped for the library when the player is
+     * dismissed. In-app navigation keeps the sheet over the library.
      */
     val directEntry: Boolean = false,
   ) : Compose {
     override val trackingName: String get() = "Playback"
+  }
+
+  /**
+   * Empty backdrop beneath a directly entered [Playback]. Renders only the
+   * theme background — the library must not draw here, or it flickers before
+   * the player sheet attaches. Never visible: dismissed players swap it for
+   * [BookOverview].
+   */
+  @Serializable
+  data object PlaybackBackdrop : Compose {
+    override val trackingName: String get() = "PlaybackBackdrop"
   }
 
   @Serializable

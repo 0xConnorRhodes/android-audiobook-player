@@ -28,7 +28,7 @@ class StartDestinationProvider(
       val bookId = runBlocking { currentBookStore.data.first() }
       if (bookId != null) {
         playerController.play()
-        return listOf(Destination.Playback(bookId, directEntry = true))
+        return listOf(Destination.PlaybackBackdrop, Destination.Playback(bookId, directEntry = true))
       }
     }
 
@@ -37,7 +37,7 @@ class StartDestinationProvider(
     if (intent.action == Intent.ACTION_MAIN && playerController.isPlaybackActive) {
       val bookId = runBlocking { currentBookStore.data.first() }
       if (bookId != null) {
-        return listOf(Destination.Playback(bookId, directEntry = true))
+        return listOf(Destination.PlaybackBackdrop, Destination.Playback(bookId, directEntry = true))
       }
     }
 
@@ -53,7 +53,7 @@ class StartDestinationProvider(
   fun goToCurrentBook(): List<Destination.Compose> {
     val bookId = runBlocking { currentBookStore.data.first() }
     return if (bookId != null) {
-      listOf(Destination.Playback(bookId, directEntry = true))
+      listOf(Destination.PlaybackBackdrop, Destination.Playback(bookId, directEntry = true))
     } else {
       listOf(Destination.BookOverview)
     }

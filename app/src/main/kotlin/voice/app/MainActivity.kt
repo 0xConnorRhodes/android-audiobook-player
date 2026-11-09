@@ -164,6 +164,11 @@ class MainActivity : AppCompatActivity() {
             // the library instead.
             backStack.clear()
             backStack.add(Destination.BookOverview)
+          } else if (backStack.lastOrNull() is Destination.PlaybackBackdrop) {
+            // A dismissed direct-entry player leaves its backdrop behind; the
+            // backdrop is never a page on its own — show the library.
+            backStack.clear()
+            backStack.add(Destination.BookOverview)
           }
           Unit
         }
