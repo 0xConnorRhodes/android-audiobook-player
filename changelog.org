@@ -1,3 +1,28 @@
+* Direct entry is a born-expanded sheet over a bare backdrop; icon launch joins it (v54)
+<2026-11-08 Sun>
+
+v53's plain-screen direct entry had no flicker but also no sheet: the
+swipe-down dismiss and the X's slide-down only exist on the sheet, so
+opening from the notification locked the player into back-gesture-only
+dismissal. v54 goes back to the sheet and removes the flicker by
+removing what it flickered over: the direct-entry stack is
+[PlaybackBackdrop, Playback(directEntry)] — the backdrop renders only
+the theme background (never the library), and the playback sheet is
+born expanded over it, so the first thing on screen is the player.
+Swipe-down, the X (slide-down) and the back gesture all dismiss to the
+library: dismissing swaps the backdrop for BookOverview (also applied
+to the Navigator.GoBack command). In-app navigation from the library
+keeps the exact prior sheet behavior.
+
+Icon launch is covered by a synchronous isPlaybackActive flag on
+PlayerController (fed by VoicePlayer's real player callbacks): a
+launcher relaunch while a book plays starts on the player; paused or
+idle launches keep the library. PlayerController unit tests cover the
+entry branches; the e2e scenario swipe-dismisses the cold player and
+asserts the library reopens, and its burst frames are classified by
+the dark cover block's position (no list frames before the player,
+from any entry path).
+
 * Direct entry renders the player as its own screen; icon launch joins it (v53)
 <2026-11-08 Sun>
 
