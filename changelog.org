@@ -1,3 +1,19 @@
+* Swipe up on the mini player expands to the full player (v56)
+<2026-11-11 Tue>
+
+A vertical swipe up on the docked mini player bar now reopens the full
+player — same navigation path as the tap, so the same sheet slide-up.
+The gesture is detected in the initial pointer pass on the bar itself
+(docked outside the scroll containers, so lists never see it) and
+claims the stream only after it crosses touch slop: taps on the
+play/pause button still toggle playback, a swipe starting on the
+button expands instead of toggling, and deliberate vertical drags on
+the bar never fall through to a phantom tap. Nothing else changed:
+swipe-down dismissal, FAB hiding and the direct-to-player launches are
+as v55 shipped them. Robolectric compose tests cover the five gesture
+outcomes; the 50-mini-player e2e grew a swipe-up-reopen phase and a
+pause/resume-in-place phase with screenshots.
+
 * Mini player docks above the tab bar whenever a book is on the current-book slot (v55)
 <2026-11-11 Tue>
 
