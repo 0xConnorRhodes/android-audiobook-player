@@ -1,3 +1,30 @@
+* Mini player expand is drag-linked — the player pulls up with the finger (v57)
+<2026-11-11 Tue>
+
+The v56 swipe-up was a trigger: lift, pause, then the player animated
+up on its own. Now the expand is drag-linked, using the Podcasts
+PlayerScreen mechanics: the playback sheet is a finger-following
+overlay in the activity window whose offset is an Animatable fraction
+of screen height (0 = open, 1 = parked below) — drags snapTo it every
+frame, release settles by a positional commit rule (150dp, Podcasts'
+player-collapse distance) with the fling velocity carried into the
+settle animation. Pulling the open player down toward the mini player
+follows the finger the same way.
+
+The handoff: dragging up on the mini player bar births the sheet once
+the drag passes 24dp (the bar navigates and writes the finger position
+into a shared fraction the sheet mirrors frame by frame); the finger
+can reverse mid-drag; on release the sheet rides the rest of the way
+open or springs back down into the bar (spring, like Podcasts'
+collapse). Two handoff bugs found and fixed on the emulator: the
+commit rule compared a fraction against pixels (never fired), and the
+velocity tracker saw only coalesced-move endpoints (reported 0) — it
+now consumes the historical events. Tap on the bar still slides the
+sheet up (Podcasts' openSheet), play/pause taps still toggle without
+expanding, the clip panel's swipe-dismiss gate still springs the sheet
+back, and direct entry is born open with no motion. The X, back and
+swipe-down all close through the same animated settle.
+
 * Swipe up on the mini player expands to the full player (v56)
 <2026-11-11 Tue>
 
