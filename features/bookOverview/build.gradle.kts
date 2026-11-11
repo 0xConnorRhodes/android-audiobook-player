@@ -27,7 +27,9 @@ dependencies {
   testImplementation(libs.compose.ui.testJunit)
 
   debugImplementation(libs.compose.ui.testManifest)
+}
 
+android {
   testOptions {
     unitTests {
       isIncludeAndroidResources = true
