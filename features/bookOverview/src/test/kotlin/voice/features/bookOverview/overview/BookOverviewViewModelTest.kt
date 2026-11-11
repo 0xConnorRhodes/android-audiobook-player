@@ -174,7 +174,7 @@ class BookOverviewViewModelTest {
       assertEquals(expected = currentBook.id, actual = mini.bookId)
       assertEquals(expected = "Current", actual = mini.title)
       assertEquals(expected = currentBook.chapters.first().name, actual = mini.chapter)
-      assertEquals(expected = 1_000F / 20_000F, actual = mini.progress, delta = 0.0001F)
+      assertEquals(expected = 1_000.0 / 20_000.0, actual = mini.progress.toDouble(), absoluteTolerance = 0.0001)
       assertEquals(expected = false, actual = mini.isPlaying)
       expectNoEvents()
 
@@ -228,7 +228,7 @@ class BookOverviewViewModelTest {
       viewModel.state()
     }.test {
       assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
-      assertEquals(expected = 1_000F / 20_000F, actual = requireNotNull(awaitItem().miniPlayer).progress, delta = 0.0001F)
+      assertEquals(expected = 1_000.0 / 20_000.0, actual = requireNotNull(awaitItem().miniPlayer).progress.toDouble(), absoluteTolerance = 0.0001)
 
       livePlaybackFlow.value = LivePlaybackState(
         bookId = currentBook.id,
@@ -239,7 +239,7 @@ class BookOverviewViewModelTest {
       )
       yield()
 
-      assertEquals(expected = 6_000F / 20_000F, actual = requireNotNull(awaitItem().miniPlayer).progress, delta = 0.0001F)
+      assertEquals(expected = 6_000.0 / 20_000.0, actual = requireNotNull(awaitItem().miniPlayer).progress.toDouble(), absoluteTolerance = 0.0001)
       expectNoEvents()
     }
   }
