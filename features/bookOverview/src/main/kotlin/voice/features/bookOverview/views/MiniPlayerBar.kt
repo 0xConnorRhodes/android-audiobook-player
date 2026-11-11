@@ -1,9 +1,7 @@
 package voice.features.bookOverview.views
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,11 +16,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -31,6 +30,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import voice.features.bookOverview.overview.BookOverviewViewState
@@ -45,10 +45,11 @@ import voice.core.ui.R as UiR
  * text row showing book-level progress. Tapping anywhere on the row reopens
  * the full player; a vertical swipe UP on the row is a second way to expand
  * it (the bar is docked outside the scroll containers, so the gesture never
- * competes with list scrolling). The play/pause button keeps its own taps —
- * it only intercepts clicks, not the drag, so a swipe starting on it still
- * expands. Swiping down on the docked bar does nothing (dismissal is the
- * full player's gesture).
+ * competes with list scrolling). The swipe is detected in the initial pointer
+ * pass and only claimed after it crosses touch slop upward, so children keep
+ * their taps: the play/pause button still toggles on a tap, while a swipe
+ * starting on it expands. Swiping down on the docked bar does nothing
+ * (dismissal is the full player's gesture).
  */
 @Composable
 internal fun MiniPlayerBar(
@@ -58,9 +59,6 @@ internal fun MiniPlayerBar(
   modifier: Modifier = Modifier,
 ) {
   val expandThresholdPx = with(LocalDensity.current) { ExpandSwipeDistance.toPx() }
-  // Only read inside gesture callbacks — accumulated drag distance must not
-  // trigger recomposition.
-  val dragDistance = remember { mutableFloatStateOf(0f) }
   Surface(
     tonalElevation = 2.dp,
     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -74,16 +72,35 @@ internal fun MiniPlayerBar(
           .fillMaxWidth()
           .height(76.dp)
           .clickable(onClick = onOpenPlayer)
-          .draggable(
-            orientation = Orientation.Vertical,
-            state = rememberDraggableState { dragDistance.floatValue += it },
-            onDragStopped = {
-              if (-dragDistance.floatValue > expandThresholdPx) {
+          .pointerInput(Unit) {
+            awaitEachGesture {
+              val down = awaitPointerEvent(PointerEventPass.Initial).changes
+                .firstOrNull { it.pressed } ?: return@awaitEachGesture
+              var total = 0f
+              var claimed = false
+              val touchSlop = viewConfiguration.touchSlop
+              while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                total += change.positionChange().y
+                if (!claimed && total < -touchSlop) {
+                  // Upward intent: own the stream so children (the row's own
+                  // tap and the play/pause button) see a cancelled gesture.
+                  claimed = true
+                }
+                if (claimed) {
+                  event.changes.forEach { it.consume() }
+                } else if (abs(total) > touchSlop) {
+                  // Not an upward swipe — let children keep the gesture.
+                  break
+                }
+                if (!change.pressed) break
+              }
+              if (claimed && -total > expandThresholdPx) {
                 onOpenPlayer()
               }
-              dragDistance.floatValue = 0f
-            },
-          )
+            }
+          }
           .padding(horizontal = 12.dp),
       ) {
         val context = LocalContext.current
