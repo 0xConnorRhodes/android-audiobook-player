@@ -74,14 +74,17 @@ internal fun MiniPlayerBar(
           .clickable(onClick = onOpenPlayer)
           .pointerInput(Unit) {
             awaitEachGesture {
-              val down = awaitPointerEvent(PointerEventPass.Initial).changes
-                .firstOrNull { it.pressed } ?: return@awaitEachGesture
+              val downEvent = awaitPointerEvent(PointerEventPass.Initial)
+              println("MINIDBG down event changes=" + downEvent.changes.map { "${it.id} pressed=${it.pressed} consumed=${it.isConsumed}" })
+              val down = downEvent.changes.firstOrNull { it.pressed } ?: return@awaitEachGesture
               var total = 0f
               var claimed = false
               val touchSlop = viewConfiguration.touchSlop
               while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                val change = event.changes.firstOrNull { it.id == down.id }
+                println("MINIDBG event type=${event.type} matched=${change != null} total=$total")
+                change ?: break
                 total += change.positionChange().y
                 if (!claimed && total < -touchSlop) {
                   // Upward intent: own the stream so children (the row's own
@@ -96,6 +99,7 @@ internal fun MiniPlayerBar(
                 }
                 if (!change.pressed) break
               }
+              println("MINIDBG end claimed=$claimed total=$total threshold=$expandThresholdPx")
               if (claimed && -total > expandThresholdPx) {
                 onOpenPlayer()
               }
