@@ -104,7 +104,14 @@ internal fun MiniPlayerBar(
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 total += change.positionChange().y
-                if (claimed) tracker.addPosition(change.uptimeMillis, change.position)
+                if (claimed) {
+                  // Coalesced moves carry the intermediate events; without
+                  // them the velocity tracker sees one sample and reports 0.
+                  change.historical.forEach { h ->
+                    tracker.addPosition(h.uptimeMillis, h.position)
+                  }
+                  tracker.addPosition(change.uptimeMillis, change.position)
+                }
                 if (!claimed && abs(total) > viewConfiguration.touchSlop) {
                   claimed = true
                 }
@@ -134,7 +141,10 @@ internal fun MiniPlayerBar(
                       val mirror = launch {
                         snapshotFlow { anim.value }.collect { PlaybackOpenDrag.fraction.value = it }
                       }
-                      if (-start >= commitPx || velocity <= -flingPx) {
+                      // start is a fraction of screen height; the commit
+                      // distance is pixels — compare shown pixels to pixels.
+                      val shownPx = (1f - start) * screenH
+                      if (shownPx >= commitPx || velocity <= -flingPx) {
                         anim.animateTo(0f, tween(300, easing = FastOutSlowInEasing), initialVelocity = velocity)
                       } else {
                         anim.animateTo(1f, spring(stiffness = Spring.StiffnessMediumLow), initialVelocity = velocity)
