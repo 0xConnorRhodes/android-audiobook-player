@@ -113,6 +113,7 @@ adb_e push /tmp/e2e_tone2400.wav "/sdcard/Audiobooks/$BOOK/tone.wav" >/dev/null
 adb_e shell cmd statusbar collapse >/dev/null 2>&1 || true
 adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 6
+e2e_screenshot 00-launch
 # The SAF confirm dialog can lag several seconds behind USE THIS FOLDER on a
 # fresh AVD — poll for it instead of one-shot checks.
 allow_tap() { # — poll up to ~12s for the ALLOW dialog, tap it when it shows
