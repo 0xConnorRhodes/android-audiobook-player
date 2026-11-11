@@ -3,6 +3,7 @@ package voice.features.bookOverview.views
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -173,6 +174,7 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
         onToggleNext = onDeckViewModel::toggleNext,
       )
     },
+    onMiniPlayerClick = bookOverviewViewModel::onMiniPlayerClick,
   )
   val deleteBookViewState = deleteBookViewModel.state.value
   if (deleteBookViewState != null) {
@@ -275,6 +277,7 @@ internal fun BookOverview(
   onDeckSyncClick: (OnDeckBook) -> Unit = {},
   onDeckToggleNext: (OnDeckBook) -> Unit = {},
   onDeckContent: @Composable () -> Unit = {},
+  onMiniPlayerClick: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -314,7 +317,9 @@ internal fun BookOverview(
       )
     },
     floatingActionButton = {
-      if (pagerState.currentPage == 0 && viewState.playButtonState != null) {
+      // The mini player owns playback controls while it is docked — the FAB
+      // would be a second play/pause control on the same screen.
+      if (pagerState.currentPage == 0 && viewState.playButtonState != null && viewState.miniPlayer == null) {
         PlayButton(
           modifier = if (viewState.searchActive) Modifier.navigationBarsPadding() else Modifier,
           playing = viewState.playButtonState == BookOverviewViewState.PlayButtonState.Playing,
@@ -327,29 +332,38 @@ internal fun BookOverview(
     },
     bottomBar = {
       if (!viewState.searchActive) {
-        NavigationBar {
-          NavigationBarItem(
-            selected = pagerState.currentPage == 0,
-            onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
-            icon = {
-              Icon(
-                imageVector = VoiceIcons.ViewList,
-                contentDescription = null,
-              )
-            },
-            label = { Text(stringResource(StringsR.string.library_tab_on_phone)) },
-          )
-          NavigationBarItem(
-            selected = pagerState.currentPage == 1,
-            onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
-            icon = {
-              Icon(
-                imageVector = VoiceIcons.LibraryBooks,
-                contentDescription = null,
-              )
-            },
-            label = { Text(stringResource(StringsR.string.library_tab_on_deck)) },
-          )
+        Column {
+          viewState.miniPlayer?.let { mini ->
+            MiniPlayerBar(
+              state = mini,
+              onOpenPlayer = onMiniPlayerClick,
+              onPlayPauseClick = onPlayButtonClick,
+            )
+          }
+          NavigationBar {
+            NavigationBarItem(
+              selected = pagerState.currentPage == 0,
+              onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
+              icon = {
+                Icon(
+                  imageVector = VoiceIcons.ViewList,
+                  contentDescription = null,
+                )
+              },
+              label = { Text(stringResource(StringsR.string.library_tab_on_phone)) },
+            )
+            NavigationBarItem(
+              selected = pagerState.currentPage == 1,
+              onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
+              icon = {
+                Icon(
+                  imageVector = VoiceIcons.LibraryBooks,
+                  contentDescription = null,
+                )
+              },
+              label = { Text(stringResource(StringsR.string.library_tab_on_deck)) },
+            )
+          }
         }
       }
     },

@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+# audiobook_player: the docked mini player (Podcasts-style bar above the tab bar).
+#
+# While a book plays, the library gains a mini player docked between the
+# content and the On phone / On deck tab bar: 56dp cover, book title over the
+# current chapter, bare play/pause, 3dp progress hairline. While it is docked
+# the library play FAB is hidden (one play/pause control per screen).
+#
+#   1. import the fixture book, start playback (player sheet opens)
+#   2. swipe the player down — library returns WITH the mini player docked:
+#      exactly ONE "Pause" content-desc (mini bar; the FAB must be gone),
+#      and the chapter line ("tone", the fixture file's chapter name) present
+#   3. tapping the mini bar row (bottom-most title match) reopens the player
+#   4. dismiss again, switch to the On deck tab: mini player still docked
+#   5. unfolded form factor (2076x2152 @ 480dpi): cold icon launch while
+#      playing lands on the player (v53 must not regress), swipe down, mini
+#      player docked on both tabs; wm overrides reset at start and end
+#
+# Artifacts: screenshots land in $E2E_OUT for visual review.
+#
+# Standalone run (multi-flavor app; build :app:assembleFreeDebug first):
+#   ANDROID_SERIAL=emulator-5554 E2E_OUT=/tmp/ab-mini \
+#     AB_APK=/path/to/app-free-debug.apk \
+#     bash scripts/android-e2e/audiobook_player/50-mini-player.sh
+. "${BASH_SOURCE[0]%/*}/../lib.sh"
+PKG="${E2E_PKG:-de.ph1b.audiobook}"
+ANDROID_SERIAL="${ANDROID_SERIAL:?set to the audiobook_player AVD}"
+E2E_OUT="${E2E_OUT:?set to an artifact dir}"
+APK=${AB_APK:-${E2E_APK:-app/build/outputs/apk/free/debug/app-free-debug.apk}}
+
+mini_diag() { echo "[ab-mini] $*"; }
+
+[ -f "$APK" ] || { echo "e2e: FAIL — $APK missing (build :app:assembleFreeDebug first)" >&2; exit 1; }
+
+# Center of the node matching $1, as "x y". With $2="last", prefers the
+# BOTTOM-MOST match (the mini bar sits under the identical library card
+# text); default prefers the first (top-most) exact match.
+dump_and_find() {
+  e2e_dump | E2E_T="$1" E2E_PICK="${2:-first}" python3 -c '
+import os, re, sys
+target = os.environ["E2E_T"].lower()
+pick = os.environ.get("E2E_PICK", "first")
+exact = []
+contains = []
+for node in re.finditer(r"<node [^>]*>", sys.stdin.read()):
+    tag = node.group(0)
+    tm = re.search(r" text=\"([^\"]*)\"", tag)
+    dm = re.search(r" content-desc=\"([^\"]*)\"", tag)
+    bm = re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", tag)
+    if not bm:
+        continue
+    texts = [tm.group(1) if tm else "", dm.group(1) if dm else ""]
+    center = (int((int(bm.group(1)) + int(bm.group(3))) // 2), int((int(bm.group(2)) + int(bm.group(4))) // 2))
+    if any(t.lower() == target for t in texts):
+        exact.append(center)
+    if any(target in t.lower() for t in texts):
+        contains.append(center)
+pool = exact or contains
+if not pool:
+    print("")
+elif pick == "last":
+    print(*max(pool, key=lambda c: c[1]))
+else:
+    print(*pool[0])'
+}
+
+tap_text() { # TEXT [last] — poll for a node containing TEXT (up to 20s), tap it
+  local C="" i
+  for i in $(seq 1 10); do
+    C=$(dump_and_find "$1" "${2:-first}")
+    [ -n "$C" ] && break
+    sleep 2
+  done
+  [ -n "$C" ] || { echo "e2e: FAIL — step not found: $1" >&2; exit 1; }
+  mini_diag "tap $1 -> $C"
+  adb_e shell input tap $C
+  sleep 3
+}
+
+pause_count() { # number of content-desc="Pause" nodes (mini bar + FAB, if shown)
+  e2e_dump | grep -c 'content-desc="Pause"' || true
+}
+
+# --- install + fresh app state + book fixture ----------------------------------
+adb_e shell wm size reset >/dev/null 2>&1 || true
+adb_e shell wm density reset >/dev/null 2>&1 || true
+adb_e install -r "$APK" >/dev/null
+adb_e shell am force-stop "$PKG" >/dev/null
+for s in window_animation_scale transition_animation_scale; do
+  adb_e shell settings put global $s 0 >/dev/null
+done
+adb_e shell settings put global animator_duration_scale 1 >/dev/null
+adb_e shell pm clear "$PKG" >/dev/null
+adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb_e shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO >/dev/null 2>&1 || true
+adb_e shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
+BOOK="TestBook-$$"
+adb_e shell rm -rf /sdcard/Audiobooks/* >/dev/null
+adb_e shell mkdir -p "/sdcard/Audiobooks/$BOOK"
+[ -f /tmp/e2e_tone2400.wav ] || {
+    python3 - <<'EOF'
+import wave, math, struct
+period = [int(22000 * math.sin(2 * math.pi * i / 100)) for i in range(100)]
+n = 44100 * 2400
+frames = struct.pack("<" + "h" * 100, *period) * (n // 100)
+w = wave.open("/tmp/e2e_tone2400.wav", "w")
+w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
+w.writeframes(frames); w.close()
+EOF
+}
+adb_e push /tmp/e2e_tone2400.wav "/sdcard/Audiobooks/$BOOK/tone.wav" >/dev/null
+
+adb_e shell cmd statusbar collapse >/dev/null 2>&1 || true
+adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+sleep 6
+C=$(dump_and_find "Allow"); [ -n "$C" ] && { adb_e shell input tap $C; sleep 2; }
+step() { tap_text "$1"; sleep 1; }
+step "Choose audiobook folder"
+step "Add"
+step "Folder"    # Voice asks: single file or folder as book?
+step "Audiobooks"
+step "USE THIS FOLDER"
+C=$(dump_and_find "ALLOW"); [ -n "$C" ] && adb_e shell input tap $C
+sleep 3
+C=$(dump_and_find "ALLOW"); [ -n "$C" ] && adb_e shell input tap $C
+sleep 6
+step "Add"   # confirm book-root mode
+sleep 8
+e2e_wait_text "TestBook" 30 || { echo "e2e: FAIL — book not in library after import" >&2; exit 1; }
+
+# --- 1. open the book, start playback -------------------------------------------
+tap_text "TestBook"   # opens the playback sheet over the list
+sleep 2
+tap_text "Play"   # FAB desc: Play (stopped) / Pause (playing)
+sleep 2
+for i in $(seq 1 15); do
+  [ -n "$(dump_and_find 'Pause')" ] && break
+  sleep 2
+done
+[ -n "$(dump_and_find 'Pause')" ] || { echo "e2e: FAIL — playback never started (no Pause control)" >&2; e2e_screenshot fail-not-playing; exit 1; }
+if ! e2e_dump | grep -q 'class="android.widget.SeekBar"'; then
+  echo "e2e: FAIL — player screen lacks its seek bar" >&2
+  e2e_screenshot fail-no-seekbar
+  exit 1
+fi
+mini_diag "playback started, player sheet open"
+
+# --- 2. swipe down: library returns with the mini player docked ------------------
+adb_e shell input swipe 540 900 540 2200 350
+sleep 2
+e2e_wait_text "Current" 15 || { echo "e2e: FAIL — swipe-down did not dismiss to the library" >&2; e2e_screenshot fail-swipe-dismiss; exit 1; }
+NC=$(pause_count)
+if [ "$NC" != "1" ]; then
+  echo "e2e: FAIL — expected exactly 1 Pause control (mini player) with the FAB hidden, found $NC" >&2
+  e2e_screenshot fail-pause-count
+  exit 1
+fi
+if [ -n "$(e2e_dump | grep 'content-desc="Play"')" ]; then
+  echo "e2e: FAIL — a Play-desc node is visible while the mini player should be the only control" >&2
+  e2e_screenshot fail-play-visible
+  exit 1
+fi
+C=$(dump_and_find "tone" last)
+[ -n "$C" ] || { echo "e2e: FAIL — mini player chapter line ('tone') not on screen" >&2; e2e_screenshot fail-no-mini; exit 1; }
+mini_diag "mini player docked on On phone (1 pause control, chapter line present)"
+e2e_screenshot 01-mini-player-on-phone
+
+# --- 3. tapping the mini bar reopens the player ----------------------------------
+tap_text "tone" last   # bottom-most match = the mini bar row, not the card
+sleep 1
+e2e_wait_text "More" 15 || { echo "e2e: FAIL — mini player tap did not reopen the player" >&2; e2e_screenshot fail-reopen; exit 1; }
+if ! e2e_dump | grep -q 'class="android.widget.SeekBar"'; then
+  echo "e2e: FAIL — reopened screen lacks its seek bar" >&2
+  e2e_screenshot fail-reopen-no-seekbar
+  exit 1
+fi
+mini_diag "mini player tap reopened the full player"
+e2e_screenshot 02-player-reopened-from-mini
+
+# --- 4. On deck tab: mini player still docked ------------------------------------
+adb_e shell input swipe 540 900 540 2200 350
+sleep 2
+e2e_wait_text "Current" 15 || { echo "e2e: FAIL — second swipe-down did not dismiss to the library" >&2; e2e_screenshot fail-swipe-dismiss-2; exit 1; }
+tap_text "On deck"
+e2e_wait_text "Next" 15 || { echo "e2e: FAIL — On deck tab did not show its filter chip" >&2; e2e_screenshot fail-on-deck; exit 1; }
+NC=$(pause_count)
+[ "$NC" = "1" ] || { echo "e2e: FAIL — mini player not docked on On deck (Pause controls: $NC)" >&2; e2e_screenshot fail-on-deck-mini; exit 1; }
+mini_diag "mini player docked on On deck"
+e2e_screenshot 03-mini-player-on-deck
+
+# --- 5. unfolded form factor ------------------------------------------------------
+# Near-square window (Pixel 9 Pro Fold inner display): the activity recreates,
+# so re-enter deterministically — cold icon launch while playing lands on the
+# player (v53), then swipe down to the docked mini player.
+adb_e shell wm size 2076x2152 >/dev/null
+adb_e shell wm density 480 >/dev/null
+sleep 4
+adb_e shell am force-stop "$PKG" >/dev/null
+sleep 2
+adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+sleep 6
+e2e_wait_text "More" 30 || { echo "e2e: FAIL — unfolded icon launch while playing did not reach the player (v53 regression?)" >&2; e2e_screenshot fail-unfolded-entry; exit 1; }
+mini_diag "unfolded: icon launch while playing landed on the player (v53 ok)"
+adb_e shell input swipe 1038 900 1038 1900 350
+sleep 2
+e2e_wait_text "Current" 15 || { echo "e2e: FAIL — unfolded swipe-down did not dismiss to the library" >&2; e2e_screenshot fail-unfolded-dismiss; exit 1; }
+NC=$(pause_count)
+[ "$NC" = "1" ] || { echo "e2e: FAIL — unfolded On phone: Pause controls: $NC" >&2; e2e_screenshot fail-unfolded-mini; exit 1; }
+mini_diag "unfolded: mini player docked on On phone, FAB hidden"
+e2e_screenshot 04-unfolded-mini-player-on-phone
+tap_text "On deck"
+e2e_wait_text "Next" 15 || { echo "e2e: FAIL — unfolded On deck tab did not show" >&2; e2e_screenshot fail-unfolded-on-deck; exit 1; }
+NC=$(pause_count)
+[ "$NC" = "1" ] || { echo "e2e: FAIL — unfolded On deck: Pause controls: $NC" >&2; e2e_screenshot fail-unfolded-on-deck-mini; exit 1; }
+e2e_screenshot 05-unfolded-mini-player-on-deck
+
+adb_e shell wm size reset >/dev/null
+adb_e shell wm density reset >/dev/null
+
+mini_diag "PASS — mini player docked on both tabs with the FAB hidden; tap reopens the player; v53 icon launch intact"

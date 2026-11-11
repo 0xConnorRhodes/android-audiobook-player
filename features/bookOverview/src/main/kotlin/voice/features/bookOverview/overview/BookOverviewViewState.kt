@@ -18,6 +18,7 @@ data class BookOverviewViewState(
   val showStoragePermissionBugCard: Boolean,
   val showFolderPickerIcon: Boolean,
   val dialog: Dialog?,
+  val miniPlayer: MiniPlayer? = null,
 ) {
 
   companion object {
@@ -44,6 +45,21 @@ data class BookOverviewViewState(
     Playing,
     Paused,
   }
+
+  /**
+   * The docked mini player bar (Podcasts-style). Non-null whenever a book is
+   * loaded as the current book, playing or paused; null means the bar is
+   * hidden and the library play FAB shows instead.
+   */
+  @Immutable
+  data class MiniPlayer(
+    val bookId: BookId,
+    val title: String,
+    val chapter: String?,
+    val coverUrl: String?,
+    val progress: Float,
+    val isPlaying: Boolean,
+  )
 
   enum class Dialog {
     FolderPickerMovedToSettings,

@@ -2363,6 +2363,48 @@ object VoiceIcons {
       .build()
 
   /*
+   * Source: https://fonts.gstatic.com/render/v1/Material+Symbols+Outlined/24dp/pause.kt?var=opsz,wght,FILL,GRAD,ROND@24,400,1,0,50
+   * Generated: 2026-11-11T00:00:00Z
+   * Filled variant (FILL 1): the mini player bar draws solid play/pause
+   * glyphs, matching the miniplayer in the podcasts app.
+   */
+  val Pause: ImageVector =
+    ImageVector.Builder(
+      name = "Pause",
+      defaultWidth = 24.dp,
+      defaultHeight = 24.dp,
+      viewportWidth = 24f,
+      viewportHeight = 24f,
+    )
+      .apply {
+        path(
+          fill = SolidColor(Color.Black),
+          fillAlpha = 1f,
+          stroke = null,
+          strokeAlpha = 1f,
+          strokeLineWidth = 1f,
+          strokeLineCap = StrokeCap.Butt,
+          strokeLineJoin = StrokeJoin.Bevel,
+          strokeLineMiter = 1f,
+          pathFillType = PathFillType.NonZero,
+        ) {
+          moveTo(14f, 19f)
+          verticalLineTo(5f)
+          horizontalLineToRelative(4f)
+          verticalLineTo(19f)
+          horizontalLineTo(14f)
+          close()
+          moveTo(6f, 19f)
+          verticalLineTo(5f)
+          horizontalLineToRelative(4f)
+          verticalLineTo(19f)
+          horizontalLineTo(6f)
+          close()
+        }
+      }
+      .build()
+
+  /*
    * Source: https://fonts.gstatic.com/render/v1/Material+Symbols+Outlined/24dp/person.kt?var=opsz,wght,FILL,GRAD,ROND@24,400,0,0,50
    * Generated: 2026-06-20T11:13:08Z
    */
@@ -2435,6 +2477,41 @@ object VoiceIcons {
           moveTo(12f, 8f)
           close()
           moveToRelative(0f, 10f)
+          close()
+        }
+      }
+      .build()
+
+  /*
+   * Source: https://fonts.gstatic.com/render/v1/Material+Symbols+Outlined/24dp/play_arrow.kt?var=opsz,wght,FILL,GRAD,ROND@24,400,1,0,50
+   * Generated: 2026-11-11T00:00:00Z
+   * Filled variant (FILL 1): the mini player bar draws solid play/pause
+   * glyphs, matching the miniplayer in the podcasts app.
+   */
+  val PlayArrow: ImageVector =
+    ImageVector.Builder(
+      name = "PlayArrow",
+      defaultWidth = 24.dp,
+      defaultHeight = 24.dp,
+      viewportWidth = 24f,
+      viewportHeight = 24f,
+    )
+      .apply {
+        path(
+          fill = SolidColor(Color.Black),
+          fillAlpha = 1f,
+          stroke = null,
+          strokeAlpha = 1f,
+          strokeLineWidth = 1f,
+          strokeLineCap = StrokeCap.Butt,
+          strokeLineJoin = StrokeJoin.Bevel,
+          strokeLineMiter = 1f,
+          pathFillType = PathFillType.NonZero,
+        ) {
+          moveTo(8f, 19f)
+          verticalLineTo(5f)
+          lineToRelative(11f, 7f)
+          lineTo(8f, 19f)
           close()
         }
       }

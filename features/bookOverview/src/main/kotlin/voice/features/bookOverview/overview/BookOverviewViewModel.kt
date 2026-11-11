@@ -18,6 +18,7 @@ import androidx.core.net.toUri
 import androidx.datastore.core.DataStore
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import voice.core.common.AppInfoProvider
 import voice.core.common.DispatcherProvider
@@ -163,6 +164,7 @@ class BookOverviewViewModel(
       } else {
         BookOverviewViewState.PlayButtonState.Paused
       }.takeIf { currentBookId != null },
+      miniPlayer = miniPlayer(books, currentBookId, livePlaybackState.value, playState),
       showAddBookHint = when {
         hasStoragePermissionBug -> false
         // No folder picked yet: keep the setup prompt up until the user
@@ -267,6 +269,13 @@ class BookOverviewViewModel(
     navigator.goTo(Destination.Playback(id))
   }
 
+  fun onMiniPlayerClick() {
+    scope.launch {
+      val bookId = currentBookStoreDataStore.data.first() ?: return@launch
+      navigator.goTo(Destination.Playback(bookId))
+    }
+  }
+
   fun onBookFolderClick() {
     dialog = BookOverviewViewState.Dialog.FolderPickerMovedToSettings
   }
@@ -317,6 +326,33 @@ class BookOverviewViewModel(
 
   fun onAddBooksCardClick() {
     navigator.goTo(Destination.FolderPicker)
+  }
+
+  private fun miniPlayer(
+    books: List<Book>,
+    currentBookId: BookId?,
+    livePlaybackState: LivePlaybackState?,
+    playState: PlayStateManager.PlayState,
+  ): BookOverviewViewState.MiniPlayer? {
+    val currentBook = currentBookId?.let { id -> books.firstOrNull { it.id == id } } ?: return null
+    val live = livePlaybackState?.takeIf { it.bookId == currentBook.id }
+    // The live state overlays chapter + position so the progress hairline
+    // ticks during playback; without it (flag off / not prepared yet) the
+    // persisted book state is used.
+    val book = live?.let { currentBook.overlay(it) } ?: currentBook
+    val progress = if (book.duration > 0) {
+      (book.position.toFloat() / book.duration.toFloat()).coerceIn(0F, 1F)
+    } else {
+      0F
+    }
+    return BookOverviewViewState.MiniPlayer(
+      bookId = book.id,
+      title = book.content.name,
+      chapter = book.currentChapter.name?.takeIf { it.isNotBlank() } ?: book.content.author,
+      coverUrl = book.content.coverUrl,
+      progress = progress,
+      isPlaying = playState == PlayStateManager.PlayState.Playing,
+    )
   }
 }
 

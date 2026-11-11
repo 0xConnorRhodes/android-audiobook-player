@@ -21,6 +21,8 @@ import kotlinx.coroutines.yield
 import voice.core.common.AppInfoProvider
 import voice.core.common.DispatcherProvider
 import voice.core.data.BookId
+import voice.core.data.Chapter
+import voice.core.data.ChapterId
 import voice.core.data.GridMode
 import voice.core.data.KioskModeDemoData
 import voice.core.data.folders.AudiobookFolders
@@ -41,6 +43,7 @@ import voice.core.ui.GridCount
 import voice.features.bookOverview.book
 import voice.navigation.Destination
 import voice.navigation.Navigator
+import kotlin.uuid.Uuid
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
@@ -118,6 +121,275 @@ class BookOverviewViewModelTest {
       assertEquals(expected = currentBook.overlay(livePlaybackState).toItemViewState(), actual = initial.currentBook(currentBook.id))
       assertEquals(expected = initialOtherItem, actual = initial.currentBook(otherBook.id))
       expectNoEvents()
+    }
+  }
+
+  @Test
+  fun `mini player shows current book chapter and playing state`() = runTest {
+    val currentBook = book(name = "Current", time = 1_000)
+    val livePlaybackFlow = MutableStateFlow<LivePlaybackState?>(null)
+    val playStateManager = PlayStateManager()
+    val viewModel = BookOverviewViewModel(
+      repo = mockk<BookRepository> {
+        every { flow() } returns MutableStateFlow(listOf(currentBook))
+      },
+      audiobookFolders = audiobookFolders(),
+      mediaScanner = mockk<MediaScanTrigger> {
+        every { scannerActive } returns MutableStateFlow(false)
+        every { scan(any()) } just Runs
+      },
+      playStateManager = playStateManager,
+      playerController = mockk<PlayerController> {
+        every { livePlaybackStateFlow(currentBook.id) } returns livePlaybackFlow
+      },
+      currentBookStoreDataStore = MemoryDataStore(currentBook.id),
+      folderPickerMovedDialogShownStore = MemoryDataStore(false),
+      gridModeStore = MemoryDataStore(GridMode.LIST),
+      gridCount = mockk<GridCount> {
+        every { useGridAsDefault() } returns false
+      },
+      navigator = mockk<Navigator>(),
+      appInfoProvider = appInfoProvider(),
+      recentBookSearchDao = mockk<RecentBookSearchDao> {
+        every { recentBookSearches() } returns MutableStateFlow(emptyList())
+      },
+      search = mockk<BookSearch> {
+        coEvery { search(any()) } returns emptyList()
+      },
+      contentRepo = mockk<BookContentRepo>(),
+      deviceHasStoragePermissionBug = mockk<DeviceHasStoragePermissionBug> {
+        every { hasBug } returns MutableStateFlow(false)
+      },
+      folderPickerInSettingsFeatureFlag = MemoryFeatureFlag(false),
+      experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(true),
+      kioskModeFeatureFlag = MemoryFeatureFlag(false),
+      dispatcherProvider = dispatcherProvider,
+    )
+
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) {
+      viewModel.state()
+    }.test {
+      assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
+      val ready = awaitItem()
+      val mini = ready.miniPlayer
+      assertEquals(expected = currentBook.id, actual = mini?.bookId)
+      assertEquals(expected = "Current", actual = mini?.title)
+      assertEquals(expected = currentBook.chapters.first().name, actual = mini?.chapter)
+      assertEquals(expected = 1_000F / 20_000F, actual = mini?.progress, delta = 0.0001F)
+      assertEquals(expected = false, actual = mini?.isPlaying)
+      expectNoEvents()
+
+      playStateManager.playState = PlayStateManager.PlayState.Playing
+      assertEquals(expected = true, actual = awaitItem().miniPlayer?.isPlaying)
+    }
+  }
+
+  @Test
+  fun `mini player progress follows live playback`() = runTest {
+    val currentBook = book(name = "Current", time = 1_000)
+    val livePlaybackFlow = MutableStateFlow<LivePlaybackState?>(null)
+    val viewModel = BookOverviewViewModel(
+      repo = mockk<BookRepository> {
+        every { flow() } returns MutableStateFlow(listOf(currentBook))
+      },
+      audiobookFolders = audiobookFolders(),
+      mediaScanner = mockk<MediaScanTrigger> {
+        every { scannerActive } returns MutableStateFlow(false)
+        every { scan(any()) } just Runs
+      },
+      playStateManager = PlayStateManager(),
+      playerController = mockk<PlayerController> {
+        every { livePlaybackStateFlow(currentBook.id) } returns livePlaybackFlow
+      },
+      currentBookStoreDataStore = MemoryDataStore(currentBook.id),
+      folderPickerMovedDialogShownStore = MemoryDataStore(false),
+      gridModeStore = MemoryDataStore(GridMode.LIST),
+      gridCount = mockk<GridCount> {
+        every { useGridAsDefault() } returns false
+      },
+      navigator = mockk<Navigator>(),
+      appInfoProvider = appInfoProvider(),
+      recentBookSearchDao = mockk<RecentBookSearchDao> {
+        every { recentBookSearches() } returns MutableStateFlow(emptyList())
+      },
+      search = mockk<BookSearch> {
+        coEvery { search(any()) } returns emptyList()
+      },
+      contentRepo = mockk<BookContentRepo>(),
+      deviceHasStoragePermissionBug = mockk<DeviceHasStoragePermissionBug> {
+        every { hasBug } returns MutableStateFlow(false)
+      },
+      folderPickerInSettingsFeatureFlag = MemoryFeatureFlag(false),
+      experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(true),
+      kioskModeFeatureFlag = MemoryFeatureFlag(false),
+      dispatcherProvider = dispatcherProvider,
+    )
+
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) {
+      viewModel.state()
+    }.test {
+      assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
+      assertEquals(expected = 1_000F / 20_000F, actual = awaitItem().miniPlayer?.progress, delta = 0.0001F)
+
+      livePlaybackFlow.value = LivePlaybackState(
+        bookId = currentBook.id,
+        chapterId = currentBook.chapters.first().id,
+        positionMs = 6_000,
+        isPlaying = true,
+        playbackSpeed = 1F,
+      )
+      yield()
+
+      assertEquals(expected = 6_000F / 20_000F, actual = awaitItem().miniPlayer?.progress, delta = 0.0001F)
+      expectNoEvents()
+    }
+  }
+
+  @Test
+  fun `mini player chapter falls back to author when chapter unnamed`() = runTest {
+    val unnamed = Chapter(
+      id = ChapterId(Uuid.random().toString()),
+      name = null,
+      duration = 10_000,
+      fileLastModified = Instant.EPOCH,
+      markData = emptyList(),
+      fileSize = 0,
+    )
+    val currentBook = book(chapters = listOf(unnamed), time = 1_000, name = "Current", author = "Author")
+    val viewModel = BookOverviewViewModel(
+      repo = mockk<BookRepository> {
+        every { flow() } returns MutableStateFlow(listOf(currentBook))
+      },
+      audiobookFolders = audiobookFolders(),
+      mediaScanner = mockk<MediaScanTrigger> {
+        every { scannerActive } returns MutableStateFlow(false)
+        every { scan(any()) } just Runs
+      },
+      playStateManager = PlayStateManager(),
+      playerController = mockk(),
+      currentBookStoreDataStore = MemoryDataStore(currentBook.id),
+      folderPickerMovedDialogShownStore = MemoryDataStore(false),
+      gridModeStore = MemoryDataStore(GridMode.LIST),
+      gridCount = mockk<GridCount> {
+        every { useGridAsDefault() } returns false
+      },
+      navigator = mockk<Navigator>(),
+      appInfoProvider = appInfoProvider(),
+      recentBookSearchDao = mockk<RecentBookSearchDao> {
+        every { recentBookSearches() } returns MutableStateFlow(emptyList())
+      },
+      search = mockk<BookSearch> {
+        coEvery { search(any()) } returns emptyList()
+      },
+      contentRepo = mockk<BookContentRepo>(),
+      deviceHasStoragePermissionBug = mockk<DeviceHasStoragePermissionBug> {
+        every { hasBug } returns MutableStateFlow(false)
+      },
+      folderPickerInSettingsFeatureFlag = MemoryFeatureFlag(false),
+      experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(false),
+      kioskModeFeatureFlag = MemoryFeatureFlag(false),
+      dispatcherProvider = dispatcherProvider,
+    )
+
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) {
+      viewModel.state()
+    }.test {
+      assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
+      assertEquals(expected = "Author", actual = awaitItem().miniPlayer?.chapter)
+      expectNoEvents()
+    }
+  }
+
+  @Test
+  fun `mini player is hidden without a current book`() = runTest {
+    val otherBook = book(name = "Other", time = 2_000)
+    val viewModel = BookOverviewViewModel(
+      repo = mockk<BookRepository> {
+        every { flow() } returns MutableStateFlow(listOf(otherBook))
+      },
+      audiobookFolders = audiobookFolders(),
+      mediaScanner = mockk<MediaScanTrigger> {
+        every { scannerActive } returns MutableStateFlow(false)
+        every { scan(any()) } just Runs
+      },
+      playStateManager = PlayStateManager(),
+      playerController = mockk(),
+      currentBookStoreDataStore = MemoryDataStore(null),
+      folderPickerMovedDialogShownStore = MemoryDataStore(false),
+      gridModeStore = MemoryDataStore(GridMode.LIST),
+      gridCount = mockk<GridCount> {
+        every { useGridAsDefault() } returns false
+      },
+      navigator = mockk<Navigator>(),
+      appInfoProvider = appInfoProvider(),
+      recentBookSearchDao = mockk<RecentBookSearchDao> {
+        every { recentBookSearches() } returns MutableStateFlow(emptyList())
+      },
+      search = mockk<BookSearch> {
+        coEvery { search(any()) } returns emptyList()
+      },
+      contentRepo = mockk<BookContentRepo>(),
+      deviceHasStoragePermissionBug = mockk<DeviceHasStoragePermissionBug> {
+        every { hasBug } returns MutableStateFlow(false)
+      },
+      folderPickerInSettingsFeatureFlag = MemoryFeatureFlag(false),
+      experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(false),
+      kioskModeFeatureFlag = MemoryFeatureFlag(false),
+      dispatcherProvider = dispatcherProvider,
+    )
+
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) {
+      viewModel.state()
+    }.test {
+      assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
+      assertEquals(expected = null, actual = awaitItem().miniPlayer)
+      expectNoEvents()
+    }
+  }
+
+  @Test
+  fun `mini player click navigates to the current book`() = runTest {
+    val currentBook = book(name = "Current", time = 1_000)
+    val navigator = mockk<Navigator>(relaxed = true)
+    val viewModel = BookOverviewViewModel(
+      repo = mockk<BookRepository> {
+        every { flow() } returns MutableStateFlow(listOf(currentBook))
+      },
+      audiobookFolders = audiobookFolders(),
+      mediaScanner = mockk<MediaScanTrigger> {
+        every { scannerActive } returns MutableStateFlow(false)
+        every { scan(any()) } just Runs
+      },
+      playStateManager = PlayStateManager(),
+      playerController = mockk(),
+      currentBookStoreDataStore = MemoryDataStore(currentBook.id),
+      folderPickerMovedDialogShownStore = MemoryDataStore(false),
+      gridModeStore = MemoryDataStore(GridMode.LIST),
+      gridCount = mockk<GridCount> {
+        every { useGridAsDefault() } returns false
+      },
+      navigator = navigator,
+      appInfoProvider = appInfoProvider(),
+      recentBookSearchDao = mockk<RecentBookSearchDao> {
+        every { recentBookSearches() } returns MutableStateFlow(emptyList())
+      },
+      search = mockk<BookSearch> {
+        coEvery { search(any()) } returns emptyList()
+      },
+      contentRepo = mockk<BookContentRepo>(),
+      deviceHasStoragePermissionBug = mockk<DeviceHasStoragePermissionBug> {
+        every { hasBug } returns MutableStateFlow(false)
+      },
+      folderPickerInSettingsFeatureFlag = MemoryFeatureFlag(false),
+      experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(false),
+      kioskModeFeatureFlag = MemoryFeatureFlag(false),
+      dispatcherProvider = dispatcherProvider,
+    )
+
+    viewModel.onMiniPlayerClick()
+
+    verify(exactly = 1) {
+      navigator.goTo(Destination.Playback(currentBook.id))
     }
   }
 

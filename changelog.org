@@ -1,3 +1,25 @@
+* Mini player docks above the tab bar whenever a book is on the current-book slot (v55)
+<2026-11-11 Tue>
+
+While the current book is loaded (playing or paused), the library now
+shows a Podcasts-style mini player docked between the content and the
+On phone / On deck tab bar: 76dp row with a 56dp rounded cover, book
+title over the current chapter (author as fallback when the chapter is
+unnamed), a bare play/pause button, and a 3dp book-level progress
+hairline with no time labels — the podcasts app's NowPlayingBar minus
+the queue button, which audiobooks don't have. Tapping the bar reopens
+the full player for the current book; play/pause toggles playback
+without opening it. The bar shows on both library tabs, and the
+library play FAB hides while it is docked so the screen keeps one
+play/pause control. Direct entry is untouched: notification, widget
+and icon launches while playing still land on the full player, and
+dismissing it (swipe, X, back) returns to the library with the bar
+docked. Bar progress uses the live playback state when the
+experimental persistence flag is on and the persisted book position
+otherwise; unit tests cover the exposed state and
+scripts/android-e2e/audiobook_player/50-mini-player.sh walks both tabs
+in phone and unfolded form factors.
+
 * Direct entry is a born-expanded sheet over a bare backdrop; icon launch joins it (v54)
 <2026-11-08 Sun>
 
