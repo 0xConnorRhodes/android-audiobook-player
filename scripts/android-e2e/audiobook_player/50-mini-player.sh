@@ -278,17 +278,21 @@ adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 6
 e2e_wait_text "More" 30 || { echo "e2e: FAIL — unfolded icon launch while playing did not reach the player (v53 regression?)" >&2; e2e_screenshot fail-unfolded-entry; exit 1; }
 mini_diag "unfolded: icon launch while playing landed on the player (v53 ok)"
-# Dismiss the sheet: try a swipe anchored on the cover (a vertical swipe
-# started on the seek slider gets claimed by the slider); if the sheet is
-# still up, fall back to its close (X) affordance.
-adb_e shell input swipe 1038 700 1038 2050 400
-sleep 2
-if e2e_dump | grep -q 'content-desc="Close sheet"'; then
-  mini_diag "swipe missed on unfolded — using the sheet close button"
-  C=$(dump_and_find "Close sheet")
-  [ -n "$C" ] || { echo "e2e: FAIL — sheet still up but no close button found" >&2; e2e_screenshot fail-unfolded-dismiss; exit 1; }
-  adb_e shell input tap $C
+# Dismiss the sheet: fast fling anchored on the cover (a slow drag or a swipe
+# started on the seek slider can get claimed instead). Retry until the sheet
+# is gone — the sheet's own close node is a 1px strip, useless to tap.
+for attempt in 1 2 3; do
+  adb_e shell input swipe 1038 1000 1038 2100 200
   sleep 2
+  if ! e2e_dump | grep -q 'content-desc="Close sheet"'; then
+    break
+  fi
+  mini_diag "dismiss attempt $attempt failed — sheet still open"
+done
+if e2e_dump | grep -q 'content-desc="Close sheet"'; then
+  echo "e2e: FAIL — could not dismiss the player on the unfolded screen" >&2
+  e2e_screenshot fail-unfolded-dismiss
+  exit 1
 fi
 e2e_wait_text "On phone" 15 || { echo "e2e: FAIL — unfolded dismiss did not show the library tab bar" >&2; e2e_screenshot fail-unfolded-dismiss; exit 1; }
 # The recreated activity may restore either pager page — normalize to On phone.
