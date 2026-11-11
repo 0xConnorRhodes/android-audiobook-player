@@ -212,14 +212,29 @@ mini_diag "mini player docked on On deck"
 e2e_screenshot 03-mini-player-on-deck
 
 # --- 5. unfolded form factor ------------------------------------------------------
-# Near-square window (Pixel 9 Pro Fold inner display): the activity recreates,
-# so re-enter deterministically — cold icon launch while playing lands on the
-# player (v53), then swipe down to the docked mini player.
+# Near-square window (Pixel 9 Pro Fold inner display). Re-enter through the
+# v53 direct-entry path: BACK out of the app (force-stop would kill the
+# playback FGS and lose the precondition) — the activity finishes while the
+# book keeps playing — then icon-launch while playing must land on the
+# player. Swipe down to the docked mini player from there.
 adb_e shell wm size 2076x2152 >/dev/null
 adb_e shell wm density 480 >/dev/null
 sleep 4
-adb_e shell am force-stop "$PKG" >/dev/null
-sleep 2
+adb_e shell input keyevent 4; sleep 2   # player -> library (or library -> finish)
+adb_e shell input keyevent 4; sleep 3   # library -> finish
+if [ "$(adb_e shell dumpsys activity activities 2>/dev/null | grep -c voice.app.MainActivity)" != "0" ]; then
+  adb_e shell input keyevent 4; sleep 2
+fi
+if [ "$(adb_e shell dumpsys activity activities 2>/dev/null | grep -c voice.app.MainActivity)" != "0" ]; then
+  echo "e2e: FAIL — activity did not finish; unfolded icon launch would not be cold" >&2
+  e2e_screenshot fail-unfolded-still-alive
+  exit 1
+fi
+if ! adb_e shell dumpsys media_session 2>/dev/null | grep -q 'state=PLAYING'; then
+  echo "e2e: FAIL — playback stopped before the unfolded icon-relaunch phase" >&2
+  e2e_screenshot fail-unfolded-not-playing
+  exit 1
+fi
 adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 6
 e2e_wait_text "More" 30 || { echo "e2e: FAIL — unfolded icon launch while playing did not reach the player (v53 regression?)" >&2; e2e_screenshot fail-unfolded-entry; exit 1; }
