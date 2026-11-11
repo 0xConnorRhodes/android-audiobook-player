@@ -98,7 +98,7 @@ class MiniPlayerBarTest {
     // Swipe starting on the button, with travel beyond the node (a Robolectric
     // density-1 swipeUp on a 48dp node is too short for the 40dp threshold).
     rule.onNodeWithContentDescription("Pause").performTouchInput {
-      down(centerBottom)
+      down(center)
       moveBy(Offset(0f, -height * 3f))
       up()
     }
