@@ -113,20 +113,43 @@ adb_e push /tmp/e2e_tone2400.wav "/sdcard/Audiobooks/$BOOK/tone.wav" >/dev/null
 adb_e shell cmd statusbar collapse >/dev/null 2>&1 || true
 adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 6
+# The SAF confirm dialog can lag several seconds behind USE THIS FOLDER on a
+# fresh AVD — poll for it instead of one-shot checks.
+allow_tap() { # — poll up to ~12s for the ALLOW dialog, tap it when it shows
+  local C="" i
+  for i in $(seq 1 6); do
+    C=$(dump_and_find "ALLOW")
+    [ -n "$C" ] && break
+    sleep 2
+  done
+  if [ -n "$C" ]; then
+    mini_diag "ALLOW -> $C"
+    adb_e shell input tap $C
+    sleep 2
+  else
+    mini_diag "no ALLOW dialog found (maybe already granted)"
+  fi
+}
 C=$(dump_and_find "Allow"); [ -n "$C" ] && { adb_e shell input tap $C; sleep 2; }
 step() { tap_text "$1"; sleep 1; }
 step "Choose audiobook folder"
+e2e_screenshot 00-onboarding-folder-picker
 step "Add"
 step "Folder"    # Voice asks: single file or folder as book?
 step "Audiobooks"
 step "USE THIS FOLDER"
-C=$(dump_and_find "ALLOW"); [ -n "$C" ] && adb_e shell input tap $C
-sleep 3
-C=$(dump_and_find "ALLOW"); [ -n "$C" ] && adb_e shell input tap $C
-sleep 6
+allow_tap
+allow_tap
 step "Add"   # confirm book-root mode
+e2e_screenshot 01-onboarding-added
 sleep 8
-e2e_wait_text "TestBook" 30 || { echo "e2e: FAIL — book not in library after import" >&2; exit 1; }
+# First scan on a fresh AVD can be slow — poll for the book row.
+FOUND=""
+for i in $(seq 1 30); do
+  e2e_dump | grep -q "TestBook" && { FOUND=1; break; }
+  sleep 2
+done
+[ -n "$FOUND" ] || { echo "e2e: FAIL — book not in library after import" >&2; e2e_dump >&2; e2e_screenshot fail-no-book; exit 1; }
 
 # --- 1. open the book, start playback -------------------------------------------
 tap_text "TestBook"   # opens the playback sheet over the list
