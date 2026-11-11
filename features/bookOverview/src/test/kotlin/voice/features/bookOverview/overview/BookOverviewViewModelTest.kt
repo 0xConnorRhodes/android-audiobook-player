@@ -170,17 +170,16 @@ class BookOverviewViewModelTest {
       viewModel.state()
     }.test {
       assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
-      val ready = awaitItem()
-      val mini = ready.miniPlayer
-      assertEquals(expected = currentBook.id, actual = mini?.bookId)
-      assertEquals(expected = "Current", actual = mini?.title)
-      assertEquals(expected = currentBook.chapters.first().name, actual = mini?.chapter)
-      assertEquals(expected = 1_000F / 20_000F, actual = mini?.progress, delta = 0.0001F)
-      assertEquals(expected = false, actual = mini?.isPlaying)
+      val mini = requireNotNull(awaitItem().miniPlayer)
+      assertEquals(expected = currentBook.id, actual = mini.bookId)
+      assertEquals(expected = "Current", actual = mini.title)
+      assertEquals(expected = currentBook.chapters.first().name, actual = mini.chapter)
+      assertEquals(expected = 1_000F / 20_000F, actual = mini.progress, delta = 0.0001F)
+      assertEquals(expected = false, actual = mini.isPlaying)
       expectNoEvents()
 
       playStateManager.playState = PlayStateManager.PlayState.Playing
-      assertEquals(expected = true, actual = awaitItem().miniPlayer?.isPlaying)
+      assertEquals(expected = true, actual = requireNotNull(awaitItem().miniPlayer).isPlaying)
     }
   }
 
@@ -229,7 +228,7 @@ class BookOverviewViewModelTest {
       viewModel.state()
     }.test {
       assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
-      assertEquals(expected = 1_000F / 20_000F, actual = awaitItem().miniPlayer?.progress, delta = 0.0001F)
+      assertEquals(expected = 1_000F / 20_000F, actual = requireNotNull(awaitItem().miniPlayer).progress, delta = 0.0001F)
 
       livePlaybackFlow.value = LivePlaybackState(
         bookId = currentBook.id,
@@ -240,7 +239,7 @@ class BookOverviewViewModelTest {
       )
       yield()
 
-      assertEquals(expected = 6_000F / 20_000F, actual = awaitItem().miniPlayer?.progress, delta = 0.0001F)
+      assertEquals(expected = 6_000F / 20_000F, actual = requireNotNull(awaitItem().miniPlayer).progress, delta = 0.0001F)
       expectNoEvents()
     }
   }
@@ -251,7 +250,7 @@ class BookOverviewViewModelTest {
       id = ChapterId(Uuid.random().toString()),
       name = null,
       duration = 10_000,
-      fileLastModified = Instant.EPOCH,
+      fileLastModified = java.time.Instant.EPOCH,
       markData = emptyList(),
       fileSize = 0,
     )
@@ -295,7 +294,7 @@ class BookOverviewViewModelTest {
       viewModel.state()
     }.test {
       assertEquals(expected = BookOverviewViewState.Loading, actual = awaitItem())
-      assertEquals(expected = "Author", actual = awaitItem().miniPlayer?.chapter)
+      assertEquals(expected = "Author", actual = requireNotNull(awaitItem().miniPlayer).chapter)
       expectNoEvents()
     }
   }
