@@ -251,7 +251,10 @@ if ! e2e_dump | grep -q 'text="Current"'; then
   adb_e shell input tap $C
   sleep 2
 fi
-e2e_wait_text "Current" 15 || { echo "e2e: FAIL — unfolded dismiss did not show the library" >&2; e2e_screenshot fail-unfolded-dismiss; exit 1; }
+e2e_wait_text "On phone" 15 || { echo "e2e: FAIL — unfolded dismiss did not show the library tab bar" >&2; e2e_screenshot fail-unfolded-dismiss; exit 1; }
+# The recreated activity may restore either pager page — normalize to On phone.
+tap_text "On phone"
+e2e_wait_text "Current" 15 || { echo "e2e: FAIL — On phone tab did not show Current" >&2; e2e_screenshot fail-unfolded-current; exit 1; }
 NC=$(pause_count)
 [ "$NC" = "1" ] || { echo "e2e: FAIL — unfolded On phone: Pause controls: $NC" >&2; e2e_screenshot fail-unfolded-mini; exit 1; }
 mini_diag "unfolded: mini player docked on On phone, FAB hidden"
