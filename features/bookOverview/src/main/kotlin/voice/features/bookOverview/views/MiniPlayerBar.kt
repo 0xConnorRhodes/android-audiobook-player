@@ -1,25 +1,31 @@
 package voice.features.bookOverview.views
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShapeimport androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,7 +42,12 @@ import voice.core.ui.R as UiR
  * On phone / On deck tab bar: cover art, book title over the current chapter,
  * a bare play/pause button, and a hairline progress bar directly under the
  * text row showing book-level progress. Tapping anywhere on the row reopens
- * the full player; the play/pause button toggles playback without opening it.
+ * the full player; a vertical swipe UP on the row is a second way to expand
+ * it (the bar is docked outside the scroll containers, so the gesture never
+ * competes with list scrolling). The play/pause button keeps its own taps —
+ * it only intercepts clicks, not the drag, so a swipe starting on it still
+ * expands. Swiping down on the docked bar does nothing (dismissal is the
+ * full player's gesture).
  */
 @Composable
 internal fun MiniPlayerBar(
@@ -45,6 +56,10 @@ internal fun MiniPlayerBar(
   onPlayPauseClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val expandThresholdPx = with(LocalDensity.current) { ExpandSwipeDistance.toPx() }
+  // Only read inside gesture callbacks — accumulated drag distance must not
+  // trigger recomposition.
+  val dragDistance = remember { mutableFloatStateOf(0f) }
   Surface(
     tonalElevation = 2.dp,
     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -54,9 +69,20 @@ internal fun MiniPlayerBar(
       Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+          .testTag("mini_player")
           .fillMaxWidth()
           .height(76.dp)
           .clickable(onClick = onOpenPlayer)
+          .draggable(
+            orientation = Orientation.Vertical,
+            state = rememberDraggableState { dragDistance.floatValue += it },
+            onDragStopped = {
+              if (-dragDistance.floatValue > expandThresholdPx) {
+                onOpenPlayer()
+              }
+              dragDistance.floatValue = 0f
+            },
+          )
           .padding(horizontal = 12.dp),
       ) {
         val context = LocalContext.current
@@ -116,3 +142,6 @@ internal fun MiniPlayerBar(
     }
   }
 }
+
+/** Minimum upward displacement (dp) for a drag on the bar to expand the player. */
+private val ExpandSwipeDistance = 40.dp

@@ -201,6 +201,44 @@ fi
 mini_diag "mini player tap reopened the full player"
 e2e_screenshot 02-player-reopened-from-mini
 
+# --- 3b. swipe UP on the bar is a second way to expand ---------------------------
+adb_e shell input swipe 540 900 540 2200 350
+sleep 2
+e2e_wait_text "On phone" 15 || { echo "e2e: FAIL — second dismiss did not show the library" >&2; e2e_screenshot fail-dismiss-3b; exit 1; }
+C=$(dump_and_find "tone" last)
+[ -n "$C" ] || { echo "e2e: FAIL — mini player not docked before the swipe-up phase" >&2; e2e_screenshot fail-no-mini-3b; exit 1; }
+read -r MX MY <<< "$C"
+adb_e shell input swipe $MX $MY $MX $((MY - 700)) 300
+sleep 2
+e2e_wait_text "More" 15 || { echo "e2e: FAIL — swipe up on the mini player did not reopen the player" >&2; e2e_screenshot fail-swipe-up; exit 1; }
+if ! e2e_dump | grep -q 'class="android.widget.SeekBar"'; then
+  echo "e2e: FAIL — swipe-up reopened screen lacks its seek bar" >&2
+  e2e_screenshot fail-swipe-up-no-seekbar
+  exit 1
+fi
+mini_diag "mini player swipe up reopened the full player"
+e2e_screenshot 02b-player-reopened-from-swipe-up
+
+# --- 3c. the bar's play/pause button stays a tap, and pausing keeps the bar ------
+adb_e shell input swipe 540 900 540 2200 350
+sleep 2
+e2e_wait_text "On phone" 15 || { echo "e2e: FAIL — third dismiss did not show the library" >&2; e2e_screenshot fail-dismiss-3c; exit 1; }
+NC=$(pause_count)
+[ "$NC" = "1" ] || { echo "e2e: FAIL — expected 1 Pause control before the tap phase, found $NC" >&2; e2e_screenshot fail-pause-3c; exit 1; }
+tap_text "Pause"   # the bar's button only — the FAB is hidden, so this is unique
+sleep 1
+NC=$(pause_count)
+[ "$NC" = "0" ] || { echo "e2e: FAIL — Pause control still visible after tapping it ($NC)" >&2; e2e_screenshot fail-pause-tap; exit 1; }
+PLAY=$(e2e_dump | grep -c 'content-desc="Play"' || true)
+[ "$PLAY" = "1" ] || { echo "e2e: FAIL — expected the bar's button to flip to Play, found $PLAY" >&2; e2e_screenshot fail-play-state; exit 1; }
+mini_diag "bar pause button pauses playback in place (bar stays docked, FAB hidden)"
+e2e_screenshot 02c-mini-paused
+tap_text "Play"   # resume
+sleep 1
+NC=$(pause_count)
+[ "$NC" = "1" ] || { echo "e2e: FAIL — playback did not resume from the bar button (Pause controls: $NC)" >&2; e2e_screenshot fail-resume; exit 1; }
+mini_diag "bar play button resumes playback"
+
 # --- 4. On deck tab: mini player still docked ------------------------------------
 adb_e shell input swipe 540 900 540 2200 350
 sleep 2

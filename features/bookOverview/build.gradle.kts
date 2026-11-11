@@ -24,4 +24,13 @@ dependencies {
 
   testImplementation(libs.bundles.testing.jvm)
   testImplementation(libs.molecule)
+  testImplementation(libs.compose.ui.testJunit)
+
+  debugImplementation(libs.compose.ui.testManifest)
+
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+    }
+  }
 }
