@@ -46,10 +46,10 @@ import voice.core.ui.R as UiR
  * the full player; a vertical swipe UP on the row is a second way to expand
  * it (the bar is docked outside the scroll containers, so the gesture never
  * competes with list scrolling). The swipe is detected in the initial pointer
- * pass and only claimed after it crosses touch slop upward, so children keep
- * their taps: the play/pause button still toggles on a tap, while a swipe
- * starting on it expands. Swiping down on the docked bar does nothing
- * (dismissal is the full player's gesture).
+ * pass and claimed once it crosses touch slop, so children keep their taps:
+ * the play/pause button still toggles on a tap, and a swipe starting on it
+ * expands. Deliberate vertical drags never fall through to the row's tap
+ * (no phantom open); only an upward drag past the threshold expands.
  */
 @Composable
 internal fun MiniPlayerBar(
@@ -83,21 +83,19 @@ internal fun MiniPlayerBar(
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 total += change.positionChange().y
-                if (!claimed && total < -touchSlop) {
-                  // Upward intent: own the stream so children (the row's own
-                  // tap and the play/pause button) see a cancelled gesture.
+                if (!claimed && abs(total) > touchSlop) {
+                  // Deliberate vertical drag on the bar: own the stream so
+                  // children (the row's tap and the play/pause button) see a
+                  // cancelled gesture instead of a phantom tap on release.
                   claimed = true
                 }
                 if (claimed) {
                   event.changes.forEach { it.consume() }
-                } else if (abs(total) > touchSlop) {
-                  // Not an upward swipe — let children keep the gesture.
-                  break
+                  if (!change.pressed && -total > expandThresholdPx) {
+                    onOpenPlayer()
+                  }
                 }
                 if (!change.pressed) break
-              }
-              if (claimed && -total > expandThresholdPx) {
-                onOpenPlayer()
               }
             }
           }
