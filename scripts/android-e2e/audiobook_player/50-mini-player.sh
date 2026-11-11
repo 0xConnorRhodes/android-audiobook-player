@@ -240,14 +240,14 @@ sleep 6
 e2e_wait_text "More" 30 || { echo "e2e: FAIL — unfolded icon launch while playing did not reach the player (v53 regression?)" >&2; e2e_screenshot fail-unfolded-entry; exit 1; }
 mini_diag "unfolded: icon launch while playing landed on the player (v53 ok)"
 # Dismiss the sheet: try a swipe anchored on the cover (a vertical swipe
-# started on the seek slider gets claimed by the slider); fall back to the
-# sheet's own close (X) affordance.
+# started on the seek slider gets claimed by the slider); if the sheet is
+# still up, fall back to its close (X) affordance.
 adb_e shell input swipe 1038 700 1038 2050 400
 sleep 2
-if ! e2e_dump | grep -q 'text="Current"'; then
+if e2e_dump | grep -q 'content-desc="Close sheet"'; then
   mini_diag "swipe missed on unfolded — using the sheet close button"
   C=$(dump_and_find "Close sheet")
-  [ -n "$C" ] || { echo "e2e: FAIL — no dismiss path on unfolded player" >&2; e2e_screenshot fail-unfolded-dismiss; exit 1; }
+  [ -n "$C" ] || { echo "e2e: FAIL — sheet still up but no close button found" >&2; e2e_screenshot fail-unfolded-dismiss; exit 1; }
   adb_e shell input tap $C
   sleep 2
 fi
