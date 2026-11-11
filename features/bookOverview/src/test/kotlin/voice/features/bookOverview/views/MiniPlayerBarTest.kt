@@ -1,7 +1,7 @@
 package voice.features.bookOverview.views
 
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -9,13 +9,17 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import voice.core.data.BookId
 import voice.features.bookOverview.overview.BookOverviewViewState
+import voice.navigation.PlaybackOpenDrag
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -33,8 +37,18 @@ class MiniPlayerBarTest {
     isPlaying = true,
   )
 
+  @Before
+  fun resetDrag() {
+    PlaybackOpenDrag.fraction.value = null
+  }
+
+  @After
+  fun clearDrag() {
+    PlaybackOpenDrag.fraction.value = null
+  }
+
   @Test
-  fun swipeUpExpands() {
+  fun swipeUpExpandsAndHandsOffToTheSheet() {
     var expanded = false
     rule.setContent {
       MiniPlayerBar(state, onOpenPlayer = { expanded = true }, onPlayPauseClick = {})
@@ -44,6 +58,9 @@ class MiniPlayerBarTest {
 
     rule.waitForIdle()
     assertTrue(expanded)
+    // The bar settles the shared fraction (open on commit) and hands
+    // ownership back to the sheet scene by clearing it.
+    assertNull(PlaybackOpenDrag.fraction.value)
   }
 
   @Test
@@ -57,6 +74,26 @@ class MiniPlayerBarTest {
 
     rule.waitForIdle()
     assertTrue(expanded)
+    assertNull(PlaybackOpenDrag.fraction.value)
+  }
+
+  @Test
+  fun smallUpDragStaysInTheBar() {
+    var expanded = false
+    rule.setContent {
+      MiniPlayerBar(state, onOpenPlayer = { expanded = true }, onPlayPauseClick = {})
+    }
+
+    // Past touch slop but below the birth distance: nothing happens at all.
+    rule.onNodeWithTag("mini_player").performTouchInput {
+      down(center)
+      moveBy(Offset(0f, -18f))
+      up()
+    }
+
+    rule.waitForIdle()
+    assertFalse(expanded)
+    assertNull(PlaybackOpenDrag.fraction.value)
   }
 
   @Test
@@ -70,6 +107,7 @@ class MiniPlayerBarTest {
 
     rule.waitForIdle()
     assertFalse(expanded)
+    assertNull(PlaybackOpenDrag.fraction.value)
   }
 
   @Test
@@ -85,6 +123,7 @@ class MiniPlayerBarTest {
     rule.waitForIdle()
     assertFalse(expanded)
     assertEquals(1, playPauseToggles)
+    assertNull(PlaybackOpenDrag.fraction.value)
   }
 
   @Test
@@ -96,7 +135,7 @@ class MiniPlayerBarTest {
     }
 
     // Swipe starting on the button, with travel beyond the node (a Robolectric
-    // density-1 swipeUp on a 48dp node is too short for the 40dp threshold).
+    // density-1 swipeUp on a 48dp node is too short for the commit distance).
     rule.onNodeWithContentDescription("Pause").performTouchInput {
       down(center)
       moveBy(Offset(0f, -height * 3f))
@@ -106,5 +145,6 @@ class MiniPlayerBarTest {
     rule.waitForIdle()
     assertTrue(expanded)
     assertEquals(0, playPauseToggles)
+    assertNull(PlaybackOpenDrag.fraction.value)
   }
 }

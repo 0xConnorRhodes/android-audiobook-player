@@ -208,16 +208,29 @@ e2e_wait_text "On phone" 15 || { echo "e2e: FAIL — second dismiss did not show
 C=$(dump_and_find "tone" last)
 [ -n "$C" ] || { echo "e2e: FAIL — mini player not docked before the swipe-up phase" >&2; e2e_screenshot fail-no-mini-3b; exit 1; }
 read -r MX MY <<< "$C"
-adb_e shell input swipe $MX $MY $MX $((MY - 700)) 300
-sleep 2
+# Slow drag up: the playback sheet must track the finger (no pause-then-
+# animate). Screenrecord covers the whole gesture; a mid-drag screenshot
+# captures the partially-expanded sheet over the live library.
+adb_e shell rm -f /data/local/tmp/e2e_swipeup.mp4 >/dev/null 2>&1
+adb_e shell "screenrecord --time-limit 8 /data/local/tmp/e2e_swipeup.mp4" </dev/null >/dev/null 2>&1 &
+sleep 1
+adb_e shell input swipe $MX $MY $MX $((MY - 700)) 450 &
+SWPID=$!
+sleep 0.25
+adb_e exec-out screencap -p > "$E2E_OUT/02b1-mid-drag-partial.png"
+wait $SWPID
+sleep 1.5
 e2e_wait_text "More" 15 || { echo "e2e: FAIL — swipe up on the mini player did not reopen the player" >&2; e2e_screenshot fail-swipe-up; exit 1; }
 if ! e2e_dump | grep -q 'class="android.widget.SeekBar"'; then
   echo "e2e: FAIL — swipe-up reopened screen lacks its seek bar" >&2
   e2e_screenshot fail-swipe-up-no-seekbar
   exit 1
 fi
-mini_diag "mini player swipe up reopened the full player"
+mini_diag "mini player swipe up reopened the full player (drag-linked)"
 e2e_screenshot 02b-player-reopened-from-swipe-up
+adb_e shell "while pgrep -f 'screenrecord.*e2e_swipeu[f]' >/dev/null; do sleep 1; done" >/dev/null 2>&1
+adb_e pull /data/local/tmp/e2e_swipeup.mp4 "$E2E_OUT/mini-player-swipe-up.mp4" >/dev/null 2>&1 || true
+mini_diag "drag screenrecord saved: $E2E_OUT/mini-player-swipe-up.mp4"
 
 # --- 3c. the bar's play/pause button stays a tap, and pausing keeps the bar ------
 adb_e shell input swipe 540 900 540 2200 350

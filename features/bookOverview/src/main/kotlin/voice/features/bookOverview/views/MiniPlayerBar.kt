@@ -1,5 +1,10 @@
 package voice.features.bookOverview.views
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Column
@@ -16,13 +21,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -33,8 +43,10 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import kotlinx.coroutines.launch
 import voice.features.bookOverview.overview.BookOverviewViewState
 import voice.core.ui.icons.VoiceIcons
+import voice.navigation.PlaybackOpenDrag
 import voice.core.strings.R as StringsR
 import voice.core.ui.R as UiR
 
@@ -43,13 +55,15 @@ import voice.core.ui.R as UiR
  * On phone / On deck tab bar: cover art, book title over the current chapter,
  * a bare play/pause button, and a hairline progress bar directly under the
  * text row showing book-level progress. Tapping anywhere on the row reopens
- * the full player; a vertical swipe UP on the row is a second way to expand
- * it (the bar is docked outside the scroll containers, so the gesture never
- * competes with list scrolling). The swipe is detected in the initial pointer
- * pass and claimed once it crosses touch slop, so children keep their taps:
- * the play/pause button still toggles on a tap, and a swipe starting on it
- * expands. Deliberate vertical drags never fall through to the row's tap
- * (no phantom open); only an upward drag past the threshold expands.
+ * the full player. A vertical swipe UP on the row is the Podcasts
+ * mini-player pull: the drag births the playback sheet at the finger's
+ * position and the player tracks the finger continuously — the finger can
+ * reverse mid-drag — and on release the sheet settles open or back down
+ * into the bar by drag distance and fling velocity. The bar is docked
+ * outside the scroll containers, so the gesture never competes with list
+ * scrolling. The play/pause button keeps its own taps (the drag claims the
+ * stream in the initial pointer pass only after touch slop, so a tap never
+ * triggers the expand).
  */
 @Composable
 internal fun MiniPlayerBar(
@@ -58,7 +72,13 @@ internal fun MiniPlayerBar(
   onPlayPauseClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val expandThresholdPx = with(LocalDensity.current) { ExpandSwipeDistance.toPx() }
+  val density = LocalDensity.current
+  val screenH = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+  val commitPx = with(density) { ExpandSwipeDistance.toPx() }
+  val birthPx = with(density) { BirthDragDistance.toPx() }
+  val flingPx = with(density) { ExpandFlingVelocity.toPx() }
+  val scope = rememberCoroutineScope()
+  val tracker = remember { VelocityTracker() }
   Surface(
     tonalElevation = 2.dp,
     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -78,24 +98,53 @@ internal fun MiniPlayerBar(
                 .firstOrNull { it.pressed } ?: return@awaitEachGesture
               var total = 0f
               var claimed = false
-              val touchSlop = viewConfiguration.touchSlop
+              var driving = false
+              tracker.resetTracking()
               while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 total += change.positionChange().y
-                if (!claimed && abs(total) > touchSlop) {
-                  // Deliberate vertical drag on the bar: own the stream so
-                  // children (the row's tap and the play/pause button) see a
-                  // cancelled gesture instead of a phantom tap on release.
+                if (claimed) tracker.addPosition(change.uptimeMillis, change.position)
+                if (!claimed && abs(total) > viewConfiguration.touchSlop) {
                   claimed = true
                 }
                 if (claimed) {
                   event.changes.forEach { it.consume() }
-                  if (!change.pressed && -total > expandThresholdPx) {
+                  // Birth the playback sheet once the drag shows real
+                  // upward intent; from then on the sheet tracks the finger
+                  // through the shared fraction (the sheet scene mirrors it).
+                  if (!driving && -total >= birthPx) {
+                    driving = true
+                    PlaybackOpenDrag.fraction.value = (1f + total / screenH).coerceIn(0f, 1f)
                     onOpenPlayer()
+                  } else if (driving) {
+                    PlaybackOpenDrag.fraction.value = (1f + total / screenH).coerceIn(0f, 1f)
                   }
                 }
-                if (!change.pressed) break
+                if (!change.pressed) {
+                  if (driving) {
+                    // Settle by drag distance and fling velocity: past the
+                    // commit distance (or a fast upward fling) the sheet
+                    // rides the rest of the way open; otherwise it slides
+                    // back down into the bar (spring, like Podcasts).
+                    val velocity = tracker.calculateVelocity().y
+                    val start = PlaybackOpenDrag.fraction.value ?: 1f
+                    scope.launch {
+                      val anim = Animatable(start)
+                      val mirror = launch {
+                        snapshotFlow { anim.value }.collect { PlaybackOpenDrag.fraction.value = it }
+                      }
+                      if (-start >= commitPx || velocity <= -flingPx) {
+                        anim.animateTo(0f, tween(300, easing = FastOutSlowInEasing), initialVelocity = velocity)
+                      } else {
+                        anim.animateTo(1f, spring(stiffness = Spring.StiffnessMediumLow), initialVelocity = velocity)
+                      }
+                      mirror.cancel()
+                      PlaybackOpenDrag.fraction.value = null
+                    }
+                  }
+                  break
+                }
               }
             }
           }
@@ -159,5 +208,11 @@ internal fun MiniPlayerBar(
   }
 }
 
-/** Minimum upward displacement (dp) for a drag on the bar to expand the player. */
+/** Upward drag distance (dp) at which the playback sheet is birthed to follow the finger. */
+private val BirthDragDistance = 24.dp
+
+/** Shown-sheet distance (dp) at which a released expand drag settles open. */
 private val ExpandSwipeDistance = 40.dp
+
+/** Upward fling velocity (dp/s) that settles a released expand drag open regardless of distance. */
+private val ExpandFlingVelocity = 500.dp
