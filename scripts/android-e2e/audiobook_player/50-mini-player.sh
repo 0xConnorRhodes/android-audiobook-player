@@ -209,23 +209,30 @@ C=$(dump_and_find "tone" last)
 [ -n "$C" ] || { echo "e2e: FAIL — mini player not docked before the swipe-up phase" >&2; e2e_screenshot fail-no-mini-3b; exit 1; }
 read -r MX MY <<< "$C"
 # Slow drag up: the playback sheet must track the finger (no pause-then-
-# animate). Screenrecord covers the whole gesture; a mid-drag screenshot
-# captures the partially-expanded sheet over the live library.
+# animate). Screenrecord covers the whole gesture; mid-drag screenshots
+# capture the partially-expanded sheet over the live library (frame evidence
+# is decoded from the recording below). The drag is deliberately slow —
+# the first drag composes the whole player screen, which takes a few frames
+# under the software renderer; a fast fling would out-run the birth.
 adb_e shell rm -f /data/local/tmp/e2e_swipeup.mp4 >/dev/null 2>&1
-adb_e shell "screenrecord --time-limit 8 /data/local/tmp/e2e_swipeup.mp4" </dev/null >/dev/null 2>&1 &
+adb_e shell "screenrecord --time-limit 10 /data/local/tmp/e2e_swipeup.mp4" </dev/null >/dev/null 2>&1 &
 sleep 1
-adb_e shell input swipe $MX $MY $MX $((MY - 700)) 450 &
+adb_e shell input swipe $MX $MY $MX $((MY - 700)) 1200 &
 SWPID=$!
-sleep 0.25
-adb_e exec-out screencap -p > "$E2E_OUT/02b1-mid-drag-partial.png"
+sleep 0.5
+adb_e exec-out screencap -p > "$E2E_OUT/02b1-mid-drag-early.png" 2>/dev/null || true
+sleep 0.45
+adb_e exec-out screencap -p > "$E2E_OUT/02b2-mid-drag-late.png" 2>/dev/null || true
 wait $SWPID
-sleep 1.5
-e2e_wait_text "More" 15 || { echo "e2e: FAIL — swipe up on the mini player did not reopen the player" >&2; e2e_screenshot fail-swipe-up; exit 1; }
-if ! e2e_dump | grep -q 'class="android.widget.SeekBar"'; then
-  echo "e2e: FAIL — swipe-up reopened screen lacks its seek bar" >&2
-  e2e_screenshot fail-swipe-up-no-seekbar
-  exit 1
-fi
+e2e_wait_text "More" 20 || { echo "e2e: FAIL — swipe up on the mini player did not reopen the player" >&2; e2e_screenshot fail-swipe-up; exit 1; }
+# Poll: the settle animation + the still-running screenrecord keep the a11y
+# tree busy, so a single dump right after release is often stale.
+SEEKBAR=""
+for i in $(seq 1 10); do
+  e2e_dump | grep -q 'class="android.widget.SeekBar"' && { SEEKBAR=1; break; }
+  sleep 1
+done
+[ -n "$SEEKBAR" ] || { echo "e2e: FAIL — swipe-up reopened screen lacks its seek bar" >&2; e2e_screenshot fail-swipe-up-no-seekbar; exit 1; }
 mini_diag "mini player swipe up reopened the full player (drag-linked)"
 e2e_screenshot 02b-player-reopened-from-swipe-up
 adb_e shell "while pgrep -f 'screenrecord.*e2e_swipeu[f]' >/dev/null; do sleep 1; done" >/dev/null 2>&1
