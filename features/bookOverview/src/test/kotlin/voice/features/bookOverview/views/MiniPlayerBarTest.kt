@@ -1,6 +1,7 @@
 package voice.features.bookOverview.views
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -94,7 +95,13 @@ class MiniPlayerBarTest {
       MiniPlayerBar(state, onOpenPlayer = { expanded = true }, onPlayPauseClick = { playPauseToggles++ })
     }
 
-    rule.onNodeWithContentDescription("Pause").performTouchInput { swipeUp() }
+    // Swipe starting on the button, with travel beyond the node (a Robolectric
+    // density-1 swipeUp on a 48dp node is too short for the 40dp threshold).
+    rule.onNodeWithContentDescription("Pause").performTouchInput {
+      down(centerBottom)
+      moveBy(Offset(0f, -height * 3f))
+      up()
+    }
 
     rule.waitForIdle()
     assertTrue(expanded)
