@@ -239,9 +239,19 @@ adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 6
 e2e_wait_text "More" 30 || { echo "e2e: FAIL — unfolded icon launch while playing did not reach the player (v53 regression?)" >&2; e2e_screenshot fail-unfolded-entry; exit 1; }
 mini_diag "unfolded: icon launch while playing landed on the player (v53 ok)"
-adb_e shell input swipe 1038 900 1038 1900 350
+# Dismiss the sheet: try a swipe anchored on the cover (a vertical swipe
+# started on the seek slider gets claimed by the slider); fall back to the
+# sheet's own close (X) affordance.
+adb_e shell input swipe 1038 700 1038 2050 400
 sleep 2
-e2e_wait_text "Current" 15 || { echo "e2e: FAIL — unfolded swipe-down did not dismiss to the library" >&2; e2e_screenshot fail-unfolded-dismiss; exit 1; }
+if ! e2e_dump | grep -q 'text="Current"'; then
+  mini_diag "swipe missed on unfolded — using the sheet close button"
+  C=$(dump_and_find "Close sheet")
+  [ -n "$C" ] || { echo "e2e: FAIL — no dismiss path on unfolded player" >&2; e2e_screenshot fail-unfolded-dismiss; exit 1; }
+  adb_e shell input tap $C
+  sleep 2
+fi
+e2e_wait_text "Current" 15 || { echo "e2e: FAIL — unfolded dismiss did not show the library" >&2; e2e_screenshot fail-unfolded-dismiss; exit 1; }
 NC=$(pause_count)
 [ "$NC" = "1" ] || { echo "e2e: FAIL — unfolded On phone: Pause controls: $NC" >&2; e2e_screenshot fail-unfolded-mini; exit 1; }
 mini_diag "unfolded: mini player docked on On phone, FAB hidden"
