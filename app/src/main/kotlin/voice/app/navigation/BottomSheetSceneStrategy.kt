@@ -385,7 +385,6 @@ internal fun FingerFollowSheet(
           // the local accumulator, so the decision never sees a stale
           // fraction (v57 read the sheet's lagging snapTo state, which
           // inflated the effective drag distance past 150dp).
-          println("FFDBG settle applied=$applied commitPx=$commitPx gate=${swipeDismissEnabled.value}")
           val draggedDown = applied >= commitPx
           if (draggedDown && swipeDismissEnabled.value) {
             scope.launch {
