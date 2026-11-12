@@ -65,9 +65,14 @@ internal fun SwipeDownDismissDialog(
     },
     text = {
       Column {
-        SwipeDownDismissOptions.forEach { distanceDp ->
+        SwipeDownDismissOptions.forEachIndexed { index, distanceDp ->
+          val labelRes = when (index) {
+            0 -> StringsR.string.settings_swipe_down_dismiss_option_most
+            SwipeDownDismissOptions.size - 1 -> StringsR.string.settings_swipe_down_dismiss_option_least
+            else -> StringsR.string.settings_swipe_down_dismiss_option
+          }
           SelectionDialogItem(
-            text = stringResource(StringsR.string.settings_swipe_down_dismiss_option, distanceDp),
+            text = stringResource(labelRes, distanceDp),
             selected = distanceDp == temporarySelection,
             onClick = {
               temporarySelection = distanceDp
