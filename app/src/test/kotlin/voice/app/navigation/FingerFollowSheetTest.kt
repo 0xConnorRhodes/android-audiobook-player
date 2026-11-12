@@ -67,9 +67,7 @@ class FingerFollowSheetTest {
       moveBy(Offset(0f, 400f))
       up()
     }
-    rule.waitForIdle()
-
-    assertEquals(1, backCount.value)
+    rule.waitUntil(5_000) { backCount.value == 1 }
   }
 
   @Test
@@ -123,8 +121,9 @@ class FingerFollowSheetTest {
       moveBy(Offset(0f, 60f))
       up()
     }
-    rule.waitForIdle()
-    assertEquals(1, backCount.value)
+    // The settle animation + the queued scope launches need the test
+    // scheduler to run; poll instead of a single idle check.
+    rule.waitUntil(5_000) { backCount.value == 1 }
   }
 
   @Test
@@ -138,8 +137,7 @@ class FingerFollowSheetTest {
       moveBy(Offset(0f, 200f))
       up()
     }
-    rule.waitForIdle()
-    assertEquals(1, backCount.value)
+    rule.waitUntil(5_000) { backCount.value == 1 }
   }
 
   @Test
