@@ -105,9 +105,10 @@ class FingerFollowSheetTest {
   fun configuredDistanceShrinksTheCommitDistance() {
     val backCount = setContent(dismissDistanceDp = 50)
 
-    // Robolectric density is 1: 40px is under a 50dp commit distance, 60px
-    // is over it. The sheet must use the configured distance, not the
-    // 150dp default.
+    // Robolectric density is 1: with the vertical touch slop (~21px) eaten
+    // by the detector, 40px of travel applies ~19px (under a 50dp commit)
+    // and 100px applies ~79px (over it). The sheet must use the configured
+    // distance, not the 150dp default.
     rule.onRoot().performTouchInput {
       down(center)
       moveBy(Offset(0f, 40f))
@@ -118,7 +119,7 @@ class FingerFollowSheetTest {
 
     rule.onRoot().performTouchInput {
       down(center)
-      moveBy(Offset(0f, 60f))
+      moveBy(Offset(0f, 100f))
       up()
     }
     // The settle animation + the queued scope launches need the test
