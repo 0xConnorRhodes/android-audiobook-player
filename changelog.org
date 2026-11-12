@@ -1,3 +1,20 @@
+* Swipe-down dismiss distance is configurable in Settings (v59)
+<2026-11-11 Tue>
+
+The player-collapse commit distance is no longer a fixed 150dp:
+Preferences gains a "Swipe down to dismiss player" row with 50/100/
+150/200dp options (labels show the dp value; 50 marked most sensitive,
+200 least), default 150dp so nothing changes until it's touched. The
+value persists in a DataStore Int (playerDismissSwipeDistance) and
+reaches the playback sheet through MainActivity, taking effect on the
+next swipe with no restart. Everything else about the gesture is
+unchanged: positional commit at release, drag-linked movement,
+spring-back, the swipe-up expand (its own 40dp rule), tap/play-pause
+behaviour. FingerFollowSheetTest pins the configured-distance decision
+(a drag just under the configured distance springs back, just over it
+collapses), and 50-mini-player sets 50dp in Settings and shows a ~75dp
+drag that springs back at 150dp now collapses.
+
 * Collapse drag copies the Podcasts app's settle rule exactly (v58)
 <2026-11-11 Tue>
 
