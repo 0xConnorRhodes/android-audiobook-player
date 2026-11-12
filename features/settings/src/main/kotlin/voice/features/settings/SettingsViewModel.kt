@@ -24,6 +24,7 @@ import voice.core.data.store.AnalyticsConsentStore
 import voice.core.data.store.AutoRewindAmountStore
 import voice.core.data.store.DeveloperMenuUnlockedStore
 import voice.core.data.store.GridModeStore
+import voice.core.data.store.PlayerDismissSwipeDistanceStore
 import voice.core.data.store.SeekTimeStore
 import voice.core.data.store.SleepTimerPreferenceStore
 import voice.core.data.store.ThemeColorSchemeStore
@@ -54,6 +55,8 @@ class SettingsViewModel(
   private val appInfoProvider: AppInfoProvider,
   @GridModeStore
   private val gridModeStore: DataStore<GridMode>,
+  @PlayerDismissSwipeDistanceStore
+  private val playerDismissSwipeDistanceStore: DataStore<Int>,
   @SleepTimerPreferenceStore
   private val sleepTimerPreferenceStore: DataStore<SleepTimerPreference>,
   @AnalyticsConsentStore
@@ -80,6 +83,8 @@ class SettingsViewModel(
     val themeColorScheme by remember { themeColorSchemeStore.data }.collectAsState(initial = ThemeColorScheme.VoiceBlue)
     val autoRewindAmount by remember { autoRewindAmountStore.data }.collectAsState(initial = 0)
     val seekTime by remember { seekTimeStore.data }.collectAsState(initial = 0)
+    val swipeDownDismissDp by remember { playerDismissSwipeDistanceStore.data }
+      .collectAsState(initial = 150)
     val gridMode by remember { gridModeStore.data }.collectAsState(initial = GridMode.GRID)
     val autoSleepTimer by remember { sleepTimerPreferenceStore.data }.collectAsState(
       initial = SleepTimerPreference.Default,
@@ -98,6 +103,7 @@ class SettingsViewModel(
       themeColorScheme = themeColorScheme,
       showThemeColorSchemePref = showThemeColorSchemePref,
       seekTimeInSeconds = seekTime,
+      swipeDownDismissDp = swipeDownDismissDp,
       autoRewindInSeconds = autoRewindAmount,
       dialog = dialog.value,
       appVersion = appInfoProvider.versionName,
@@ -168,8 +174,18 @@ class SettingsViewModel(
     }
   }
 
+  override fun swipeDownDismissChanged(distanceDp: Int) {
+    mainScope.launch {
+      playerDismissSwipeDistanceStore.updateData { distanceDp }
+    }
+  }
+
   override fun onSeekAmountRowClick() {
     dialog.value = SettingsViewState.Dialog.SeekTime
+  }
+
+  override fun onSwipeDownDismissRowClick() {
+    dialog.value = SettingsViewState.Dialog.SwipeDownDismiss
   }
 
   override fun autoRewindAmountChang(seconds: Int) {

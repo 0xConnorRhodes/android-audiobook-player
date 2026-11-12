@@ -12,7 +12,9 @@ interface SettingsListener {
   fun setThemeColorScheme(themeColorScheme: ThemeColorScheme)
   fun toggleGrid()
   fun seekAmountChanged(seconds: Int)
+  fun swipeDownDismissChanged(distanceDp: Int)
   fun onSeekAmountRowClick()
+  fun onSwipeDownDismissRowClick()
   fun autoRewindAmountChang(seconds: Int)
   fun onAutoRewindRowClick()
   fun dismissDialog()
@@ -42,7 +44,9 @@ interface SettingsListener {
       override fun setThemeColorScheme(themeColorScheme: ThemeColorScheme) {}
       override fun toggleGrid() {}
       override fun seekAmountChanged(seconds: Int) {}
+      override fun swipeDownDismissChanged(distanceDp: Int) {}
       override fun onSeekAmountRowClick() {}
+      override fun onSwipeDownDismissRowClick() {}
       override fun autoRewindAmountChang(seconds: Int) {}
       override fun onAutoRewindRowClick() {}
       override fun dismissDialog() {}

@@ -11,6 +11,7 @@ data class SettingsViewState(
   val showThemeColorSchemePref: Boolean,
   val seekTimeInSeconds: Int,
   val autoRewindInSeconds: Int,
+  val swipeDownDismissDp: Int,
   val appVersion: String,
   val dialog: Dialog?,
   val useGrid: Boolean,
@@ -28,6 +29,7 @@ data class SettingsViewState(
     SeekTime,
     Theme,
     ColorScheme,
+    SwipeDownDismiss,
   }
 
   companion object {
@@ -38,6 +40,7 @@ data class SettingsViewState(
         showThemeColorSchemePref = true,
         seekTimeInSeconds = 42,
         autoRewindInSeconds = 12,
+        swipeDownDismissDp = 150,
         dialog = null,
         appVersion = "1.2.3",
         useGrid = true,

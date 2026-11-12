@@ -155,7 +155,7 @@ private fun SelectionRow(
 }
 
 @Composable
-private fun SelectionDialogItem(
+internal fun SelectionDialogItem(
   text: String,
   selected: Boolean,
   supportingText: String? = null,

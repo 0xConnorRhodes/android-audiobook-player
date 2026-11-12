@@ -36,13 +36,17 @@ class FingerFollowSheetTest {
 
   private val dismiss = mutableStateOf(true)
 
-  private fun setContent(onBack: () -> Unit = {}): MutableState<Int> {
+  private fun setContent(
+    dismissDistanceDp: Int = 150,
+    onBack: () -> Unit = {},
+  ): MutableState<Int> {
     val backCount = mutableStateOf(0)
     rule.setContent {
       val fraction = remember { Animatable(0f) }
       FingerFollowSheet(
         fraction = fraction,
         openExpanded = false,
+        swipeDownDismissDp = dismissDistanceDp,
         swipeDismissEnabled = dismiss,
         onBack = { backCount.value++; onBack() },
       ) {
@@ -97,6 +101,45 @@ class FingerFollowSheetTest {
 
     // Clip-panel protection: even a full commit-distance drag springs back.
     assertEquals(0, backCount.value)
+  }
+
+  @Test
+  fun configuredDistanceShrinksTheCommitDistance() {
+    val backCount = setContent(dismissDistanceDp = 50)
+
+    // Robolectric density is 1: 40px is under a 50dp commit distance, 60px
+    // is over it. The sheet must use the configured distance, not the
+    // 150dp default.
+    rule.onRoot().performTouchInput {
+      down(center)
+      moveBy(Offset(0f, 40f))
+      up()
+    }
+    rule.waitForIdle()
+    assertEquals(0, backCount.value)
+
+    rule.onRoot().performTouchInput {
+      down(center)
+      moveBy(Offset(0f, 60f))
+      up()
+    }
+    rule.waitForIdle()
+    assertEquals(1, backCount.value)
+  }
+
+  @Test
+  fun defaultDistanceIs150dp() {
+    val backCount = setContent()
+
+    // 200px: past 150dp at density 1, so the default commit distance (not
+    // a smaller one) is in force.
+    rule.onRoot().performTouchInput {
+      down(center)
+      moveBy(Offset(0f, 200f))
+      up()
+    }
+    rule.waitForIdle()
+    assertEquals(1, backCount.value)
   }
 
   @Test

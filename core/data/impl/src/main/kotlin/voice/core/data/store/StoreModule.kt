@@ -91,6 +91,18 @@ public interface StoreModule {
 
   @Provides
   @SingleIn(AppScope::class)
+  @PlayerDismissSwipeDistanceStore
+  private fun playerDismissSwipeDistance(
+    factory: VoiceDataStoreFactory,
+  ): DataStore<Int> {
+    return factory.int(
+      fileName = "playerDismissSwipeDistance",
+      defaultValue = 150,
+    )
+  }
+
+  @Provides
+  @SingleIn(AppScope::class)
   @SeekTimeStore
   private fun seekTime(
     factory: VoiceDataStoreFactory,

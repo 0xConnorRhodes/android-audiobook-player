@@ -170,6 +170,12 @@ private fun Settings(
       }
 
       item {
+        SwipeDownDismissRow(viewState.swipeDownDismissDp) {
+          listener.onSwipeDownDismissRowClick()
+        }
+      }
+
+      item {
         AutoRewindRow(viewState.autoRewindInSeconds) {
           listener.onAutoRewindRowClick()
         }
@@ -292,6 +298,13 @@ private fun Dialog(
       SeekAmountDialog(
         currentSeconds = viewState.seekTimeInSeconds,
         onSecondsConfirm = listener::seekAmountChanged,
+        onDismiss = listener::dismissDialog,
+      )
+    }
+    SettingsViewState.Dialog.SwipeDownDismiss -> {
+      SwipeDownDismissDialog(
+        currentDistanceDp = viewState.swipeDownDismissDp,
+        onDistanceConfirm = listener::swipeDownDismissChanged,
         onDismiss = listener::dismissDialog,
       )
     }

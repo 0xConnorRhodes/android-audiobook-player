@@ -49,3 +49,6 @@ public annotation class FeatureFlagOverridesStore
 
 @Qualifier
 public annotation class NextTagsStore
+
+@Qualifier
+public annotation class PlayerDismissSwipeDistanceStore

@@ -65,17 +65,10 @@ import voice.navigation.LocalBottomSheetSwipeDismissEnabled
 import voice.navigation.PlaybackOpenDrag
 import kotlin.math.roundToInt
 
-/**
- * Podcasts' player-collapse rule, copied exactly from
- * podcasts/ui/PlayerScreen.kt: the sheet dismisses on release when the raw
- * downward drag displacement reaches 150dp (dismissPx = 150.dp.toPx());
- * below it the sheet springs back with a MediumLow spring. Podcasts has no
- * fling/velocity threshold on the player collapse.
- */
-private val SheetDismissDistance = 150.dp
 
 class BottomSheetSceneStrategy<T : Any>(
   private val fullscreenMode: FullscreenMode,
+  private val swipeDownDismissDp: Int,
 ) : SceneStrategy<T> {
 
   override fun SceneStrategyScope<T>.calculateScene(entries: List<NavEntry<T>>): Scene<T>? {
@@ -91,6 +84,7 @@ class BottomSheetSceneStrategy<T : Any>(
         modalBottomSheetProperties = properties,
         style = lastEntry.metadata[BottomSheetNav.BottomSheetStyleKey] ?: BottomSheetStyle(),
         fullscreenMode = fullscreenMode,
+        swipeDownDismissDp = swipeDownDismissDp,
         onBack = onBack,
       )
     }
@@ -105,6 +99,7 @@ private data class BottomSheetScene<T : Any>(
   private val modalBottomSheetProperties: ModalBottomSheetProperties,
   private val style: BottomSheetStyle,
   private val fullscreenMode: FullscreenMode,
+  private val swipeDownDismissDp: Int,
   private val onBack: () -> Unit,
 ) : OverlayScene<T> {
 
@@ -139,6 +134,7 @@ private data class BottomSheetScene<T : Any>(
       FingerFollowSheet(
         fraction = fraction,
         openExpanded = style.openExpanded,
+        swipeDownDismissDp = swipeDownDismissDp,
         swipeDismissEnabled = swipeDismissEnabled,
         onBack = onBack,
       ) {
@@ -307,13 +303,14 @@ private data class BottomSheetScene<T : Any>(
 internal fun FingerFollowSheet(
   fraction: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
   openExpanded: Boolean,
+  swipeDownDismissDp: Int,
   swipeDismissEnabled: MutableState<Boolean>,
   onBack: () -> Unit,
   content: @Composable () -> Unit,
 ) {
   val density = LocalDensity.current
   val screenH = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
-  val commitPx = with(density) { SheetDismissDistance.toPx() }
+  val commitPx = with(density) { swipeDownDismissDp.dp.toPx() }
   val scope = rememberCoroutineScope()
   val back = rememberUpdatedState(onBack)
   val bornFromDrag = remember { PlaybackOpenDrag.fraction.value != null && !openExpanded }

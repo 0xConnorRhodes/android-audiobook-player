@@ -401,4 +401,11 @@
     <string name="remote_position.dialog.seek">Seek there</string>
     <!-- Dismiss button of the remote position dialog: keep the local position. -->
     <string name="remote_position.dialog.keep_local">Keep local</string>
+
+    <!-- Swipe down on the full player to dismiss/collapse it: commit distance in dp. -->
+    <string name="settings.swipe_down_dismiss.title">Swipe down to dismiss player</string>
+    <string name="settings.swipe_down_dismiss.summary">Commit distance: %1$d dp</string>
+    <string name="settings.swipe_down_dismiss.option">%1$d dp</string>
+    <string name="settings.swipe_down_dismiss.option_most">%1$d dp — most sensitive</string>
+    <string name="settings.swipe_down_dismiss.option_least">%1$d dp — least sensitive</string>
 </resources>

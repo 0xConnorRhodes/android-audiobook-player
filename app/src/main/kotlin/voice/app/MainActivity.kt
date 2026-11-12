@@ -45,6 +45,7 @@ import voice.core.analytics.api.Analytics
 import voice.core.common.rootGraphAs
 import voice.core.data.ThemeColorScheme
 import voice.core.data.ThemeMode
+import voice.core.data.store.PlayerDismissSwipeDistanceStore
 import voice.core.data.store.ThemeColorSchemeStore
 import voice.core.data.store.ThemeModeStore
 import voice.core.logging.api.Logger
@@ -83,6 +84,10 @@ class MainActivity : AppCompatActivity() {
   @Inject
   @ThemeColorSchemeStore
   private lateinit var themeColorSchemeStore: DataStore<ThemeColorScheme>
+
+  @Inject
+  @PlayerDismissSwipeDistanceStore
+  private lateinit var playerDismissSwipeDistanceStore: DataStore<Int>
 
   @Inject
   private lateinit var fullscreenMode: FullscreenMode
@@ -143,6 +148,8 @@ class MainActivity : AppCompatActivity() {
         themeColorScheme = themeColorScheme,
       ) {
         val fullscreen by fullscreenMode.fullscreen.collectAsState()
+        val swipeDownDismissDp = playerDismissSwipeDistanceStore.data
+          .collectAsState(initial = 150).value
         val fullscreenView = LocalView.current
         DisposableEffect(fullscreenView, fullscreen) {
           val insetsController = WindowCompat.getInsetsController(window, fullscreenView)
@@ -174,7 +181,9 @@ class MainActivity : AppCompatActivity() {
           Unit
         }
 
-        val bottomSheetStrategy = remember { BottomSheetSceneStrategy<Destination.Compose>(fullscreenMode) }
+        val bottomSheetStrategy = remember(swipeDownDismissDp) {
+          BottomSheetSceneStrategy<Destination.Compose>(fullscreenMode, swipeDownDismissDp)
+        }
         val dialogStrategy = remember { DialogSceneStrategy<Destination.Compose>() }
         val density = LocalDensity.current
 
