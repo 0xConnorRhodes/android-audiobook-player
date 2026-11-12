@@ -367,13 +367,10 @@ internal fun FingerFollowSheet(
           val down = awaitFirstDown(requireUnconsumed = false)
           var applied = 0f
           var startFraction = fraction.value
-          println("MINIDBG sheet DOWN start=$startFraction")
           val slopResult = awaitVerticalTouchSlopOrCancellation(down.id) { change, overslop ->
             change.consume()
             applied += change.positionChange().y
-            println("MINIDBG sheet slop applied=$applied overslop=$overslop")
-          } ?: run { println("MINIDBG sheet slop CANCELLED"); return@awaitEachGesture }
-          println("MINIDBG sheet DRAG START applied=$applied")
+          } ?: return@awaitEachGesture
           verticalDrag(slopResult.id) { change ->
             val dy = change.positionChange().y
             change.consume()
@@ -391,7 +388,6 @@ internal fun FingerFollowSheet(
           // the local accumulator, so the decision never sees a stale
           // fraction (v57 read the sheet's lagging snapTo state, which
           // inflated the effective drag distance past 150dp).
-          println("MINIDBG sheet SETTLE applied=$applied commitPx=$commitPx enabled=${swipeDismissEnabled.value}")
           val draggedDown = applied >= commitPx
           if (draggedDown && swipeDismissEnabled.value) {
             scope.launch {
