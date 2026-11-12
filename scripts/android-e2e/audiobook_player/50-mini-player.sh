@@ -290,8 +290,19 @@ TAP=$(dump_and_find "Preferences")
 [ -n "$TAP" ] || { echo "e2e: FAIL — Settings gear not found" >&2; e2e_screenshot fail-3e-gear; exit 1; }
 adb_e shell input tap $TAP
 sleep 2
-e2e_wait_text "Swipe down to dismiss player" 15 || { echo "e2e: FAIL — dismiss-distance settings row not found" >&2; e2e_screenshot fail-3e-settings; exit 1; }
-TAP=$(dump_and_find "Swipe down to dismiss player")
+# The settings screen opens on the audiobook-folders section; the gesture
+# row sits below the fold, and Compose only exposes near-viewport items to
+# uiautomator — scroll until the row enters the dump.
+ROW=""
+for i in $(seq 1 8); do
+  ROW=$(dump_and_find "Swipe down to dismiss player")
+  [ -n "$ROW" ] && break
+  adb_e shell input swipe 540 1800 540 700 300
+  sleep 1
+done
+[ -n "$ROW" ] || { echo "e2e: FAIL — dismiss-distance settings row not found" >&2; e2e_screenshot fail-3e-settings; exit 1; }
+mini_diag "dismiss-distance row found after $((i - 1)) scrolls"
+TAP=$ROW
 adb_e shell input tap $TAP
 sleep 2
 e2e_wait_text "most sensitive" 15 || { echo "e2e: FAIL — dismiss-distance dialog not found" >&2; e2e_screenshot fail-3e-dialog; exit 1; }
