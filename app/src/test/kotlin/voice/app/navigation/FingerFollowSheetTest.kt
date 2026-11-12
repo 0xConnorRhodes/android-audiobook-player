@@ -11,10 +11,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import android.app.Application
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 /**
@@ -22,7 +24,11 @@ import kotlin.test.assertEquals
  * player-collapse rule, copied exactly): a downward drag of at least 150dp
  * at release settles collapsed (onBack), anything less springs back open.
  */
+// A bare Application: the sheet is pure Compose, and booting the real
+// VoiceApp graph would bind the media controller inside the Robolectric
+// idle drain (media3 NPEs on the shadow service connection).
 @RunWith(AndroidJUnit4::class)
+@Config(application = Application::class)
 class FingerFollowSheetTest {
 
   @get:Rule
