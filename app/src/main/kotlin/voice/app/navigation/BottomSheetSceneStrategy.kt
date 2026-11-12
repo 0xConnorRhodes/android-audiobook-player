@@ -3,6 +3,8 @@ package voice.app.navigation
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -64,15 +66,13 @@ import voice.navigation.PlaybackOpenDrag
 import kotlin.math.roundToInt
 
 /**
- * Podcasts' player-collapse rule: the playback sheet must be dragged 150dp
- * past its open position to dismiss on release (56dp, the M3 sheet default,
- * dismissed the playing book on accidental nudges). Below it the sheet
- * springs back open.
+ * Podcasts' player-collapse rule, copied exactly from
+ * podcasts/ui/PlayerScreen.kt: the sheet dismisses on release when the raw
+ * downward drag displacement reaches 150dp (dismissPx = 150.dp.toPx());
+ * below it the sheet springs back with a MediumLow spring. Podcasts has no
+ * fling/velocity threshold on the player collapse.
  */
 private val SheetDismissDistance = 150.dp
-
-/** A fling at least this fast dismisses regardless of drag distance. */
-private val SheetFlingVelocity = 500.dp
 
 class BottomSheetSceneStrategy<T : Any>(
   private val fullscreenMode: FullscreenMode,
@@ -241,121 +241,6 @@ private data class BottomSheetScene<T : Any>(
     }
   }
 
-  /**
-   * The playback sheet as a finger-following overlay (Podcasts PlayerScreen
-   * mechanics): offset = fraction * screen height, drags snapTo the fraction
-   * every frame, release settles by a positional commit rule with the fling
-   * velocity carried into the settle animation. Born parked (tap on the mini
-   * bar: slide-up like Podcasts' openSheet), born at the mini bar's drag
-   * position (expand drag: the sheet keeps tracking the finger via
-   * [PlaybackOpenDrag]), or born open (direct entry: no motion at all).
-   */
-  @Composable
-  private fun FingerFollowSheet(
-    fraction: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
-    openExpanded: Boolean,
-    swipeDismissEnabled: MutableState<Boolean>,
-    onBack: () -> Unit,
-    content: @Composable () -> Unit,
-  ) {
-    val density = LocalDensity.current
-    val screenH = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
-    val commitPx = with(density) { SheetDismissDistance.toPx() }
-    val flingPx = with(density) { SheetFlingVelocity.toPx() }
-    val scope = rememberCoroutineScope()
-    val back = rememberUpdatedState(onBack)
-    val bornFromDrag = remember { PlaybackOpenDrag.fraction.value != null && !openExpanded }
-
-    LaunchedEffect(Unit) {
-      if (openExpanded) {
-        // Born fully open: nothing moves. Clear any stale bar drag state.
-        PlaybackOpenDrag.fraction.value = null
-      } else if (!bornFromDrag && fraction.targetValue >= 1f) {
-        // Tap birth: parked below the screen; slide up like Podcasts' openSheet.
-        fraction.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
-      }
-    }
-    if (bornFromDrag) {
-      LaunchedEffect(Unit) {
-        // Mirror the mini bar's owning drag frame by frame. The bar clears
-        // the fraction when its settle animation finishes; null at a parked
-        // fraction means the drag aborted and the sheet must pop (it is
-        // already fully offscreen, so the pop is seamless); null at 0 means
-        // the drag committed and the sheet's own pull-down drag takes over.
-        snapshotFlow { PlaybackOpenDrag.fraction.value }.collect { f ->
-          if (f == null) {
-            if (fraction.value >= 0.999f) back.value()
-          } else {
-            fraction.snapTo(f)
-          }
-        }
-      }
-    }
-    DisposableEffect(Unit) {
-      onDispose { PlaybackOpenDrag.fraction.value = null }
-    }
-
-    val requestClose: () -> Unit = {
-      scope.launch {
-        fraction.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
-        onBack()
-      }
-    }
-    // The back gesture mirrors the X: slide the sheet down (animated), then
-    // pop. Screens with their own enabled BackHandler (the clip panel)
-    // intercept before this one, exactly as with the M3 sheet.
-    BackHandler { requestClose() }
-
-    val tracker = remember { androidx.compose.ui.input.pointer.util.VelocityTracker() }
-
-    Box(
-      Modifier
-        .fillMaxSize()
-        .offset { IntOffset(0, (fraction.value * screenH).roundToInt()) }
-        .pointerInput(Unit) {
-          awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            tracker.resetTracking()
-            var startFraction = fraction.value
-            var applied = 0f
-            val slopResult = awaitVerticalTouchSlopOrCancellation(down.id) { change, overslop ->
-              change.consume()
-              applied = overslop
-              tracker.addPosition(change.uptimeMillis, change.position)
-            } ?: return@awaitEachGesture
-            verticalDrag(slopResult.id) { change ->
-              val dy = change.positionChange().y
-              change.consume()
-              tracker.addPosition(change.uptimeMillis, change.position)
-              // While swipe-dismiss is unsafe (clip panel open), downward
-              // drags don't move the sheet; upward drags still pull back.
-              if (swipeDismissEnabled.value || dy < 0f) {
-                applied += dy
-                scope.launch {
-                  fraction.snapTo((startFraction + applied / screenH).coerceIn(0f, 1f))
-                }
-              }
-            }
-            val velocity = tracker.calculateVelocity().y
-            val draggedDown = fraction.value - startFraction >= commitPx / screenH
-            val flungDown = velocity >= flingPx && swipeDismissEnabled.value
-            if (draggedDown || flungDown) {
-              scope.launch {
-                fraction.animateTo(1f, tween(300, easing = FastOutSlowInEasing), initialVelocity = velocity)
-                onBack()
-              }
-            } else {
-              scope.launch {
-                fraction.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
-              }
-            }
-          }
-        },
-    ) {
-      content()
-    }
-  }
-
   private fun findWindow(view: android.view.View): android.view.Window? {
     val dialog = generateSequence(view) { it.parent as? android.view.View }
       .filterIsInstance<DialogWindowProvider>()
@@ -406,5 +291,117 @@ private data class BottomSheetScene<T : Any>(
           }
         },
     )
+  }
+}
+
+/**
+ * The playback sheet as a finger-following overlay (Podcasts PlayerScreen
+ * mechanics): offset = fraction * screen height, drags snapTo the fraction
+ * every frame, release settles by a positional commit rule with the fling
+ * velocity carried into the settle animation. Born parked (tap on the mini
+ * bar: slide-up like Podcasts' openSheet), born at the mini bar's drag
+ * position (expand drag: the sheet keeps tracking the finger via
+ * [PlaybackOpenDrag]), or born open (direct entry: no motion at all).
+ */
+@Composable
+internal fun FingerFollowSheet(
+  fraction: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
+  openExpanded: Boolean,
+  swipeDismissEnabled: MutableState<Boolean>,
+  onBack: () -> Unit,
+  content: @Composable () -> Unit,
+) {
+  val density = LocalDensity.current
+  val screenH = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+  val commitPx = with(density) { SheetDismissDistance.toPx() }
+  val scope = rememberCoroutineScope()
+  val back = rememberUpdatedState(onBack)
+  val bornFromDrag = remember { PlaybackOpenDrag.fraction.value != null && !openExpanded }
+
+  LaunchedEffect(Unit) {
+    if (openExpanded) {
+      // Born fully open: nothing moves. Clear any stale bar drag state.
+      PlaybackOpenDrag.fraction.value = null
+    } else if (!bornFromDrag && fraction.targetValue >= 1f) {
+      // Tap birth: parked below the screen; slide up like Podcasts' openSheet.
+      fraction.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
+    }
+  }
+  if (bornFromDrag) {
+    LaunchedEffect(Unit) {
+      // Mirror the mini bar's owning drag frame by frame. The bar clears
+      // the fraction when its settle animation finishes; null at a parked
+      // fraction means the drag aborted and the sheet must pop (it is
+      // already fully offscreen, so the pop is seamless); null at 0 means
+      // the drag committed and the sheet's own pull-down drag takes over.
+      snapshotFlow { PlaybackOpenDrag.fraction.value }.collect { f ->
+        if (f == null) {
+          if (fraction.value >= 0.999f) back.value()
+        } else {
+          fraction.snapTo(f)
+        }
+      }
+    }
+  }
+  DisposableEffect(Unit) {
+    onDispose { PlaybackOpenDrag.fraction.value = null }
+  }
+
+  val requestClose: () -> Unit = {
+    scope.launch {
+      fraction.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
+      onBack()
+    }
+  }
+  // The back gesture mirrors the X: slide the sheet down (animated), then
+  // pop. Screens with their own enabled BackHandler (the clip panel)
+  // intercept before this one, exactly as with the M3 sheet.
+  BackHandler { requestClose() }
+
+  Box(
+    Modifier
+      .fillMaxSize()
+      .offset { IntOffset(0, (fraction.value * screenH).roundToInt()) }
+      .pointerInput(Unit) {
+        awaitEachGesture {
+          val down = awaitFirstDown(requireUnconsumed = false)
+          var applied = 0f
+          var startFraction = fraction.value
+          val slopResult = awaitVerticalTouchSlopOrCancellation(down.id) { change, overslop ->
+            change.consume()
+            applied = overslop
+          } ?: return@awaitEachGesture
+          verticalDrag(slopResult.id) { change ->
+            val dy = change.positionChange().y
+            change.consume()
+            // While swipe-dismiss is unsafe (clip panel open), downward
+            // drags don't move the sheet; upward drags still pull back.
+            if (swipeDismissEnabled.value || dy < 0f) {
+              applied += dy
+              scope.launch {
+                fraction.snapTo((startFraction + applied / screenH).coerceIn(0f, 1f))
+              }
+            }
+          }
+          // Podcasts' commit rule, exactly: the raw downward displacement
+          // at release decides — no velocity term. applied is read from
+          // the local accumulator, so the decision never sees a stale
+          // fraction (v57 read the sheet's lagging snapTo state, which
+          // inflated the effective drag distance past 150dp).
+          val draggedDown = applied >= commitPx
+          if (draggedDown && swipeDismissEnabled.value) {
+            scope.launch {
+              fraction.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
+              onBack()
+            }
+          } else {
+            scope.launch {
+              fraction.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
+            }
+          }
+        }
+      },
+  ) {
+    content()
   }
 }

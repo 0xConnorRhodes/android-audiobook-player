@@ -1,0 +1,112 @@
+package voice.app.navigation
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.test.assertEquals
+
+/**
+ * Settle-threshold tests for the playback sheet's collapse drag (Podcasts'
+ * player-collapse rule, copied exactly): a downward drag of at least 150dp
+ * at release settles collapsed (onBack), anything less springs back open.
+ */
+@RunWith(AndroidJUnit4::class)
+class FingerFollowSheetTest {
+
+  @get:Rule
+  val rule = createComposeRule()
+
+  private val dismiss = mutableStateOf(true)
+
+  private fun setContent(onBack: () -> Int): MutableState<Int> {
+    val backCount = mutableStateOf(0)
+    rule.setContent {
+      val fraction = remember { Animatable(0f) }
+      FingerFollowSheet(
+        fraction = fraction,
+        openExpanded = false,
+        swipeDismissEnabled = dismiss,
+        onBack = { back++; onBack() },
+      ) {
+        Box(Modifier.fillMaxSize())
+      }
+    }
+    rule.waitForIdle()
+    return backCount
+  }
+
+  @Test
+  fun dragPastTheSettleDistanceCollapses() {
+    val backCount = setContent { }
+
+    // 400px: past the 150dp settle distance (150px at Robolectric's density).
+    rule.onRoot().performTouchInput {
+      down(center)
+      moveBy(Offset(0f, 400f))
+      up()
+    }
+    rule.waitForIdle()
+
+    assertEquals(1, backCount.value)
+  }
+
+  @Test
+  fun shortDragSpringsBackOpen() {
+    val backCount = setContent { }
+
+    // 80px: below the 150dp settle distance — the sheet springs back open.
+    rule.onRoot().performTouchInput {
+      down(center)
+      moveBy(Offset(0f, 80f))
+      up()
+    }
+    rule.waitForIdle()
+
+    assertEquals(0, backCount.value)
+  }
+
+  @Test
+  fun dragPastTheSettleDistanceDoesNotDismissWhenSwipeIsGated() {
+    val backCount = setContent { }
+    dismiss.value = false
+
+    rule.onRoot().performTouchInput {
+      down(center)
+      moveBy(Offset(0f, 400f))
+      up()
+    }
+    rule.waitForIdle()
+
+    // Clip-panel protection: even a full commit-distance drag springs back.
+    assertEquals(0, backCount.value)
+  }
+
+  @Test
+  fun reverseMidDragJudgesByReleasePosition() {
+    val backCount = setContent { }
+
+    // Down 300px, back up 200px: net 100px is below the settle distance —
+    // the release position decides, not the furthest point reached.
+    rule.onRoot().performTouchInput {
+      down(center)
+      moveBy(Offset(0f, 300f))
+      moveBy(Offset(0f, -200f))
+      up()
+    }
+    rule.waitForIdle()
+
+    assertEquals(0, backCount.value)
+  }
+}

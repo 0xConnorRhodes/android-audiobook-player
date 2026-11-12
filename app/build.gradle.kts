@@ -227,6 +227,7 @@ dependencies {
 
   testImplementation(libs.androidX.test.runner)
   testImplementation(libs.androidX.test.junit)
+  testImplementation(libs.compose.ui.testJunit)
   testImplementation(libs.androidX.test.core)
   testImplementation(libs.robolectric)
   testImplementation(libs.coroutines.test)

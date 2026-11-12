@@ -259,6 +259,32 @@ NC=$(pause_count)
 [ "$NC" = "1" ] || { echo "e2e: FAIL — playback did not resume from the bar button (Pause controls: $NC)" >&2; e2e_screenshot fail-resume; exit 1; }
 mini_diag "bar play button resumes playback"
 
+# --- 3d. collapse sensitivity: the Podcasts 150dp positional rule ----------------
+# A slow downward drag SHORT of 150dp (315px = 120dp on this AVD) springs
+# back open; a slow drag JUST PAST 150dp (412px = 157dp) collapses. Both
+# slow (600ms), so neither is a fling — the commit distance alone decides,
+# measured from the raw displacement (Podcasts' dragY rule), which is what
+# made drags just past 150dp flaky before (the release check read the
+# sheet's lagging snapTo state).
+tap_text "tone" last   # open the player for the collapse phases
+sleep 1
+e2e_wait_text "More" 15 || { echo "e2e: FAIL — player did not open for the collapse phases" >&2; e2e_screenshot fail-3d-open; exit 1; }
+adb_e shell input swipe 540 900 540 1215 600
+sleep 2
+e2e_wait_text "More" 15 || { echo "e2e: FAIL — 120dp slow drag collapsed the player (must spring back)" >&2; e2e_screenshot fail-3d-short; exit 1; }
+mini_diag "120dp slow drag springs back open"
+e2e_screenshot 02d-short-drag-springs-back
+adb_e shell input swipe 540 900 540 1312 600
+sleep 2
+e2e_wait_text "Current" 15 || { echo "e2e: FAIL — 157dp slow drag did not collapse the player" >&2; e2e_screenshot fail-3d-collapse; exit 1; }
+NC=$(pause_count)
+[ "$NC" = "1" ] || { echo "e2e: FAIL — mini bar not docked after the 157dp collapse (Pause controls: $NC)" >&2; e2e_screenshot fail-3d-docked; exit 1; }
+mini_diag "157dp slow drag collapses to the docked mini player"
+e2e_screenshot 02e-slow-drag-past-150dp-collapses
+tap_text "tone" last   # re-open so phase 4 starts from an open sheet
+sleep 1
+e2e_wait_text "More" 15 || { echo "e2e: FAIL — player did not re-open before the On deck phase" >&2; e2e_screenshot fail-3d-reopen; exit 1; }
+
 # --- 4. On deck tab: mini player still docked ------------------------------------
 adb_e shell input swipe 540 900 540 2200 350
 sleep 2
