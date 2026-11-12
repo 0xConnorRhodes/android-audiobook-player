@@ -366,7 +366,9 @@ internal fun FingerFollowSheet(
           var startFraction = fraction.value
           val slopResult = awaitVerticalTouchSlopOrCancellation(down.id) { change, overslop ->
             change.consume()
-            applied += change.positionChange().y
+            // positionChange() reads 0 here: the detector already consumed
+            // the change — the beyond-slop delta is the overslop parameter.
+            applied = overslop
           } ?: return@awaitEachGesture
           verticalDrag(slopResult.id) { change ->
             val dy = change.positionChange().y
