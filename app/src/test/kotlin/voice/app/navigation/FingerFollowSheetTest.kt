@@ -38,7 +38,7 @@ class FingerFollowSheetTest {
         fraction = fraction,
         openExpanded = false,
         swipeDismissEnabled = dismiss,
-        onBack = { back++; onBack() },
+        onBack = { backCount.value++; onBack() },
       ) {
         Box(Modifier.fillMaxSize())
       }
