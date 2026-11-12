@@ -30,7 +30,7 @@ class FingerFollowSheetTest {
 
   private val dismiss = mutableStateOf(true)
 
-  private fun setContent(onBack: () -> Int): MutableState<Int> {
+  private fun setContent(onBack: () -> Unit = {}): MutableState<Int> {
     val backCount = mutableStateOf(0)
     rule.setContent {
       val fraction = remember { Animatable(0f) }
