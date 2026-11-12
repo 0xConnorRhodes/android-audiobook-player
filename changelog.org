@@ -1,3 +1,26 @@
+* Collapse drag copies the Podcasts app's settle rule exactly (v58)
+<2026-11-11 Tue>
+
+Collapsing the full player into the mini player required more drag than
+the same gesture in the Podcasts app despite the same nominal number,
+because the v57 release check read the sheet's lagging snapTo state
+(fraction minus drag-start), inflating the effective distance by
+whatever queued writes hadn't applied yet. The commit rule now reads
+the fresh displacement accumulator, matching Podcasts' PlayerScreen
+exactly: dismiss on release when the raw downward displacement reaches
+150dp (dismissPx = 150.dp.toPx(), positional only), spring back with a
+MediumLow spring below it. The v57-only 500dp/s fling rule is removed
+(Podcasts has no velocity threshold on the player collapse), and the
+collapse slide stays a 300ms FastOutSlowIn tween to full screen height.
+The expand (swipe up from the mini player) direction is untouched —
+Podcasts has no drag-to-expand from the mini player; that gesture is
+this app's own and keeps its 40dp commit / 500dp/s fling settle. New
+FingerFollowSheetTest unit tests pin the settle thresholds (past-150dp
+collapses, short drag springs back, swipe-dismiss gate, mid-drag
+reversal judged by release position), and the 50-mini-player e2e grew
+collapse-sensitivity phases: a slow 120dp drag springs back, a slow
+drag past 150dp collapses.
+
 * Mini player expand is drag-linked — the player pulls up with the finger (v57)
 <2026-11-11 Tue>
 
