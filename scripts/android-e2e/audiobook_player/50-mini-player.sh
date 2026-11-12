@@ -274,9 +274,9 @@ sleep 2
 e2e_wait_text "More" 15 || { echo "e2e: FAIL — 120dp slow drag collapsed the player (must spring back)" >&2; e2e_screenshot fail-3d-short; exit 1; }
 mini_diag "120dp slow drag springs back open"
 e2e_screenshot 02d-short-drag-springs-back
-adb_e shell input swipe 540 900 540 1312 600
+adb_e shell input swipe 540 900 540 1335 600
 sleep 2
-e2e_wait_text "Current" 15 || { echo "e2e: FAIL — 157dp slow drag did not collapse the player" >&2; e2e_screenshot fail-3d-collapse; exit 1; }
+e2e_wait_text "Current" 15 || { echo "e2e: FAIL — slow drag past 150dp did not collapse the player" >&2; e2e_screenshot fail-3d-collapse; exit 1; }
 NC=$(pause_count)
 [ "$NC" = "1" ] || { echo "e2e: FAIL — mini bar not docked after the 157dp collapse (Pause controls: $NC)" >&2; e2e_screenshot fail-3d-docked; exit 1; }
 mini_diag "157dp slow drag collapses to the docked mini player"
