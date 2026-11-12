@@ -280,6 +280,44 @@ NC=$(pause_count)
 [ "$NC" = "1" ] || { echo "e2e: FAIL — mini bar not docked after the 157dp collapse (Pause controls: $NC)" >&2; e2e_screenshot fail-3d-docked; exit 1; }
 mini_diag "slow drag past 150dp collapses to the docked mini player"
 e2e_screenshot 02e-slow-drag-past-150dp-collapses
+
+# --- 3e. configurable dismiss distance: Settings -> 50dp -> short drag collapses --
+# Default 150dp behaviour was just proven in 3d (120dp springs back, a slow
+# drag past 150dp collapses). Now set the most sensitive option (50dp) in
+# Settings and show a short ~75dp slow drag (200px on this AVD) — which
+# springs back at the 150dp default — collapses to the mini player.
+TAP=$(dump_and_find "Preferences")
+[ -n "$TAP" ] || { echo "e2e: FAIL — Settings gear not found" >&2; e2e_screenshot fail-3e-gear; exit 1; }
+adb_e shell input tap $TAP
+sleep 2
+e2e_wait_text "Swipe down to dismiss player" 15 || { echo "e2e: FAIL — dismiss-distance settings row not found" >&2; e2e_screenshot fail-3e-settings; exit 1; }
+TAP=$(dump_and_find "Swipe down to dismiss player")
+adb_e shell input tap $TAP
+sleep 2
+e2e_wait_text "most sensitive" 15 || { echo "e2e: FAIL — dismiss-distance dialog not found" >&2; e2e_screenshot fail-3e-dialog; exit 1; }
+e2e_screenshot 02f-settings-dismiss-distance
+TAP=$(dump_and_find "50 dp")
+adb_e shell input tap $TAP
+sleep 1
+TAP=$(dump_and_find "Set")
+[ -n "$TAP" ] || { echo "e2e: FAIL — dialog confirm button not found" >&2; e2e_screenshot fail-3e-confirm; exit 1; }
+adb_e shell input tap $TAP
+sleep 2
+adb_e shell input keyevent 4          # settings screen -> library
+sleep 2
+e2e_wait_text "Current" 15 || { echo "e2e: FAIL — did not return to the library" >&2; e2e_screenshot fail-3e-library; exit 1; }
+NC=$(pause_count)
+[ "$NC" = "1" ] || { echo "e2e: FAIL — mini bar not docked after the settings change" >&2; e2e_screenshot fail-3e-bar; exit 1; }
+tap_text "tone" last
+sleep 1
+e2e_wait_text "More" 15 || { echo "e2e: FAIL — player did not open at the 50dp setting" >&2; e2e_screenshot fail-3e-open; exit 1; }
+adb_e shell input swipe 540 900 540 1100 600    # 200px ≈ 73dp, slow
+sleep 2
+e2e_wait_text "Current" 15 || { echo "e2e: FAIL — ~75dp drag did not collapse at the 50dp setting" >&2; e2e_screenshot fail-3e-collapse; exit 1; }
+NC=$(pause_count)
+[ "$NC" = "1" ] || { echo "e2e: FAIL — mini bar not docked after the ~75dp collapse" >&2; e2e_screenshot fail-3e-docked; exit 1; }
+mini_diag "50dp setting: ~75dp slow drag collapses to the mini player"
+e2e_screenshot 02g-short-drag-50dp-collapses
 tap_text "tone" last   # re-open so phase 4 starts from an open sheet
 sleep 1
 e2e_wait_text "More" 15 || { echo "e2e: FAIL — player did not re-open before the On deck phase" >&2; e2e_screenshot fail-3d-reopen; exit 1; }
