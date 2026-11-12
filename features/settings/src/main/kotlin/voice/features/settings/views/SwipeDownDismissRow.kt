@@ -85,6 +85,7 @@ internal fun SwipeDownDismissDialog(
       TextButton(
         onClick = {
           onDistanceConfirm(temporarySelection)
+          onDismiss()
         },
         content = {
           Text(stringResource(StringsR.string.common_dialog_confirm))
