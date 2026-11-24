@@ -186,11 +186,11 @@ internal fun ListBookRow(
                 }
                 change.consume()
               }
-              if (!change.isPressed) break
+              if (!change.pressed) break
             }
             if (claimed) {
               if (dragX.value >= revealPx / 2f) {
-                onSwipeToStar()
+                onSwipeToStar?.invoke()
                 completed = true
               }
               scope.launch {
