@@ -14,7 +14,6 @@ data class BookOverviewItemViewState(
   val progress: Float,
   val id: BookId,
   val remainingTime: String,
-  val starred: Boolean = false,
 )
 
 internal fun Book.toItemViewState() = BookOverviewItemViewState(
@@ -24,7 +23,6 @@ internal fun Book.toItemViewState() = BookOverviewItemViewState(
   id = id,
   progress = progress(),
   remainingTime = formatTime(duration - position),
-  starred = content.starred,
 )
 
 private fun Book.progress(): Float {

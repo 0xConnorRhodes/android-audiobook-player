@@ -1,21 +1,3 @@
-* Swipe-to-star on library list rows (v60)
-<2026-11-23 Mon>
-
-Dragging a library list row to the left stars the book: the card
-follows the finger, a star fades in on the revealed strip, and
-releasing past half the 96dp reveal sets the star. A second left swipe
-clears it, so the gesture is always undoable. The star is a visual
-marker only — a filled star at the row's end (content description
-"Starred") — and changes nothing about playback, ordering, or
-downloads. It persists in Room with the book's content: content2 gains
-a starred column (auto-migration 61→62, existing installs come up
-unstarred). The gesture lives on the library list rows; grid tiles and
-search results show the same star indicator but have no gesture. New
-ListBookRowSwipeTest pins star visibility and the swipe/short-drag
-rules, a view model test pins the toggle write, a Room migration test
-pins the defaulted column, and the 60-swipe-star e2e runs the full
-star → force-stop → relaunch → unstar cycle folded and unfolded.
-
 * Swipe-down dismiss distance is configurable in Settings (v59)
 <2026-11-11 Tue>
 

@@ -28,8 +28,6 @@ public data class BookContent(
   val narrator: String?,
   val series: String?,
   val part: String?,
-  @ColumnInfo(defaultValue = "0")
-  val starred: Boolean = false,
 ) {
 
   @Ignore

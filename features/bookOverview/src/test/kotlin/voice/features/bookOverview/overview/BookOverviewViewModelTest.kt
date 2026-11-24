@@ -20,7 +20,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import voice.core.common.AppInfoProvider
 import voice.core.common.DispatcherProvider
-import voice.core.data.BookContent
 import voice.core.data.BookId
 import voice.core.data.Chapter
 import voice.core.data.ChapterId
@@ -123,58 +122,6 @@ class BookOverviewViewModelTest {
       assertEquals(expected = initialOtherItem, actual = initial.currentBook(otherBook.id))
       expectNoEvents()
     }
-  }
-
-  @Test
-  fun `swipe star toggles the persisted flag`() = runTest {
-    val testBook = book(name = "Book", time = 1_000)
-    var storedContent = testBook.content
-    val viewModel = BookOverviewViewModel(
-      repo = mockk<BookRepository> {
-        every { flow() } returns MutableStateFlow(listOf(testBook))
-        coEvery { updateBook(any(), any()) } answers {
-          val update = secondArg<(BookContent) -> BookContent>()
-          storedContent = update(storedContent)
-        }
-      },
-      audiobookFolders = audiobookFolders(),
-      mediaScanner = mockk<MediaScanTrigger> {
-        every { scannerActive } returns MutableStateFlow(false)
-        every { scan(any()) } just Runs
-      },
-      playStateManager = PlayStateManager(),
-      playerController = mockk<PlayerController> {
-        every { livePlaybackStateFlow(testBook.id) } returns MutableStateFlow(null)
-      },
-      currentBookStoreDataStore = MemoryDataStore(null),
-      folderPickerMovedDialogShownStore = MemoryDataStore(false),
-      gridModeStore = MemoryDataStore(GridMode.LIST),
-      gridCount = mockk<GridCount> {
-        every { useGridAsDefault() } returns false
-      },
-      navigator = mockk<Navigator>(),
-      appInfoProvider = appInfoProvider(),
-      recentBookSearchDao = mockk<RecentBookSearchDao> {
-        every { recentBookSearches() } returns MutableStateFlow(emptyList())
-      },
-      search = mockk<BookSearch> {
-        coEvery { search(any()) } returns emptyList()
-      },
-      contentRepo = mockk<BookContentRepo>(),
-      deviceHasStoragePermissionBug = mockk<DeviceHasStoragePermissionBug> {
-        every { hasBug } returns MutableStateFlow(false)
-      },
-      folderPickerInSettingsFeatureFlag = MemoryFeatureFlag(false),
-      experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(false),
-      kioskModeFeatureFlag = MemoryFeatureFlag(false),
-      dispatcherProvider = dispatcherProvider,
-    )
-
-    viewModel.onBookStarToggle(testBook.id)
-    assertEquals(expected = true, actual = storedContent.starred)
-
-    viewModel.onBookStarToggle(testBook.id)
-    assertEquals(expected = false, actual = storedContent.starred)
   }
 
   @Test
