@@ -1,3 +1,23 @@
+* Swipe-to-star flips to rightward drag (v61)
+<2026-11-24 Tue>
+
+Connor's phone feedback: a left row swipe clashed with the pager
+gesture that switches the library to the On deck tab. The row gesture
+now claims only rightward drags — a direction-aware pointerInput that
+breaks without consuming on leftward or vertical slop, so the pager
+keeps every leftward fling. The star reveal strip moved to the row's
+left edge; the commit threshold (half of the 96dp reveal), the toggle
+semantics, the star indicator, and the Room persistence are unchanged
+from v60. The replacement detector needed
+awaitFirstDown(requireUnconsumed = false) — the card's clickable
+consumes the down change before the ancestor pointerInput sees it —
+and commits from a sync drag accumulator instead of reading the
+Animatable at pointer-up (the last snapTo may still be queued). New
+ListBookRowSwipeTest cases pin right-swipe toggles and left-swipe
+non-toggles; the 60-swipe-star e2e grew pager-coexistence phases: a
+fast left fling on the row must switch to On deck without starring,
+and the right swipe must never change tabs (folded and unfolded).
+
 * Swipe-to-star on library list rows (v60)
 <2026-11-23 Mon>
 
