@@ -280,6 +280,12 @@ class BookOverviewViewModel(
     dialog = BookOverviewViewState.Dialog.FolderPickerMovedToSettings
   }
 
+  fun onBookStarToggle(id: BookId) {
+    scope.launch {
+      repo.updateBook(id) { content -> content.copy(starred = !content.starred) }
+    }
+  }
+
   fun onFolderPickerMovedDialogDismiss() {
     dialog = null
     scope.launch {

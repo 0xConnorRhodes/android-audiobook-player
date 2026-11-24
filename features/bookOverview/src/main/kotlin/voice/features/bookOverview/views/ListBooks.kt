@@ -1,7 +1,13 @@
 package voice.features.bookOverview.views
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -16,31 +23,44 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 import voice.core.data.BookId
+import voice.core.ui.VoiceIcons
 import voice.core.ui.sharedCoverElementModifier
 import voice.features.bookOverview.overview.BookOverviewCategory
 import voice.features.bookOverview.overview.BookOverviewItemViewState
+import voice.core.strings.R as StringsR
 import voice.core.ui.R as UiR
+import kotlin.math.roundToInt
 
 @Composable
 internal fun ListBooks(
   books: Map<BookOverviewCategory, Map<BookId, State<BookOverviewItemViewState>>>,
   onBookClick: (BookId) -> Unit,
   onBookLongClick: (BookId) -> Unit,
+  onBookStarToggle: (BookId) -> Unit,
   showPermissionBugCard: Boolean,
   onPermissionBugCardClick: () -> Unit,
   showAddBooksCard: Boolean,
@@ -83,6 +103,7 @@ internal fun ListBooks(
           book = bookState.value,
           onBookClick = onBookClick,
           onBookLongClick = onBookLongClick,
+          onSwipeToStar = { onBookStarToggle(bookState.value.id) },
         )
       }
       item {
@@ -98,70 +119,128 @@ internal fun ListBookRow(
   onBookClick: (BookId) -> Unit,
   onBookLongClick: (BookId) -> Unit,
   modifier: Modifier = Modifier,
+  onSwipeToStar: (() -> Unit)? = null,
 ) {
-  BookCard(
-    bookId = book.id,
-    onBookClick = onBookClick,
-    onBookLongClick = onBookLongClick,
-    modifier = modifier,
-  ) {
-    Column(Modifier.padding(bottom = 4.dp)) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        CoverImage(book.id, book.cover)
+  val density = LocalDensity.current
+  val revealPx = with(density) { SwipeRevealWidth.toPx() }
+  val dragX = remember { Animatable(0f) }
+  val scope = rememberCoroutineScope()
 
-        Column(
-          Modifier
-            .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)
-            .weight(1f),
-          verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-          if (book.author != null) {
+  Box(modifier) {
+    Box(
+      Modifier.matchParentSize(),
+      contentAlignment = Alignment.CenterEnd,
+    ) {
+      Icon(
+        imageVector = VoiceIcons.Star,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+          .padding(end = 28.dp)
+          .graphicsLayer { alpha = (-dragX.value / revealPx).coerceIn(0f, 1f) },
+      )
+    }
+    BookCard(
+      bookId = book.id,
+      onBookClick = onBookClick,
+      onBookLongClick = onBookLongClick,
+      modifier = Modifier
+        .offset { IntOffset(dragX.value.roundToInt(), 0) }
+        .pointerInput(revealPx) {
+          detectHorizontalDragGestures(
+            onHorizontalDrag = { change, dragAmount ->
+              change.consume()
+              scope.launch {
+                dragX.snapTo((dragX.value + dragAmount).coerceIn(-revealPx, 0f))
+              }
+            },
+            onDragEnd = {
+              if (onSwipeToStar != null && -dragX.value >= revealPx / 2f) {
+                onSwipeToStar()
+                scope.launch {
+                  dragX.animateTo(0f, tween(250, easing = FastOutSlowInEasing))
+                }
+              } else {
+                scope.launch { dragX.animateTo(0f, spring()) }
+              }
+            },
+            onDragCancel = {
+              scope.launch { dragX.animateTo(0f, spring()) }
+            },
+          )
+        },
+    ) {
+      Column(Modifier.padding(bottom = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          CoverImage(book.id, book.cover)
+
+          Column(
+            Modifier
+              .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)
+              .weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            if (book.author != null) {
+              Text(
+                text = book.author.toUpperCase(LocaleList.current),
+                style = MaterialTheme.typography.labelLarge.let { style ->
+                  style.copy(fontSize = style.fontSize * 1.25f)
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+              )
+            }
+
             Text(
-              text = book.author.toUpperCase(LocaleList.current),
-              style = MaterialTheme.typography.labelLarge.let { style ->
-                style.copy(fontSize = style.fontSize * 1.25f)
+              text = book.name,
+              style = MaterialTheme.typography.titleLarge.let { style ->
+                style.copy(fontSize = style.fontSize * 1.4f)
               },
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              maxLines = 1,
+              color = MaterialTheme.colorScheme.onSurface,
+              maxLines = 2,
+            )
+
+            BookRemainingProgressRow(
+              remainingTime = book.remainingTime,
+              progress = book.progress,
+              remainingTimeMaxLines = 1,
+              progressMaxLines = 1,
+              textStyle = MaterialTheme.typography.bodyLarge.let { style ->
+                style.copy(fontSize = style.fontSize * 1.6f)
+              },
             )
           }
 
-          Text(
-            text = book.name,
-            style = MaterialTheme.typography.titleLarge.let { style ->
-              style.copy(fontSize = style.fontSize * 1.4f)
-            },
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-          )
+          if (book.starred) {
+            Icon(
+              imageVector = VoiceIcons.Star,
+              contentDescription = stringResource(StringsR.string.book_star_content_description),
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier
+                .padding(top = 10.dp, end = 16.dp)
+                .size(24.dp),
+            )
+          }
+        }
 
-          BookRemainingProgressRow(
-            remainingTime = book.remainingTime,
+        if (book.progress > 0.05f) {
+          BookProgressIndicator(
             progress = book.progress,
-            remainingTimeMaxLines = 1,
-            progressMaxLines = 1,
-            textStyle = MaterialTheme.typography.bodyLarge.let { style ->
-              style.copy(fontSize = style.fontSize * 1.6f)
-            },
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 8.dp)
+              .clip(MaterialTheme.shapes.small)
+              .height(6.dp),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
           )
         }
-      }
-
-      if (book.progress > 0.05f) {
-        BookProgressIndicator(
-          progress = book.progress,
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .clip(MaterialTheme.shapes.small)
-            .height(6.dp),
-          color = MaterialTheme.colorScheme.primary,
-          trackColor = MaterialTheme.colorScheme.surfaceVariant,
-        )
       }
     }
   }
 }
+
+private val SwipeRevealWidth = 96.dp
 
 @Composable
 private fun CoverImage(

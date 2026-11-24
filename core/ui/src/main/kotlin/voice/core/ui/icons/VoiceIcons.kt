@@ -3245,4 +3245,44 @@ object VoiceIcons {
         }
       }
       .build()
+
+  /*
+   * Source: https://fonts.gstatic.com/render/v1/Material+Symbols+Outlined/24dp/star.kt?var=opsz,wght,FILL,GRAD,ROND@24,400,1,0,50
+   * Generated: 2026-11-23T00:00:00Z
+   */
+  val Star: ImageVector =
+    ImageVector.Builder(
+      name = "Star",
+      defaultWidth = 24.dp,
+      defaultHeight = 24.dp,
+      viewportWidth = 24f,
+      viewportHeight = 24f,
+    )
+      .apply {
+        path(
+          fill = SolidColor(Color.Black),
+          fillAlpha = 1f,
+          stroke = null,
+          strokeAlpha = 1f,
+          strokeLineWidth = 1f,
+          strokeLineCap = StrokeCap.Butt,
+          strokeLineJoin = StrokeJoin.Bevel,
+          strokeLineMiter = 1f,
+          pathFillType = PathFillType.NonZero,
+        ) {
+          moveTo(5.83f, 21f)
+          lineTo(7.45f, 13.98f)
+          lineTo(2f, 9.25f)
+          lineTo(9.2f, 8.63f)
+          lineTo(12f, 2f)
+          lineToRelative(2.8f, 6.63f)
+          lineTo(22f, 9.25f)
+          lineToRelative(-5.45f, 4.72f)
+          lineTo(18.18f, 21f)
+          lineTo(12f, 17.27f)
+          lineTo(5.83f, 21f)
+          close()
+        }
+      }
+      .build()
 }
