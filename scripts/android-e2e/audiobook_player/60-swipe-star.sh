@@ -44,11 +44,14 @@ set_posture() { # fold|unfold
 }
 
 swipe_row_left() { # right→left drag across the book row (drag-follow gesture)
+    # Stay well inside the screen: an end x within ~24dp of the edge is
+    # claimed by the system back gesture (the app went home mid-scenario
+    # once the swipe ended at x=40).
     local w h x1 y1 x2 y2 cy
     read -r x1 y1 x2 y2 <<< "$(e2e_node_bounds "$BOOK")"
     read -r w h <<< "$(e2e_disp_size)"
     cy=$((y1 + (y2 - y1) / 2))
-    adb_e shell input swipe $((w - 40)) $cy 40 $cy 600
+    adb_e shell input swipe $((w * 75 / 100)) $cy $((w * 25 / 100)) $cy 600
 }
 
 relaunch() { # force-stop + cold launch, wait for the library
