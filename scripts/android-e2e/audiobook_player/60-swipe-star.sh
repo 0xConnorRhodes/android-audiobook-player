@@ -62,6 +62,22 @@ relaunch() { # force-stop + cold launch, wait for the library
     sleep 2 # let the row composition settle before gestures
 }
 
+wait_and_tap() { # TEXT [TIMEOUT_S] — poll until visible, then tap
+    local text="$1" timeout="${2:-20}" waited=0
+    while true; do
+        if e2e_text_on_screen "$text"; then
+            e2e_tap_text "$text"
+            return 0
+        fi
+        if [ "$waited" -ge "$timeout" ]; then
+            echo "e2e: FAIL — never saw '$text' to tap" >&2
+            e2e_dump | head -c 2000 >&2
+            return 1
+        fi
+        sleep 1; waited=$((waited + 1))
+    done
+}
+
 # --- install + fresh app state + book fixture -----------------------------------
 adb_e shell wm size reset >/dev/null 2>&1 || true
 adb_e shell wm density reset >/dev/null 2>&1 || true
@@ -108,19 +124,14 @@ allow_tap() { # — poll up to ~12s for the ALLOW dialog, tap it when it shows
   done
   star_diag "no ALLOW dialog found (maybe already granted)"
 }
-e2e_tap_text "Choose audiobook folder"
-sleep 1
-e2e_tap_text "Add"
-sleep 1
-e2e_tap_text "Folder"   # single file or folder as book?
-sleep 1
-e2e_tap_text "Audiobooks"
-sleep 1
-e2e_tap_text "USE THIS FOLDER"
-sleep 1
+e2e_tap_text "Choose audiobook folder" || wait_and_tap "Choose audiobook folder" 20
+wait_and_tap "Add" 15      # bottom sheet appears
+wait_and_tap "Folder" 15   # single file or folder as book?
+wait_and_tap "Audiobooks" 40 # DocumentsUI — cold start on a fresh AVD is slow
+wait_and_tap "USE THIS FOLDER" 20
 allow_tap
 allow_tap
-e2e_tap_text "Add"   # confirm book-root mode
+wait_and_tap "Add" 15      # confirm book-root mode
 sleep 8
 # First scan on a fresh AVD can be slow — poll for the book row.
 FOUND=""
