@@ -160,6 +160,10 @@ internal fun ListBookRow(
             var yAccum = 0f
             var claimed = false
             var completed = false
+            // Sync mirror of the finger position while claimed: the commit
+            // decision at pointer-up must not depend on queued snapTo
+            // coroutines having run yet.
+            var claimedDrag = 0f
             while (true) {
               val event = awaitPointerEvent()
               val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -180,16 +184,15 @@ internal fun ListBookRow(
               }
               if (claimed) {
                 if (drag.x != 0f) {
-                  scope.launch {
-                    dragX.snapTo((dragX.value + drag.x).coerceIn(0f, revealPx))
-                  }
+                  claimedDrag = (claimedDrag + drag.x).coerceIn(0f, revealPx)
+                  scope.launch { dragX.snapTo(claimedDrag) }
                 }
                 change.consume()
               }
               if (!change.pressed) break
             }
             if (claimed) {
-              if (dragX.value >= revealPx / 2f) {
+              if (claimedDrag >= revealPx / 2f) {
                 onSwipeToStar?.invoke()
                 completed = true
               }
