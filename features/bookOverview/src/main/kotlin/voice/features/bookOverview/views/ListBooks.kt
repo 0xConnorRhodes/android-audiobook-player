@@ -47,8 +47,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import voice.core.data.BookId
-import voice.core.ui.VoiceIcons
 import voice.core.ui.sharedCoverElementModifier
+import voice.core.ui.icons.VoiceIcons
 import voice.features.bookOverview.overview.BookOverviewCategory
 import voice.features.bookOverview.overview.BookOverviewItemViewState
 import voice.core.strings.R as StringsR
