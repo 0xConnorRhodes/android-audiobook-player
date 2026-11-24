@@ -30,6 +30,31 @@ class DataBaseMigratorTest {
   )
 
   @Test
+  fun migrate61To62AddsStarredColumnDefaultingToFalse() {
+    val dbName = "testDb"
+    val db = helper.createDatabase(dbName, 61)
+    db.execSQL(
+      "INSERT INTO `content2`(`id`,`playbackSpeed`,`skipSilence`,`isActive`,`lastPlayedAt`,`author`,`name`,`addedAt`," +
+        "`chapters`,`currentChapter`,`positionInChapter`,`cover`,`gain`,`genre`,`narrator`,`series`,`part`) " +
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      arrayOf<Any?>("book1", 1F, 0, 1, "1970-01-01T00:00:00Z", null, "Book", "1970-01-01T00:00:00Z", "[]", "c1", 0L, null, 0F, null, null, null, null),
+    )
+    db.close()
+
+    val migratedDb = helper.runMigrationsAndValidate(
+      dbName,
+      AppDb.VERSION,
+      true,
+      *allMigrations(),
+    )
+
+    val starred = migratedDb.query("SELECT starred FROM content2 WHERE id = 'book1'").mapRows {
+      getInt("starred")
+    }
+    assertEquals(expected = listOf(0), actual = starred)
+  }
+
+  @Test
   fun emptyTableLeadsToCorrectSchema() {
     val dbName = "testDb"
     val db = helper.createDatabase(dbName, 43)
