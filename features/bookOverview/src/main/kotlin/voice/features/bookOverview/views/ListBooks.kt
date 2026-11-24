@@ -155,9 +155,10 @@ internal fun ListBookRow(
           // switch. detectHorizontalDragGestures claims horizontal slop in
           // both directions and would eat the pager gesture.
           awaitEachGesture {
-            println("PROBE gesture-scope entered")
+            // requireUnconsumed = false: the card's clickable consumes the
+            // down change before this ancestor pointerInput sees it (the
+            // same thing detectHorizontalDragGestures does internally).
             val down = awaitFirstDown(requireUnconsumed = false)
-            println("PROBE down id=${down.id} pos=${down.position}")
             var xAccum = 0f
             var yAccum = 0f
             var claimed = false
@@ -168,8 +169,8 @@ internal fun ListBookRow(
             var claimedDrag = 0f
             while (true) {
               val event = awaitPointerEvent()
-              val change = event.changes.firstOrNull { it.id == down.id } ?: run { println("PROBE break no-change"); break }
-              println("PROBE claimed=$claimed consumed=${change.isConsumed} drag=${change.positionChange()} pressed=${change.pressed}")
+              val change = event.changes.firstOrNull { it.id == down.id } ?: break
+              if (change.isConsumed && !claimed) break
               val drag = change.positionChange()
               if (!claimed) {
                 xAccum += drag.x
