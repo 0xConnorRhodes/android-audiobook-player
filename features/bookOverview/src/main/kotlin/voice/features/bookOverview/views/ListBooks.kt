@@ -5,7 +5,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -53,6 +55,7 @@ import voice.features.bookOverview.overview.BookOverviewCategory
 import voice.features.bookOverview.overview.BookOverviewItemViewState
 import voice.core.strings.R as StringsR
 import voice.core.ui.R as UiR
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -129,15 +132,15 @@ internal fun ListBookRow(
   Box(modifier) {
     Box(
       Modifier.matchParentSize(),
-      contentAlignment = Alignment.CenterEnd,
+      contentAlignment = Alignment.CenterStart,
     ) {
       Icon(
         imageVector = VoiceIcons.Star,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.primary,
         modifier = Modifier
-          .padding(end = 28.dp)
-          .graphicsLayer { alpha = (-dragX.value / revealPx).coerceIn(0f, 1f) },
+          .padding(start = 28.dp)
+          .graphicsLayer { alpha = (dragX.value / revealPx).coerceIn(0f, 1f) },
       )
     }
     BookCard(
@@ -147,27 +150,58 @@ internal fun ListBookRow(
       modifier = Modifier
         .offset { IntOffset(dragX.value.roundToInt(), 0) }
         .pointerInput(revealPx) {
-          detectHorizontalDragGestures(
-            onHorizontalDrag = { change, dragAmount ->
-              change.consume()
-              scope.launch {
-                dragX.snapTo((dragX.value + dragAmount).coerceIn(-revealPx, 0f))
-              }
-            },
-            onDragEnd = {
-              if (onSwipeToStar != null && -dragX.value >= revealPx / 2f) {
-                onSwipeToStar()
-                scope.launch {
-                  dragX.animateTo(0f, tween(250, easing = FastOutSlowInEasing))
+          // Direction-aware swipe-to-star: claims only RIGHTWARD drags so
+          // the leftward drag stays free for the library pager's tab
+          // switch. detectHorizontalDragGestures claims horizontal slop in
+          // both directions and would eat the pager gesture.
+          awaitEachGesture {
+            val down = awaitFirstDown()
+            var xAccum = 0f
+            var yAccum = 0f
+            var claimed = false
+            var completed = false
+            while (true) {
+              val event = awaitPointerEvent()
+              val change = event.changes.firstOrNull { it.id == down.id } ?: break
+              if (change.isConsumed && !claimed) break
+              val drag = change.positionChange()
+              if (!claimed) {
+                xAccum += drag.x
+                yAccum += drag.y
+                val slop = viewConfiguration.touchSlop
+                if (xAccum > slop && xAccum > abs(yAccum)) {
+                  if (onSwipeToStar == null) break
+                  claimed = true
+                } else if (yAccum > slop || abs(yAccum) > slop || -xAccum > slop) {
+                  // Vertical scroll or a leftward drag: leave it unconsumed
+                  // for the LazyColumn / pager.
+                  break
                 }
-              } else {
-                scope.launch { dragX.animateTo(0f, spring()) }
               }
-            },
-            onDragCancel = {
-              scope.launch { dragX.animateTo(0f, spring()) }
-            },
-          )
+              if (claimed) {
+                if (drag.x != 0f) {
+                  scope.launch {
+                    dragX.snapTo((dragX.value + drag.x).coerceIn(0f, revealPx))
+                  }
+                }
+                change.consume()
+              }
+              if (!change.isPressed) break
+            }
+            if (claimed) {
+              if (dragX.value >= revealPx / 2f) {
+                onSwipeToStar()
+                completed = true
+              }
+              scope.launch {
+                if (completed) {
+                  dragX.animateTo(0f, tween(250, easing = FastOutSlowInEasing))
+                } else {
+                  dragX.animateTo(0f, spring())
+                }
+              }
+            }
+          }
         },
     ) {
       Column(Modifier.padding(bottom = 4.dp)) {

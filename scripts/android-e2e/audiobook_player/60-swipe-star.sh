@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# audiobook_player: swipe-to-star on library list rows (v60 feature).
+# audiobook_player: swipe-to-star on library list rows (v60 feature,
+# v61 direction flip).
 #
-# A left swipe on a book row stars it (star icon with content-desc
-# "Starred" appears on the row); a second left swipe unstares it. The
-# star persists in Room across force-stop/relaunch. Runs the full
-# star → restart → unstar cycle FOLDED, then again UNFOLDED on the
-# pooled fold AVD.
+# A RIGHT swipe on a book row stars it (star icon with content-desc
+# "Starred" appears on the row); a second right swipe unstares it. The
+# leftward drag belongs to the library pager (local → server tab), so
+# the scenario also proves coexistence: a left swipe ON the row must
+# switch to the On deck tab WITHOUT starring, and a right swipe must
+# never change tabs. Full star → restart → unstar cycle runs FOLDED,
+# then again UNFOLDED on the pooled fold AVD.
 #
 # MUST run on the fold AVD (posture switching via adb emu fold/unfold):
 #   the e2e runner audiobook_player 60-swipe-star --device-class fold
@@ -43,7 +46,7 @@ set_posture() { # fold|unfold
     sleep 3 # activity recreate + insets settle
 }
 
-swipe_row_left() { # right→left drag across the book row (drag-follow gesture)
+swipe_row_right() { # left→right drag across the book row (drag-follow gesture)
     # Stay well inside the screen: an end x within ~24dp of the edge is
     # claimed by the system back gesture (the app went home mid-scenario
     # once the swipe ended at x=40).
@@ -51,7 +54,43 @@ swipe_row_left() { # right→left drag across the book row (drag-follow gesture)
     read -r x1 y1 x2 y2 <<< "$(e2e_node_bounds "$BOOK")"
     read -r w h <<< "$(e2e_disp_size)"
     cy=$((y1 + (y2 - y1) / 2))
-    adb_e shell input swipe $((w * 75 / 100)) $cy $((w * 25 / 100)) $cy 600
+    adb_e shell input swipe $((w * 25 / 100)) $cy $((w * 75 / 100)) $cy 600
+}
+
+swipe_page_left() { # fast left fling on the row — must switch to On deck, not star
+    local w h x1 y1 x2 y2 cy
+    read -r x1 y1 x2 y2 <<< "$(e2e_node_bounds "$BOOK")"
+    read -r w h <<< "$(e2e_disp_size)"
+    cy=$((y1 + (y2 - y1) / 2))
+    adb_e shell input swipe $((w * 75 / 100)) $cy $((w * 25 / 100)) $cy 300
+}
+
+swipe_page_right() { # fast right fling mid-screen — On deck back to On phone
+    local w h cy
+    read -r w h <<< "$(e2e_disp_size)"
+    cy=$((h * 45 / 100))
+    adb_e shell input swipe $((w * 25 / 100)) $cy $((w * 75 / 100)) $cy 300
+}
+
+node_on_screen() { # TEXT — exit 0 when the node's bounds intersect the viewport
+    local b w h
+    b=$(e2e_node_bounds "$1" 2>/dev/null) || return 1
+    read -r w h <<< "$(e2e_disp_size)"
+    set -- $b
+    [ "$1" -lt "$w" ] && [ "$3" -gt 0 ] && [ "$2" -lt "$h" ] && [ "$4" -gt 0 ]
+}
+
+wait_on_deck_visible() { # poll until the On deck pane's own content is on screen
+    local waited=0
+    while true; do
+        if node_on_screen "Retry" || node_on_screen "No books on deck"; then return 0; fi
+        if [ "$waited" -ge 15 ]; then
+            echo "e2e: FAIL — On deck pane content never appeared on screen" >&2
+            e2e_dump | head -c 2000 >&2
+            return 1
+        fi
+        sleep 1; waited=$((waited + 1))
+    done
 }
 
 relaunch() { # force-stop + cold launch, wait for the library
@@ -147,11 +186,12 @@ run_star_cycle() { # POSTURE_TAG — full star → restart-persist → unstar cy
   e2e_wait_gone "Starred" 10 || { echo "e2e: FAIL [$tag] — fresh book shows a star" >&2; e2e_screenshot_matching_display "fail-$tag-fresh-has-star"; exit 1; }
   star_diag "$tag: fresh book has no star"
 
-  # 2. swipe left → star appears
-  swipe_row_left
-  e2e_wait_text "Starred" 10 || { echo "e2e: FAIL [$tag] — left swipe did not star the book" >&2; e2e_screenshot_matching_display "fail-$tag-no-star-after-swipe"; exit 1; }
+  # 2. right swipe → star appears, still on the local page
+  swipe_row_right
+  e2e_wait_text "Starred" 10 || { echo "e2e: FAIL [$tag] — right swipe did not star the book" >&2; e2e_screenshot_matching_display "fail-$tag-no-star-after-swipe"; exit 1; }
+  node_on_screen "$BOOK" || { echo "e2e: FAIL [$tag] — right swipe changed tabs" >&2; e2e_screenshot_matching_display "fail-$tag-tab-changed"; exit 1; }
   e2e_screenshot_matching_display "$tag-starred"
-  star_diag "$tag: swipe starred the book"
+  star_diag "$tag: right swipe starred the book"
 
   # 3. star persists across force-stop + relaunch
   relaunch
@@ -159,10 +199,25 @@ run_star_cycle() { # POSTURE_TAG — full star → restart-persist → unstar cy
   e2e_screenshot_matching_display "$tag-starred-after-restart"
   star_diag "$tag: star persisted across restart"
 
-  # 4. swipe left again → star cleared
-  swipe_row_left
+  # 4. right swipe again → star cleared
+  swipe_row_right
   e2e_wait_gone "Starred" 10 || { echo "e2e: FAIL [$tag] — second swipe did not unstar" >&2; e2e_screenshot_matching_display "fail-$tag-star-still-there"; exit 1; }
   star_diag "$tag: second swipe unstarred the book"
+
+  # 5. coexistence: a fast LEFT fling ON the row switches to On deck
+  #    (pager) and must NOT star the book
+  swipe_page_left
+  wait_on_deck_visible || { echo "e2e: FAIL [$tag] — left fling did not switch to On deck" >&2; e2e_screenshot_matching_display "fail-$tag-no-tab-switch"; exit 1; }
+  e2e_text_on_screen "Starred" && { echo "e2e: FAIL [$tag] — left page swipe starred the book" >&2; e2e_screenshot_matching_display "fail-$tag-left-swipe-starred"; exit 1; }
+  e2e_screenshot_matching_display "$tag-on-deck-tab"
+  star_diag "$tag: left fling switched tabs without starring"
+
+  # 6. back to the local page; row still unstarred
+  swipe_page_right
+  sleep 2
+  node_on_screen "$BOOK" || { echo "e2e: FAIL [$tag] — right fling did not return to On phone" >&2; e2e_screenshot_matching_display "fail-$tag-no-return"; exit 1; }
+  e2e_text_on_screen "Starred" && { echo "e2e: FAIL [$tag] — pager round trip starred the book" >&2; e2e_screenshot_matching_display "fail-$tag-return-starred"; exit 1; }
+  star_diag "$tag: returned to On phone, still unstarred"
 }
 
 # --- folded cycle ----------------------------------------------------------------

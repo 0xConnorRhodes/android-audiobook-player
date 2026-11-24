@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -52,7 +53,25 @@ class ListBookRowSwipeTest {
   }
 
   @Test
-  fun leftSwipeTogglesStar() {
+  fun rightSwipeTogglesStar() {
+    var toggles = 0
+    rule.setContent {
+      ListBookRow(
+        book = BookOverviewPreviewParameterProvider().book(),
+        onBookClick = {},
+        onBookLongClick = {},
+        onSwipeToStar = { toggles++ },
+      )
+    }
+
+    rule.onNodeWithText(bookName()).performTouchInput { swipeRight() }
+    rule.waitForIdle()
+
+    assertEquals(expected = 1, actual = toggles)
+  }
+
+  @Test
+  fun leftSwipeDoesNotToggle() {
     var toggles = 0
     rule.setContent {
       ListBookRow(
@@ -66,7 +85,7 @@ class ListBookRowSwipeTest {
     rule.onNodeWithText(bookName()).performTouchInput { swipeLeft() }
     rule.waitForIdle()
 
-    assertEquals(expected = 1, actual = toggles)
+    assertEquals(expected = 0, actual = toggles)
   }
 
   @Test
@@ -82,8 +101,8 @@ class ListBookRowSwipeTest {
     }
 
     rule.onNodeWithText(bookName()).performTouchInput {
-      down(centerRight)
-      moveBy(Offset(-width / 10f, 0f))
+      down(centerLeft)
+      moveBy(Offset(width / 10f, 0f))
       up()
     }
     rule.waitForIdle()
