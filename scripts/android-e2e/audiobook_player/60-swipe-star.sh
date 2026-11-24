@@ -57,19 +57,22 @@ swipe_row_right() { # left→right drag across the book row (drag-follow gesture
     adb_e shell input swipe $((w * 25 / 100)) $cy $((w * 75 / 100)) $cy 600
 }
 
-swipe_page_left() { # fast left fling on the row — must switch to On deck, not star
+swipe_page_left() { # fast left fling starting ON the row — pager switches to On deck
+    # input-swipe velocity is diluted by event interpolation: the pager's
+    # fling gate needs ~700px+ of travel in ≤100ms on the fold AVD —
+    # slower/shorter flings never advance the page (measured 2026-11).
     local w h x1 y1 x2 y2 cy
     read -r x1 y1 x2 y2 <<< "$(e2e_node_bounds "$BOOK")"
     read -r w h <<< "$(e2e_disp_size)"
     cy=$((y1 + (y2 - y1) / 2))
-    adb_e shell input swipe $((w * 75 / 100)) $cy $((w * 25 / 100)) $cy 300
+    adb_e shell input swipe $((w * 78 / 100)) $cy $((w * 22 / 100)) $cy 100
 }
 
 swipe_page_right() { # fast right fling mid-screen — On deck back to On phone
     local w h cy
     read -r w h <<< "$(e2e_disp_size)"
     cy=$((h * 45 / 100))
-    adb_e shell input swipe $((w * 25 / 100)) $cy $((w * 75 / 100)) $cy 300
+    adb_e shell input swipe $((w * 22 / 100)) $cy $((w * 78 / 100)) $cy 100
 }
 
 node_on_screen() { # TEXT — exit 0 when the node's bounds intersect the viewport
@@ -80,12 +83,19 @@ node_on_screen() { # TEXT — exit 0 when the node's bounds intersect the viewpo
     [ "$1" -lt "$w" ] && [ "$3" -gt 0 ] && [ "$2" -lt "$h" ] && [ "$4" -gt 0 ]
 }
 
-wait_on_deck_visible() { # poll until the On deck pane's own content is on screen
-    local waited=0
+# Page markers must be bounds-aware: the pager keeps the offscreen page
+# composed (beyondViewportPageCount = 1), so both pages' texts are always
+# in the dump — only the bounds tell which page is on screen.
+wait_page_state() { # on-phone|on-deck — poll until the book row is on/off screen
+    local want="$1" waited=0
     while true; do
-        if node_on_screen "Retry" || node_on_screen "No books on deck"; then return 0; fi
+        if node_on_screen "$BOOK"; then
+            [ "$want" = on-phone ] && return 0
+        else
+            [ "$want" = on-deck ] && return 0
+        fi
         if [ "$waited" -ge 15 ]; then
-            echo "e2e: FAIL — On deck pane content never appeared on screen" >&2
+            echo "e2e: FAIL — page never became $want" >&2
             e2e_dump | head -c 2000 >&2
             return 1
         fi
@@ -207,15 +217,14 @@ run_star_cycle() { # POSTURE_TAG — full star → restart-persist → unstar cy
   # 5. coexistence: a fast LEFT fling ON the row switches to On deck
   #    (pager) and must NOT star the book
   swipe_page_left
-  wait_on_deck_visible || { echo "e2e: FAIL [$tag] — left fling did not switch to On deck" >&2; e2e_screenshot_matching_display "fail-$tag-no-tab-switch"; exit 1; }
+  wait_page_state on-deck || { echo "e2e: FAIL [$tag] — left fling did not switch to On deck" >&2; e2e_screenshot_matching_display "fail-$tag-no-tab-switch"; exit 1; }
   e2e_text_on_screen "Starred" && { echo "e2e: FAIL [$tag] — left page swipe starred the book" >&2; e2e_screenshot_matching_display "fail-$tag-left-swipe-starred"; exit 1; }
   e2e_screenshot_matching_display "$tag-on-deck-tab"
   star_diag "$tag: left fling switched tabs without starring"
 
   # 6. back to the local page; row still unstarred
   swipe_page_right
-  sleep 2
-  node_on_screen "$BOOK" || { echo "e2e: FAIL [$tag] — right fling did not return to On phone" >&2; e2e_screenshot_matching_display "fail-$tag-no-return"; exit 1; }
+  wait_page_state on-phone || { echo "e2e: FAIL [$tag] — right fling did not return to On phone" >&2; e2e_screenshot_matching_display "fail-$tag-no-return"; exit 1; }
   e2e_text_on_screen "Starred" && { echo "e2e: FAIL [$tag] — pager round trip starred the book" >&2; e2e_screenshot_matching_display "fail-$tag-return-starred"; exit 1; }
   star_diag "$tag: returned to On phone, still unstarred"
 }
