@@ -155,7 +155,9 @@ internal fun ListBookRow(
           // switch. detectHorizontalDragGestures claims horizontal slop in
           // both directions and would eat the pager gesture.
           awaitEachGesture {
-            val down = awaitFirstDown()
+            println("PROBE gesture-scope entered")
+            val down = awaitFirstDown(requireUnconsumed = false)
+            println("PROBE down id=${down.id} pos=${down.position}")
             var xAccum = 0f
             var yAccum = 0f
             var claimed = false
