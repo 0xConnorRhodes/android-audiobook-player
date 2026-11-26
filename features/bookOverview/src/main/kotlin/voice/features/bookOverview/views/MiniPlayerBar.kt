@@ -52,8 +52,8 @@ import voice.core.ui.R as UiR
 
 /**
  * Podcasts-style mini player bar, docked between the library content and the
- * On phone / On deck tab bar: cover art, book title over the current chapter,
- * a bare play/pause button, and a hairline progress bar directly under the
+ * On phone / On deck tab bar: cover art, the book title alone (no subtitle
+ * line), a bare play/pause button, and a hairline progress bar directly under the
  * text row showing book-level progress. Tapping anywhere on the row reopens
  * the full player. A vertical swipe UP on the row is the Podcasts
  * mini-player pull: the drag births the playback sheet at the finger's
@@ -183,17 +183,13 @@ internal fun MiniPlayerBar(
             text = state.title,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
+            // Same size as the book titles in the library list rows
+            // (ListBooks: titleLarge scaled by 1.4).
+            style = MaterialTheme.typography.titleLarge.let { style ->
+              style.copy(fontSize = style.fontSize * 1.4f)
+            },
+            color = MaterialTheme.colorScheme.onSurface,
           )
-          if (state.chapter != null) {
-            Text(
-              text = state.chapter,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
         }
         IconButton(onClick = onPlayPauseClick) {
           Icon(

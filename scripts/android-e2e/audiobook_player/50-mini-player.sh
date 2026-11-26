@@ -9,7 +9,8 @@
 #   1. import the fixture book, start playback (player sheet opens)
 #   2. swipe the player down — library returns WITH the mini player docked:
 #      exactly ONE "Pause" content-desc (mini bar; the FAB must be gone),
-#      and the chapter line ("tone", the fixture file's chapter name) present
+#      the book title present in the mini bar (a second title node, below
+#      the library row), and NO subtitle/chapter line ("tone") anywhere
 #   3. tapping the mini bar row (bottom-most title match) reopens the player
 #   4. dismiss again, switch to the On deck tab: mini player still docked
 #   5. unfolded form factor (2076x2152 @ 480dpi): cold icon launch while
@@ -184,13 +185,20 @@ if [ -n "$(e2e_dump | grep 'content-desc="Play"')" ]; then
   e2e_screenshot fail-play-visible
   exit 1
 fi
-C=$(dump_and_find "tone" last)
-[ -n "$C" ] || { echo "e2e: FAIL — mini player chapter line ('tone') not on screen" >&2; e2e_screenshot fail-no-mini; exit 1; }
-mini_diag "mini player docked on On phone (1 pause control, chapter line present)"
+C=$(dump_and_find "$BOOK" last)
+[ -n "$C" ] || { echo "e2e: FAIL — mini player title not on screen" >&2; e2e_screenshot fail-no-mini; exit 1; }
+if e2e_dump | grep -q 'text="tone"'; then
+  echo "e2e: FAIL — mini player still shows the chapter/subtitle line (tone)" >&2
+  e2e_screenshot fail-mini-subtitle
+  exit 1
+fi
+TITLES=$(e2e_dump | grep -o "text=\"$BOOK\"" | wc -l)
+[ "$TITLES" -ge 2 ] || { echo "e2e: FAIL — expected the book title in both the library row and the mini player, found $TITLES" >&2; e2e_screenshot fail-mini-title-count; exit 1; }
+mini_diag "mini player docked on On phone (1 pause control, title only, no subtitle line)"
 e2e_screenshot 01-mini-player-on-phone
 
 # --- 3. tapping the mini bar reopens the player ----------------------------------
-tap_text "tone" last   # bottom-most match = the mini bar row, not the card
+tap_text "$BOOK" last   # bottom-most match = the mini bar row, not the card
 sleep 1
 e2e_wait_text "More" 15 || { echo "e2e: FAIL — mini player tap did not reopen the player" >&2; e2e_screenshot fail-reopen; exit 1; }
 if ! e2e_dump | grep -q 'class="android.widget.SeekBar"'; then
@@ -205,7 +213,7 @@ e2e_screenshot 02-player-reopened-from-mini
 adb_e shell input swipe 540 900 540 2200 350
 sleep 2
 e2e_wait_text "On phone" 15 || { echo "e2e: FAIL — second dismiss did not show the library" >&2; e2e_screenshot fail-dismiss-3b; exit 1; }
-C=$(dump_and_find "tone" last)
+C=$(dump_and_find "$BOOK" last)
 [ -n "$C" ] || { echo "e2e: FAIL — mini player not docked before the swipe-up phase" >&2; e2e_screenshot fail-no-mini-3b; exit 1; }
 read -r MX MY <<< "$C"
 # Slow drag up: the playback sheet must track the finger (no pause-then-
@@ -265,7 +273,7 @@ mini_diag "bar play button resumes playback"
 # travel, ~178dp after the touch slop the detector consumes) collapses.
 # Both slow (600ms), so neither is a fling — the raw displacement at
 # release alone decides (Podcasts' dragY rule).
-tap_text "tone" last   # open the player for the collapse phases
+tap_text "$BOOK" last   # open the player for the collapse phases
 sleep 1
 e2e_wait_text "More" 15 || { echo "e2e: FAIL — player did not open for the collapse phases" >&2; e2e_screenshot fail-3d-open; exit 1; }
 adb_e shell input swipe 540 900 540 1215 600
@@ -319,7 +327,7 @@ sleep 2
 e2e_wait_text "Current" 15 || { echo "e2e: FAIL — did not return to the library" >&2; e2e_screenshot fail-3e-library; exit 1; }
 NC=$(pause_count)
 [ "$NC" = "1" ] || { echo "e2e: FAIL — mini bar not docked after the settings change" >&2; e2e_screenshot fail-3e-bar; exit 1; }
-tap_text "tone" last
+tap_text "$BOOK" last
 sleep 1
 e2e_wait_text "More" 15 || { echo "e2e: FAIL — player did not open at the 50dp setting" >&2; e2e_screenshot fail-3e-open; exit 1; }
 adb_e shell input swipe 540 900 540 1100 600    # 200px ≈ 73dp, slow
@@ -329,7 +337,7 @@ NC=$(pause_count)
 [ "$NC" = "1" ] || { echo "e2e: FAIL — mini bar not docked after the ~75dp collapse" >&2; e2e_screenshot fail-3e-docked; exit 1; }
 mini_diag "50dp setting: ~75dp slow drag collapses to the mini player"
 e2e_screenshot 02g-short-drag-50dp-collapses
-tap_text "tone" last   # re-open so phase 4 starts from an open sheet
+tap_text "$BOOK" last   # re-open so phase 4 starts from an open sheet
 sleep 1
 e2e_wait_text "More" 15 || { echo "e2e: FAIL — player did not re-open before the On deck phase" >&2; e2e_screenshot fail-3d-reopen; exit 1; }
 

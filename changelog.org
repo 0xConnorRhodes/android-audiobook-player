@@ -1,3 +1,8 @@
+* Mini player shows only the book title, at list size (v62)
+<2026-11-25 Wed>
+
+The mini player had two problems in Connor's screenshot of "The Mage War": its title rendered in bodyMedium, much smaller than the book titles in the library list, and the chapter line under it repeated the same title, so the book name appeared twice in the bar. The bar now shows a single line, the book title in onSurface, styled exactly like a library list row title (titleLarge with the font size scaled by 1.4, as in ListBooks). The chapter subtitle line is removed entirely. Nothing else changes: cover, play/pause, progress hairline, tap and swipe-up expansion, and all playback behaviour are untouched, and the full player still shows its chapter. A new MiniPlayerBarTest case pins that the title is displayed and the chapter text does not exist, and the 50-mini-player e2e now asserts the title appears in both the library row and the mini bar with no "tone" subtitle node, tapping the bottom-most title to reopen the player.
+
 * Swipe-to-star flips to rightward drag (v61)
 <2026-11-24 Tue>
 

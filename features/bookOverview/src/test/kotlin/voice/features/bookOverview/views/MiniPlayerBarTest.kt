@@ -3,7 +3,9 @@ package voice.features.bookOverview.views
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -61,6 +63,16 @@ class MiniPlayerBarTest {
     // The bar settles the shared fraction (open on commit) and hands
     // ownership back to the sheet scene by clearing it.
     assertNull(PlaybackOpenDrag.fraction.value)
+  }
+
+  @Test
+  fun titleShownOnceAndChapterNotShown() {
+    rule.setContent {
+      MiniPlayerBar(state, onOpenPlayer = {}, onPlayPauseClick = {})
+    }
+
+    rule.onNodeWithText("Title").assertIsDisplayed()
+    rule.onNodeWithText("Chapter 1").assertDoesNotExist()
   }
 
   @Test
