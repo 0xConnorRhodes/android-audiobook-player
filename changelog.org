@@ -1,3 +1,8 @@
+* Full player played / remaining labels: no overlap, H:MM format (v64)
+<2026-11-26 Thu>
+
+The two book-level labels at the bottom left of the full player (left of the skip-back button) rendered on top of each other and showed decimal hours such as "8.7h played" / "0.7h remaining". They were a single Text with an embedded newline whose fontSize was doubled while the style lineHeight stayed at labelMedium size, so the second line painted over the first. They are now two separate Texts in a Column with 4dp spacing and an explicit lineHeight of 1.2x the font size, so they stay separated at any font scale. The amounts use a new Duration.formatHoursMinutes() that renders H:MM ("8:42 played" / "0:45 remaining"), matching the colon format used by the seek bar and library rows; the old decimal formatHours() and its test are replaced (FormatHoursMinutesTest). New e2e scenario 70-player-played-remaining asserts both labels match the H:MM pattern, that no decimal-hour text is shown, and that the remaining label's bounds start at or below the played label's bottom, folded and unfolded.
+
 * Mini player title a touch smaller: 28.6sp (v63)
 <2026-11-25 Wed>
 

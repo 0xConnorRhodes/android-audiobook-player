@@ -2,6 +2,7 @@ package voice.features.playbackScreen.view
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,15 +55,27 @@ internal fun PlaybackRow(
       Spacer(modifier = Modifier.size(16.dp))
       SkipButton(forward = true, onClick = onFastForwardClick)
     }
-    Text(
-      text = "${bookPosition.formatHours()} pl\n${remaining.formatHours()} rm",
-      style = MaterialTheme.typography.labelMedium,
-      fontSize = fontSize,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Column(
       modifier = Modifier
         .align(Alignment.CenterStart)
         .padding(start = 16.dp),
-    )
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Text(
+        text = "${bookPosition.formatHoursMinutes()} played",
+        style = MaterialTheme.typography.labelMedium,
+        fontSize = fontSize,
+        lineHeight = fontSize * 1.2F,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Text(
+        text = "${remaining.formatHoursMinutes()} remaining",
+        style = MaterialTheme.typography.labelMedium,
+        fontSize = fontSize,
+        lineHeight = fontSize * 1.2F,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
     Text(
       text = "${(progress * 100).toInt()}%",
       style = MaterialTheme.typography.labelMedium,
@@ -75,7 +88,7 @@ internal fun PlaybackRow(
   }
 }
 
-internal fun Duration.formatHours(): String {
-  val hours = inWholeMilliseconds / 3_600_000.0
-  return "%.1fh".format(hours)
+internal fun Duration.formatHoursMinutes(): String {
+  val totalMinutes = inWholeMinutes
+  return "%d:%02d".format(totalMinutes / 60, totalMinutes % 60)
 }
