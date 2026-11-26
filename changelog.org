@@ -1,3 +1,8 @@
+* Mini player title a touch smaller: 28.6sp (v63)
+<2026-11-25 Wed>
+
+Connor approved shrinking the v62 mini player title a little. It was titleLarge (22sp) scaled by 1.4, 30.8sp, exactly matching the library list rows. The mini player now scales titleLarge by 1.3 instead, 28.6sp. The list rows keep their 1.4 scale; this is the mini player only. Still one title line, no subtitle, everything else unchanged from v62.
+
 * Mini player shows only the book title, at list size (v62)
 <2026-11-25 Wed>
 

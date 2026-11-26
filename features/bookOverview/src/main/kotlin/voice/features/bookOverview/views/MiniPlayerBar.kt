@@ -183,10 +183,12 @@ internal fun MiniPlayerBar(
             text = state.title,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            // Same size as the book titles in the library list rows
-            // (ListBooks: titleLarge scaled by 1.4).
+            // Deliberately a touch smaller than the book titles in the
+            // library list rows (ListBooks: titleLarge scaled by 1.4).
+            // Connor approved titleLarge scaled by 1.3 (28.6sp) for the
+            // mini player only.
             style = MaterialTheme.typography.titleLarge.let { style ->
-              style.copy(fontSize = style.fontSize * 1.4f)
+              style.copy(fontSize = style.fontSize * 1.3f)
             },
             color = MaterialTheme.colorScheme.onSurface,
           )
