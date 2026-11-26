@@ -1,3 +1,8 @@
+* Full player labels back to "pl" / "rm" (v65)
+<2026-11-26 Thu>
+
+Correction to v64: Connor wants the original abbreviated labels. The full player lines read "H:MM pl" and "H:MM rm" again, exactly as before v64. Everything else from v64 is unchanged: the H:MM amounts (no decimal hours) and the spacing fix (two separate Texts in a spaced Column with scaled lineHeight, so the lines never overlap). The 70-player-played-remaining e2e now asserts the pl / rm labels.
+
 * Full player played / remaining labels: no overlap, H:MM format (v64)
 <2026-11-26 Thu>
 

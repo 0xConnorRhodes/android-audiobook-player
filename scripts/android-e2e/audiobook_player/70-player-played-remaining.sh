@@ -6,10 +6,11 @@
 # fontSize was doubled but the style lineHeight was not, so the lines
 # overlapped, and both amounts were decimal hours ("8.7h"). They are now
 # two separate Texts in a spaced Column, formatted H:MM
-# ("8:42 played" / "0:45 remaining").
+# ("8:42 pl" / "0:45 rm"; the labels stay the original "pl" / "rm"
+# abbreviations, only the amounts changed format).
 #
 #   1. import the fixture book, open the player, start playback
-#   2. folded: both labels present, matching ^H:MM (played|remaining)$,
+#   2. folded: both labels present, matching ^H:MM (pl|rm)$,
 #      no decimal-hour text anywhere, and the remaining node's top is at
 #      or below the played node's bottom (bounds prove no overlap)
 #   3. unfolded (2076x2152 @ 480dpi, cold icon launch while playing):
@@ -81,15 +82,15 @@ for node in re.finditer(r"<node [^>]*>", xml):
         print(f"FAIL {label}: decimal-hour label still shown: {text!r}")
         sys.exit(1)
     bounds = tuple(int(bm.group(i)) for i in range(1, 5))
-    if re.fullmatch(r"\d+:\d{2} played", text):
+    if re.fullmatch(r"\d+:\d{2} pl", text):
         played = (text, bounds)
-    if re.fullmatch(r"\d+:\d{2} remaining", text):
+    if re.fullmatch(r"\d+:\d{2} rm", text):
         remaining = (text, bounds)
 if not played:
-    print(f"FAIL {label}: no H:MM played label")
+    print(f"FAIL {label}: no H:MM pl label")
     sys.exit(1)
 if not remaining:
-    print(f"FAIL {label}: no H:MM remaining label")
+    print(f"FAIL {label}: no H:MM rm label")
     sys.exit(1)
 if remaining[1][1] < played[1][3]:
     print(f"FAIL {label}: labels overlap: played bounds {played[1]}, remaining bounds {remaining[1]}")
@@ -199,4 +200,4 @@ diag "unfolded: labels separated, H:MM format"
 adb_e shell wm size reset >/dev/null
 adb_e shell wm density reset >/dev/null
 
-diag "PASS — played/remaining labels separated and in H:MM format, folded and unfolded"
+diag "PASS — pl/rm labels separated and in H:MM format, folded and unfolded"

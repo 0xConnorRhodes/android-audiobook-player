@@ -62,14 +62,14 @@ internal fun PlaybackRow(
       verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
       Text(
-        text = "${bookPosition.formatHoursMinutes()} played",
+        text = "${bookPosition.formatHoursMinutes()} pl",
         style = MaterialTheme.typography.labelMedium,
         fontSize = fontSize,
         lineHeight = fontSize * 1.2F,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       Text(
-        text = "${remaining.formatHoursMinutes()} remaining",
+        text = "${remaining.formatHoursMinutes()} rm",
         style = MaterialTheme.typography.labelMedium,
         fontSize = fontSize,
         lineHeight = fontSize * 1.2F,
