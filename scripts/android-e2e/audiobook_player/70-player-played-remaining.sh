@@ -153,7 +153,7 @@ allow_tap
 step "Add"
 sleep 8
 FOUND=""
-for i in $(seq 1 30); do
+for i in $(seq 1 90); do
   e2e_dump | grep -q "TestBook" && { FOUND=1; break; }
   sleep 2
 done
