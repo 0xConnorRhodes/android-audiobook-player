@@ -30,6 +30,8 @@ dump_and_find() {
   e2e_dump | E2E_T="$1" python3 -c '
 import os, re, sys
 target = os.environ["E2E_T"].lower()
+exact = []
+contains = []
 for node in re.finditer(r"<node [^>]*>", sys.stdin.read()):
     tag = node.group(0)
     tm = re.search(r" text=\"([^\"]*)\"", tag)
@@ -38,9 +40,14 @@ for node in re.finditer(r"<node [^>]*>", sys.stdin.read()):
     if not bm:
         continue
     texts = [tm.group(1) if tm else "", dm.group(1) if dm else ""]
+    center = ((int(bm.group(1)) + int(bm.group(3))) // 2, (int(bm.group(2)) + int(bm.group(4))) // 2)
+    if any(t.lower() == target for t in texts):
+        exact.append(center)
     if any(target in t.lower() for t in texts):
-        print((int(bm.group(1)) + int(bm.group(3))) // 2, (int(bm.group(2)) + int(bm.group(4))) // 2)
-        break'
+        contains.append(center)
+pool = exact or contains
+if pool:
+    print(*pool[0])'
 }
 
 tap_text() {
