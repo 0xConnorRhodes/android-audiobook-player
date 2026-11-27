@@ -98,14 +98,14 @@ adb_e shell pm clear "$PKG" >/dev/null
 adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 adb_e shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO >/dev/null 2>&1 || true
 adb_e shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
-adb_e shell rm -rf /sdcard/Audiobooks/* >/dev/null
-adb_e shell mkdir -p /sdcard/Audiobooks/TestBook
-if ! adb_e shell "[ -f /sdcard/Audiobooks/TestBook/tone.wav ]"; then
+BOOK="TestBook-$$"
+adb_e shell mkdir -p "/sdcard/Audiobooks/$BOOK"
+if ! adb_e shell "[ -f /sdcard/Audiobooks/$BOOK/tone.wav ]"; then
   [ -f /tmp/e2e_tone300.wav ] || python3 -c '
 import wave, math, struct
 w = wave.open("/tmp/e2e_tone300.wav", "w"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
 w.writeframes(b"".join(struct.pack("<h", int(22000*math.sin(2*math.pi*440*i/44100))) for i in range(44100*300))); w.close()'
-  adb_e push /tmp/e2e_tone300.wav /sdcard/Audiobooks/TestBook/tone.wav >/dev/null
+  adb_e push /tmp/e2e_tone300.wav "/sdcard/Audiobooks/$BOOK/tone.wav" >/dev/null
 fi
 adb_e shell cmd statusbar collapse >/dev/null 2>&1 || true
 adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
@@ -119,20 +119,20 @@ import_flow() {
   tap_text "Add"; sleep 8
 }
 import_flow
-FOUND=""; for i in $(seq 1 30); do { e2e_dump || true; } | grep -q 'tone' && { FOUND=1; break; }; sleep 2; done
+FOUND=""; for i in $(seq 1 30); do { e2e_dump || true; } | grep -q "$BOOK" && { FOUND=1; break; }; sleep 2; done
 if [ -z "$FOUND" ]; then
   # The SAF flow occasionally drops back to the setup screen without
   # scanning (fail dumps showed "No audiobooks yet" with the folder
   # unchosen). Run the whole flow once more.
   diag "import not visible after first flow; retrying the folder flow"
   import_flow
-  for i in $(seq 1 90); do { e2e_dump || true; } | grep -q 'tone' && { FOUND=1; break; }; sleep 2; done
+  for i in $(seq 1 90); do { e2e_dump || true; } | grep -q "$BOOK" && { FOUND=1; break; }; sleep 2; done
 fi
 [ -n "$FOUND" ] || { echo "e2e: FAIL — book not imported" >&2; { e2e_dump || true; } > "$E2E_OUT/fail-no-book-dump.xml"; e2e_screenshot fail-no-book; exit 1; }
 
 # --- open player, play, then pause so position is stable ----------------------
 # (the library row title is the file metadata title, "tone")
-tap_text "tone"; sleep 2
+C=$(find_node "$BOOK"); if [ -n "$C" ]; then set -- $C; adb_e shell input tap "$1" "$2"; sleep 2; else tap_text "tone"; sleep 2; fi
 tap_text "Play"
 wait_present "Pause" || { echo "e2e: FAIL — playback never started" >&2; e2e_screenshot fail-not-playing; exit 1; }
 sleep 3
