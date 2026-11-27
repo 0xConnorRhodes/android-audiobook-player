@@ -161,7 +161,8 @@ present "Decrease speed" || { echo "e2e: FAIL — play/pause tap dismissed the p
 tap_text "Pause"; wait_present "Play" || exit 1
 POS=$(pl_label)
 tap_text "Fast forward"; sleep 1
-[ "$(pl_label)" != "$POS" ] || { echo "e2e: FAIL — fast-forward did not act with panel open" >&2; exit 1; }
+CHANGED=""; for i in 1 2 3 4 5; do [ "$(pl_label)" != "$POS" ] && { CHANGED=1; break; }; sleep 1; done
+[ -n "$CHANGED" ] || { echo "e2e: FAIL — fast-forward did not act with panel open (still $POS)" >&2; e2e_screenshot fail-ff; exit 1; }
 present "Decrease speed" || { echo "e2e: FAIL — skip tap dismissed the panel" >&2; exit 1; }
 diag "control taps act, panel stays open ✓"
 
