@@ -115,7 +115,8 @@ for step in "Choose audiobook folder" "Add" "Folder" "Audiobooks" "USE THIS FOLD
 C=$(find_node "ALLOW"); [ -n "$C" ] && { set -- $C; adb_e shell input tap "$1" "$2"; sleep 2; }
 C=$(find_node "ALLOW"); [ -n "$C" ] && { set -- $C; adb_e shell input tap "$1" "$2"; sleep 2; }
 tap_text "Add"; sleep 8
-wait_present "TestBook" || { echo "e2e: FAIL — book not imported" >&2; exit 1; }
+FOUND=""; for i in $(seq 1 90); do present "TestBook" && { FOUND=1; break; }; sleep 2; done
+[ -n "$FOUND" ] || { echo "e2e: FAIL — book not imported" >&2; exit 1; }
 
 # --- open player, play, then pause so position is stable ----------------------
 tap_text "TestBook"; sleep 2
