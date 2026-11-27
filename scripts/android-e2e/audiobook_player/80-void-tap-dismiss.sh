@@ -72,6 +72,11 @@ for node in re.finditer(r"<node [^>]*>", sys.stdin.read()):
     if tm: print(tm.group(1)); break'
 }
 cover_node() { find_node "Cover"; }
+rm_label() { { e2e_dump || true; } | E2E_X=1 python3 -c "
+import re, sys
+m = re.search(r'([0-9]+:[0-9]{2}) rm', sys.stdin.read())
+print(m.group(1) if m else '')"
+}
 screen_h() {
   { e2e_dump || true; } | python3 -c '
 import re, sys
@@ -159,10 +164,10 @@ diag "in-panel stepper: speed 1.05x, panel open ✓"
 tap_text "Play"; wait_present "Pause" || { echo "e2e: FAIL — play control did not act with panel open" >&2; exit 1; }
 present "Decrease speed" || { echo "e2e: FAIL — play/pause tap dismissed the panel" >&2; exit 1; }
 tap_text "Pause"; wait_present "Play" || exit 1
-POS=$(pl_label)
+POS=$(rm_label)
 tap_text "Fast forward"; sleep 1
-CHANGED=""; for i in 1 2 3 4 5; do [ "$(pl_label)" != "$POS" ] && { CHANGED=1; break; }; sleep 1; done
-[ -n "$CHANGED" ] || { echo "e2e: FAIL — fast-forward did not act with panel open (still $POS)" >&2; e2e_screenshot fail-ff; exit 1; }
+CHANGED=""; for i in 1 2 3 4 5; do [ "$(rm_label)" != "$POS" ] && { CHANGED=1; break; }; sleep 1; done
+[ -n "$CHANGED" ] || { echo "e2e: FAIL — fast-forward did not act with panel open (rm still $POS)" >&2; e2e_screenshot fail-ff; exit 1; }
 present "Decrease speed" || { echo "e2e: FAIL — skip tap dismissed the panel" >&2; exit 1; }
 diag "control taps act, panel stays open ✓"
 
