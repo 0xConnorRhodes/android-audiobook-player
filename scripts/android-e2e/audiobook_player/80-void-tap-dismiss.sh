@@ -85,6 +85,14 @@ m = re.search(r"bounds=\"\[0,0\]\[(\d+),(\d+)\]", sys.stdin.read())
 print(m.group(2) if m else 2400)'
 }
 
+screen_w() { adb_e shell wm size | grep -oE '[0-9]+x[0-9]+' | head -1 | cut -dx -f1; }
+# The Cover semantics node is not reliably present in uiautomator dumps
+# (it vanishes from the tree while panels are open), so artwork and void
+# taps use screen fractions taken from the folded/unfolded screenshots:
+# the artwork sits centered in the cover box, void-above is the letterbox
+# margin under the app bar, void-below is the empty strip under the
+# playback row.
+tap_frac() { local W H; W=$(screen_w); H=$(screen_h); adb_e shell input tap "$(( W * $1 / 1000 ))" "$(( H * $2 / 1000 ))"; sleep 2; }
 assert_paused_at() { # POS SPEED CONTEXT
   present "Play" || { echo "e2e: FAIL — $3: not paused after dismiss tap" >&2; e2e_screenshot "fail-$3-playing"; exit 1; }
   local P S; P=$(pl_label); S=$(speed_label)
@@ -148,8 +156,7 @@ POS=$(pl_label); SPD=$(speed_label)
 diag "baseline paused at $POS speed $SPD"
 
 # --- 1. no panel open: artwork tap keeps prior behavior ------------------------
-N=$(cover_node); [ -n "$N" ] || { echo "e2e: FAIL — no Cover node" >&2; exit 1; }
-set -- $N; adb_e shell input tap "$1" "$2"; sleep 2
+tap_frac 500 385
 present "Decrease speed" && { echo "e2e: FAIL — artwork tap opened a panel" >&2; exit 1; }
 assert_paused_at "$POS" "$SPD" no-panel-artwork
 
@@ -176,20 +183,18 @@ diag "control taps act, panel stays open ✓"
 
 # --- 3. dismissals: artwork, void above, void below ----------------------------
 POS=$(pl_label); SPD=$(speed_label)
-N=$(cover_retry); set -- $N; adb_e shell input tap "$1" "$2"; sleep 2
+tap_frac 500 385
 wait_absent "Decrease speed" || { echo "e2e: FAIL — artwork tap did not dismiss speed panel" >&2; e2e_screenshot fail-artwork-dismiss; exit 1; }
 assert_paused_at "$POS" "$SPD" artwork-dismiss
 
 tap_text "$SPD"; wait_present "Decrease speed" || { echo "e2e: FAIL — speed panel did not reopen" >&2; exit 1; }
-N=$(cover_retry); set -- $N
 # void above the panel: top letterbox margin inside the cover box
-adb_e shell input tap "$1" "$(( $4 + 24 ))"; sleep 2
+tap_frac 500 150
 wait_absent "Decrease speed" || { echo "e2e: FAIL — void-above tap did not dismiss speed panel" >&2; e2e_screenshot fail-void-above; exit 1; }
 assert_paused_at "$POS" "$SPD" void-above-dismiss
 
 tap_text "$SPD"; wait_present "Decrease speed" || { echo "e2e: FAIL — speed panel did not reopen (2)" >&2; exit 1; }
-H=$(screen_h); W2=$(cover_retry); set -- $W2
-adb_e shell input tap "$1" "$(( H - 90 ))"; sleep 2
+tap_frac 500 955
 wait_absent "Decrease speed" || { echo "e2e: FAIL — void-below tap did not dismiss speed panel" >&2; e2e_screenshot fail-void-below; exit 1; }
 assert_paused_at "$POS" "$SPD" void-below-dismiss
 e2e_screenshot 02-speed-panel-dismissed
@@ -204,7 +209,7 @@ tap_text "Play"; wait_present "Pause" || { echo "e2e: FAIL — play did not act 
 present "Start" || { echo "e2e: FAIL — play tap dismissed the clip panel" >&2; exit 1; }
 tap_text "Pause"; wait_present "Play" || exit 1
 POS=$(pl_label); SPD=$(speed_label)
-N=$(cover_retry); set -- $N; adb_e shell input tap "$1" "$2"; sleep 2
+tap_frac 500 385
 wait_absent "Start" || { echo "e2e: FAIL — artwork tap did not dismiss clip panel" >&2; e2e_screenshot fail-clip-dismiss; exit 1; }
 assert_paused_at "$POS" "$SPD" clip-artwork-dismiss
 e2e_screenshot 03-clip-panel-dismissed
@@ -215,8 +220,7 @@ tap_text "$SPD"; wait_present "Decrease speed" || { echo "e2e: FAIL — unfolded
 e2e_screenshot 04-unfolded-panel-open
 e2e_assert_status_bar_legible "$E2E_OUT/04-unfolded-panel-open.png" unfolded || exit 1
 POS=$(pl_label)
-N=$(cover_node); [ -n "$N" ] || { echo "e2e: FAIL — unfolded: no Cover node" >&2; exit 1; }
-set -- $N; adb_e shell input tap "$1" "$2"; sleep 2
+tap_frac 500 350
 wait_absent "Decrease speed" || { echo "e2e: FAIL — unfolded: artwork tap did not dismiss" >&2; e2e_screenshot fail-unfolded-dismiss; exit 1; }
 present "Play" || { echo "e2e: FAIL — unfolded: dismiss tap toggled playback" >&2; exit 1; }
 [ "$(pl_label)" = "$POS" ] || { echo "e2e: FAIL — unfolded: dismiss tap moved position" >&2; exit 1; }
