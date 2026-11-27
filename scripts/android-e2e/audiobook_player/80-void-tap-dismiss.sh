@@ -72,6 +72,7 @@ for node in re.finditer(r"<node [^>]*>", sys.stdin.read()):
     if tm: print(tm.group(1)); break'
 }
 cover_node() { find_node "Cover"; }
+cover_retry() { local N="" i; for i in 1 2 3 4 5; do N=$(cover_node); [ -n "$N" ] && break; sleep 1; done; [ -n "$N" ] || { echo "e2e: FAIL — no Cover node" >&2; exit 1; }; printf '%s' "$N"; }
 rm_label() { { e2e_dump || true; } | E2E_X=1 python3 -c "
 import re, sys
 m = re.search(r'([0-9]+:[0-9]{2}) rm', sys.stdin.read())
@@ -175,19 +176,19 @@ diag "control taps act, panel stays open ✓"
 
 # --- 3. dismissals: artwork, void above, void below ----------------------------
 POS=$(pl_label); SPD=$(speed_label)
-N=$(cover_node); set -- $N; adb_e shell input tap "$1" "$2"; sleep 2
+N=$(cover_retry); set -- $N; adb_e shell input tap "$1" "$2"; sleep 2
 wait_absent "Decrease speed" || { echo "e2e: FAIL — artwork tap did not dismiss speed panel" >&2; e2e_screenshot fail-artwork-dismiss; exit 1; }
 assert_paused_at "$POS" "$SPD" artwork-dismiss
 
 tap_text "$SPD"; wait_present "Decrease speed" || { echo "e2e: FAIL — speed panel did not reopen" >&2; exit 1; }
-N=$(cover_node); set -- $N
+N=$(cover_retry); set -- $N
 # void above the panel: top letterbox margin inside the cover box
 adb_e shell input tap "$1" "$(( $4 + 24 ))"; sleep 2
 wait_absent "Decrease speed" || { echo "e2e: FAIL — void-above tap did not dismiss speed panel" >&2; e2e_screenshot fail-void-above; exit 1; }
 assert_paused_at "$POS" "$SPD" void-above-dismiss
 
 tap_text "$SPD"; wait_present "Decrease speed" || { echo "e2e: FAIL — speed panel did not reopen (2)" >&2; exit 1; }
-H=$(screen_h); W2=$(cover_node); set -- $W2
+H=$(screen_h); W2=$(cover_retry); set -- $W2
 adb_e shell input tap "$1" "$(( H - 90 ))"; sleep 2
 wait_absent "Decrease speed" || { echo "e2e: FAIL — void-below tap did not dismiss speed panel" >&2; e2e_screenshot fail-void-below; exit 1; }
 assert_paused_at "$POS" "$SPD" void-below-dismiss
@@ -203,7 +204,7 @@ tap_text "Play"; wait_present "Pause" || { echo "e2e: FAIL — play did not act 
 present "Start" || { echo "e2e: FAIL — play tap dismissed the clip panel" >&2; exit 1; }
 tap_text "Pause"; wait_present "Play" || exit 1
 POS=$(pl_label); SPD=$(speed_label)
-N=$(cover_node); set -- $N; adb_e shell input tap "$1" "$2"; sleep 2
+N=$(cover_retry); set -- $N; adb_e shell input tap "$1" "$2"; sleep 2
 wait_absent "Start" || { echo "e2e: FAIL — artwork tap did not dismiss clip panel" >&2; e2e_screenshot fail-clip-dismiss; exit 1; }
 assert_paused_at "$POS" "$SPD" clip-artwork-dismiss
 e2e_screenshot 03-clip-panel-dismissed
