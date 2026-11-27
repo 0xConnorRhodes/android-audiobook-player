@@ -1,3 +1,8 @@
+* Tap void space or artwork to dismiss an open panel (v67)
+<2026-11-27 Fri>
+
+In the full player, tapping the empty space of the screen (above or below an open panel, including tapping the album artwork) now dismisses the open in-place panel, exactly like tapping its toolbar button again. One shared mechanism covers every in-place panel: the variable-speed panel and the clip panel. The dismiss handler lives only on the background/artwork layer (Modifier.voidTapDismiss in BookPlayContent, wired from BookPlayView with panelOpen / onDismissPanel), never as a global tap interceptor: tapping any actual control (play/pause, skip forward/back, chapter previous/next, the seek bar, the chapter selector, other toolbar buttons) does its normal action and the panel stays open, taps inside the open panel work as before, and the dismiss tap itself has no other effect (no play/pause toggle, no seek, no speed change). With no panel open, artwork and void taps keep their previous behavior. The sleep timer is not covered: it is a modal bottom sheet that already dismisses on its scrim. New e2e scenario 80-void-tap-dismiss covers all of this, folded and unfolded, including status bar contrast.
+
 * Full player labels back to "pl" / "rm" (v65)
 <2026-11-26 Thu>
 
