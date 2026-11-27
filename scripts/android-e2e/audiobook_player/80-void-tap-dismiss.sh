@@ -116,11 +116,12 @@ allow_tap() { local C="" i; for i in $(seq 1 6); do C=$(find_node "ALLOW"); [ -n
 allow_tap
 allow_tap
 tap_text "Add"; sleep 8
-FOUND=""; for i in $(seq 1 90); do present "TestBook" && { FOUND=1; break; }; sleep 2; done
+FOUND=""; for i in $(seq 1 90); do present "tone" && { FOUND=1; break; }; sleep 2; done
 [ -n "$FOUND" ] || { echo "e2e: FAIL — book not imported" >&2; e2e_screenshot fail-no-book; exit 1; }
 
 # --- open player, play, then pause so position is stable ----------------------
-tap_text "TestBook"; sleep 2
+# (the library row title is the file metadata title, "tone")
+tap_text "tone"; sleep 2
 tap_text "Play"
 wait_present "Pause" || { echo "e2e: FAIL — playback never started" >&2; e2e_screenshot fail-not-playing; exit 1; }
 sleep 3
