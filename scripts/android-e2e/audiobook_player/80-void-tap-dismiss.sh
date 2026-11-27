@@ -112,11 +112,12 @@ adb_e shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 6
 C=$(find_node "Allow"); [ -n "$C" ] && { set -- $C; adb_e shell input tap "$1" "$2"; sleep 2; }
 for step in "Choose audiobook folder" "Add" "Folder" "Audiobooks" "USE THIS FOLDER"; do tap_text "$step"; done
-C=$(find_node "ALLOW"); [ -n "$C" ] && { set -- $C; adb_e shell input tap "$1" "$2"; sleep 2; }
-C=$(find_node "ALLOW"); [ -n "$C" ] && { set -- $C; adb_e shell input tap "$1" "$2"; sleep 2; }
+allow_tap() { local C="" i; for i in $(seq 1 6); do C=$(find_node "ALLOW"); [ -n "$C" ] && break; sleep 2; done; if [ -n "$C" ]; then set -- $C; adb_e shell input tap "$1" "$2"; sleep 2; fi; }
+allow_tap
+allow_tap
 tap_text "Add"; sleep 8
 FOUND=""; for i in $(seq 1 90); do present "TestBook" && { FOUND=1; break; }; sleep 2; done
-[ -n "$FOUND" ] || { echo "e2e: FAIL — book not imported" >&2; exit 1; }
+[ -n "$FOUND" ] || { echo "e2e: FAIL — book not imported" >&2; e2e_screenshot fail-no-book; exit 1; }
 
 # --- open player, play, then pause so position is stable ----------------------
 tap_text "TestBook"; sleep 2
