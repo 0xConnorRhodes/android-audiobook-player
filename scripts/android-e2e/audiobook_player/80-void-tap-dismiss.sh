@@ -190,7 +190,7 @@ assert_paused_at "$POS" "$SPD" artwork-dismiss
 tap_text "$SPD"; wait_present "Decrease speed" || { echo "e2e: FAIL — speed panel did not reopen" >&2; exit 1; }
 # void above the panel: top letterbox margin inside the cover box
 tap_frac 500 150
-wait_absent "Decrease speed" || { echo "e2e: FAIL — void-above tap did not dismiss speed panel" >&2; e2e_screenshot fail-void-above; exit 1; }
+wait_absent "Decrease speed" || { echo "e2e: FAIL — void-above tap did not dismiss speed panel" >&2; { e2e_dump || true; } > "$E2E_OUT/fail-void-above-dump.xml"; e2e_screenshot fail-void-above; exit 1; }
 assert_paused_at "$POS" "$SPD" void-above-dismiss
 
 tap_text "$SPD"; wait_present "Decrease speed" || { echo "e2e: FAIL — speed panel did not reopen (2)" >&2; exit 1; }
