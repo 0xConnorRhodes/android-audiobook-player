@@ -72,7 +72,7 @@ for node in re.finditer(r"<node [^>]*>", sys.stdin.read()):
     if tm: print(tm.group(1)); break'
 }
 cover_node() { find_node "Cover"; }
-cover_retry() { local N="" i; for i in 1 2 3 4 5; do N=$(cover_node); [ -n "$N" ] && break; sleep 1; done; [ -n "$N" ] || { echo "e2e: FAIL — no Cover node" >&2; exit 1; }; printf '%s' "$N"; }
+cover_retry() { local N="" i; for i in 1 2 3 4 5; do N=$(cover_node); [ -n "$N" ] && break; sleep 1; done; [ -n "$N" ] || { echo "e2e: FAIL — no Cover node" >&2; { e2e_dump || true; } > "$E2E_OUT/fail-no-cover-dump.xml"; e2e_screenshot fail-no-cover; exit 1; }; printf '%s' "$N"; }
 rm_label() { { e2e_dump || true; } | E2E_X=1 python3 -c "
 import re, sys
 m = re.search(r'([0-9]+:[0-9]{2}) rm', sys.stdin.read())
