@@ -27,7 +27,7 @@ diag() { echo "[ab-void-dismiss] $*"; }
 # First node whose text/content-desc exactly (preferred) or partially
 # matches $1: prints "cx cy x1 y1 x2 y2".
 find_node() {
-  e2e_dump | E2E_T="$1" python3 -c '
+  { e2e_dump || true; } | E2E_T="$1" python3 -c '
 import os, re, sys
 target = os.environ["E2E_T"].lower()
 exact = contains = None
@@ -58,14 +58,14 @@ wait_absent() { local i; for i in $(seq 1 10); do present "$1" || return 0; slee
 
 # "H:MM pl" book position label, e.g. 0:42
 pl_label() {
-  e2e_dump | python3 -c '
+  { e2e_dump || true; } | python3 -c '
 import re, sys
 for node in re.finditer(r"<node [^>]*>", sys.stdin.read()):
     tm = re.search(r" text=\"(\d+:\d{2} pl)\"", node.group(0))
     if tm: print(tm.group(1)); break'
 }
 speed_label() {
-  e2e_dump | python3 -c '
+  { e2e_dump || true; } | python3 -c '
 import re, sys
 for node in re.finditer(r"<node [^>]*>", sys.stdin.read()):
     tm = re.search(r" text=\"(\d+\.\d{2}x)\"", node.group(0))
@@ -73,7 +73,7 @@ for node in re.finditer(r"<node [^>]*>", sys.stdin.read()):
 }
 cover_node() { find_node "Cover"; }
 screen_h() {
-  e2e_dump | python3 -c '
+  { e2e_dump || true; } | python3 -c '
 import re, sys
 m = re.search(r"bounds=\"\[0,0\]\[(\d+),(\d+)\]", sys.stdin.read())
 print(m.group(2) if m else 2400)'
