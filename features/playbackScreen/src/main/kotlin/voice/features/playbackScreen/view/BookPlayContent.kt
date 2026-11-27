@@ -1,5 +1,7 @@
 package voice.features.playbackScreen.view
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,22 +42,32 @@ internal fun BookPlayContent(
   onSpeedChange: (Float) -> Unit,
   speedExpanded: Boolean,
   onSpeedExpandedChange: (Boolean) -> Unit,
+  panelOpen: Boolean = false,
+  onDismissPanel: () -> Unit = {},
   useLandscapeLayout: Boolean,
   clipSheet: @Composable () -> Unit = {},
 ) {
   if (useLandscapeLayout) {
-    Row(Modifier.padding(contentPadding)) {
-      CoverRow(
-        bookId = bookId,
-        cover = viewState.cover,
-        playing = viewState.playing,
-        onPlayClick = onPlayClick,
-        sleepTimerState = viewState.sleepTimerState,
+    Row(Modifier.padding(contentPadding).voidTapDismiss(panelOpen, onDismissPanel)) {
+      Box(
         modifier = Modifier
           .fillMaxHeight()
-          .weight(1F)
-          .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-      )
+          .weight(1F),
+      ) {
+        CoverRow(
+          bookId = bookId,
+          cover = viewState.cover,
+          playing = viewState.playing,
+          onPlayClick = onPlayClick,
+          sleepTimerState = viewState.sleepTimerState,
+          modifier = Modifier
+            .fillMaxSize()
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        )
+        if (panelOpen) {
+          Box(Modifier.fillMaxSize().voidTapDismiss(enabled = true, onDismissPanel))
+        }
+      }
       Column(
         modifier = Modifier
           .fillMaxHeight()
@@ -100,7 +112,7 @@ internal fun BookPlayContent(
           onSpeedChange = onSpeedChange,
           modifier = Modifier.fillMaxWidth(),
         )
-        clipSheet()
+        PanelSurface(panelOpen) { clipSheet() }
       }
     }
   } else {
@@ -118,7 +130,7 @@ internal fun BookPlayContent(
     val minVisibleCoverPx = with(LocalDensity.current) { 100.dp.toPx() }
     val coverHasRoom = collapsedCoverHeightPx >= minVisibleCoverPx
     val gap = if (speedExpanded && !coverHasRoom) 8.dp else 16.dp
-    Column(Modifier.padding(contentPadding)) {
+    Column(Modifier.padding(contentPadding).voidTapDismiss(panelOpen, onDismissPanel)) {
       if (coverHasRoom || !speedExpanded) {
         Box(
           modifier = Modifier
@@ -136,6 +148,12 @@ internal fun BookPlayContent(
               .fillMaxSize()
               .padding(start = 16.dp, end = 16.dp, top = 8.dp),
           )
+          if (panelOpen) {
+            // Artwork layer: sits above the cover (whose own tap toggles
+            // play/pause) and below the speed slider, so a tap on the art
+            // only dismisses the panel and has no other effect.
+            Box(Modifier.fillMaxSize().voidTapDismiss(enabled = true, onDismissPanel))
+          }
           if (coverHasRoom) {
             SpeedSlider(
               speed = viewState.playbackSpeed,
@@ -189,7 +207,35 @@ internal fun BookPlayContent(
         onFastForwardClick = onFastForwardClick,
       )
       Spacer(modifier = Modifier.size(gap * 1.5F))
-      clipSheet()
+      PanelSurface(panelOpen) { clipSheet() }
     }
+  }
+}
+
+/**
+ * Shared void-tap dismiss for every in-place toolbar panel on this screen
+ * (speed, clip). Applied only to the background/artwork layer and to void
+ * space: controls are children composed on top of it and consume their own
+ * taps first, so play/pause, skip, seek, chapter and other toolbar buttons
+ * keep their normal action and never dismiss. When no panel is open this is
+ * a no-op modifier and taps keep their previous behavior.
+ */
+@Composable
+private fun Modifier.voidTapDismiss(enabled: Boolean, onDismiss: () -> Unit): Modifier =
+  if (enabled) {
+    clickable(
+      interactionSource = remember { MutableInteractionSource() },
+      indication = null,
+      onClick = onDismiss,
+    )
+  } else {
+    this
+  }
+
+/** Consumes taps that land on an open panel's own surface without dismissing it. */
+@Composable
+private fun PanelSurface(panelOpen: Boolean, content: @Composable () -> Unit) {
+  Box(Modifier.voidTapDismiss(panelOpen) {}) {
+    content()
   }
 }

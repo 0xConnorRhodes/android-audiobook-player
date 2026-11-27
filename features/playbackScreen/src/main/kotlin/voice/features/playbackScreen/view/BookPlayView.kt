@@ -100,6 +100,15 @@ internal fun BookPlayView(
         onSpeedChange = onSpeedChange,
         speedExpanded = speedExpanded,
         onSpeedExpandedChange = { speedExpanded = it },
+        panelOpen = speedExpanded || clipViewState != null,
+        onDismissPanel = {
+          // One shared dismiss for every in-place panel: void/artwork taps
+          // close whatever is open, exactly as each panel's own toggle or
+          // close button would. Modal dialogs and the sleep timer bottom
+          // sheet are not in-place panels; they dismiss on their own scrim.
+          speedExpanded = false
+          if (clipViewState != null) onClipClose()
+        },
         useLandscapeLayout = useLandscapeLayout,
         clipSheet = {
           clipViewState?.let { state ->
