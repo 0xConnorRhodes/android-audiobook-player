@@ -156,7 +156,7 @@ POS=$(pl_label); SPD=$(speed_label)
 diag "baseline paused at $POS speed $SPD"
 
 # --- 1. no panel open: artwork tap keeps prior behavior ------------------------
-tap_frac 500 385
+tap_frac 500 453
 present "Decrease speed" && { echo "e2e: FAIL — artwork tap opened a panel" >&2; exit 1; }
 assert_paused_at "$POS" "$SPD" no-panel-artwork
 
@@ -183,18 +183,18 @@ diag "control taps act, panel stays open ✓"
 
 # --- 3. dismissals: artwork, void above, void below ----------------------------
 POS=$(pl_label); SPD=$(speed_label)
-tap_frac 500 385
+tap_frac 500 453
 wait_absent "Decrease speed" || { echo "e2e: FAIL — artwork tap did not dismiss speed panel" >&2; e2e_screenshot fail-artwork-dismiss; exit 1; }
 assert_paused_at "$POS" "$SPD" artwork-dismiss
 
 tap_text "$SPD"; wait_present "Decrease speed" || { echo "e2e: FAIL — speed panel did not reopen" >&2; exit 1; }
 # void above the panel: top letterbox margin inside the cover box
-tap_frac 500 150
+tap_frac 500 214
 wait_absent "Decrease speed" || { echo "e2e: FAIL — void-above tap did not dismiss speed panel" >&2; { e2e_dump || true; } > "$E2E_OUT/fail-void-above-dump.xml"; e2e_screenshot fail-void-above; exit 1; }
 assert_paused_at "$POS" "$SPD" void-above-dismiss
 
 tap_text "$SPD"; wait_present "Decrease speed" || { echo "e2e: FAIL — speed panel did not reopen (2)" >&2; exit 1; }
-tap_frac 500 955
+tap_frac 500 957
 wait_absent "Decrease speed" || { echo "e2e: FAIL — void-below tap did not dismiss speed panel" >&2; e2e_screenshot fail-void-below; exit 1; }
 assert_paused_at "$POS" "$SPD" void-below-dismiss
 e2e_screenshot 02-speed-panel-dismissed
@@ -209,7 +209,7 @@ tap_text "Play"; wait_present "Pause" || { echo "e2e: FAIL — play did not act 
 present "Start" || { echo "e2e: FAIL — play tap dismissed the clip panel" >&2; exit 1; }
 tap_text "Pause"; wait_present "Play" || exit 1
 POS=$(pl_label); SPD=$(speed_label)
-tap_frac 500 385
+tap_frac 500 453
 wait_absent "Start" || { echo "e2e: FAIL — artwork tap did not dismiss clip panel" >&2; e2e_screenshot fail-clip-dismiss; exit 1; }
 assert_paused_at "$POS" "$SPD" clip-artwork-dismiss
 e2e_screenshot 03-clip-panel-dismissed
