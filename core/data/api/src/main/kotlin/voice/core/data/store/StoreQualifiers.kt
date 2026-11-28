@@ -52,3 +52,6 @@ public annotation class NextTagsStore
 
 @Qualifier
 public annotation class PlayerDismissSwipeDistanceStore
+
+@Qualifier
+public annotation class SkipSilenceTuningStore

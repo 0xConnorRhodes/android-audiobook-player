@@ -16,6 +16,7 @@ dependencies {
   implementation(projects.core.sleeptimer.api)
   implementation(projects.features.sleepTimer)
 
+  implementation(libs.compose.material.icons.extended)
   implementation(libs.coil)
   implementation(libs.androidxCore)
   implementation(libs.navigation3.ui)

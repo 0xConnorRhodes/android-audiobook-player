@@ -137,6 +137,7 @@ fun BookPlayScreen(bookId: BookId) {
     onClipSave = clipViewModel::openSaveDialog,
     onClipClose = clipViewModel::close,
     onSkipSilenceClick = viewModel::toggleSkipSilence,
+    onSkipSilenceTuningChange = viewModel::setSkipSilenceTuning,
     onSleepTimerClick = viewModel::toggleSleepTimer,
     seekHistoryItems = viewModel.seekHistoryMenu.value,
     onSeekHistoryClick = viewModel::onSeekHistoryClick,

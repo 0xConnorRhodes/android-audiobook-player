@@ -5,6 +5,8 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.metadata.MetadataOutput
 import androidx.media3.exoplayer.text.TextOutput
@@ -13,6 +15,20 @@ import dev.zacsweers.metro.Inject
 
 @Inject
 class OnlyAudioRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+
+  // Audio sink with the tunable skip-silence chain (SkipSilence.kt)
+  // instead of the fixed processor behind ExoPlayer's built-in
+  // skipSilenceEnabled. The flag still reaches the chain through
+  // applySkipSilenceEnabled.
+  override fun buildAudioSink(
+    context: Context,
+    enableFloatOutput: Boolean,
+    enableAudioTrackPlaybackParams: Boolean,
+  ): AudioSink = DefaultAudioSink.Builder(context)
+    .setAudioProcessorChain(SkipSilenceChain)
+    .setEnableFloatOutput(enableFloatOutput)
+    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+    .build()
 
   override fun buildVideoRenderers(
     context: Context,

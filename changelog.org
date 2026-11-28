@@ -1,3 +1,8 @@
+* Skip silence tuning, matching Movie Player (v68)
+<2026-11-28 Sat>
+
+Skip silence in the player is now tunable, with the same interface as the Movie Player app. An icon-only toggle sits in the player app bar (Hearing icon on, HearingDisabled off): tap toggles skip silence for the book, long press opens the tuning sheet. The sheet is a non-scrolling overlay sized to its content with preset chips Gentle (silence kept 1.5s, shortest pause 2.0s), Balanced (0.4s / 0.6s), Aggressive (0.05s / 0.1s) plus a Custom state when the sliders match no preset, and two sliders in 0.05 steps: silence kept 0 to 2 seconds and shortest pause 0.1 to 3 seconds (0.1 floor). Tuning is a global setting (DataStore "skipSilenceTuning", default Balanced), applied live to ongoing playback without restarting the chapter. Playback now routes through a custom DefaultAudioSink whose processor chain (SkipSilenceChain in core/playback) holds a SilenceSkippingAudioProcessor built from the tuning: shortest pause becomes the minimum silence duration and silence kept becomes the maximum silence kept at retention ratio 1.0, replacing ExoPlayer's fixed built-in parameters; the per-book skipSilence flag still enables or disables the processor. New books now default to skip silence on. Unit tests cover the tuning model (presets, custom detection, 0.05 snapping, 0.1 floor) and the processor itself (synthetic tone / 12s silence / tone: Aggressive keeps almost none of the silence, Gentle about 1.5s). New e2e scenario 90-skip-silence-tuning covers the toggle, the sheet fully visible with no scrolling, presets, the slider Custom state and continuing playback, folded and unfolded.
+
 * Tap void space or artwork to dismiss an open panel (v67)
 <2026-11-27 Fri>
 

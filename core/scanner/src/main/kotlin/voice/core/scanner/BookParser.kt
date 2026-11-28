@@ -49,7 +49,9 @@ internal class BookParser(
         ?: analyzed?.title?.takeIf { file.isFile }
         ?: file.bookName(),
       playbackSpeed = 1F,
-      skipSilence = false,
+      // On by default, mirroring Movie Player: skip silence with the
+      // Balanced tuning until the user changes it for this book.
+      skipSilence = true,
       chapters = chapters.map { it.id },
       positionInChapter = 0L,
       currentChapter = chapters.first().id,

@@ -15,6 +15,7 @@ import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import voice.core.data.BookId
 import voice.core.data.GridMode
+import voice.core.data.SkipSilenceTuning
 import voice.core.data.ThemeColorScheme
 import voice.core.data.ThemeMode
 import voice.core.data.sleeptimer.SleepTimerPreference
@@ -98,6 +99,17 @@ public interface StoreModule {
     return factory.int(
       fileName = "playerDismissSwipeDistance",
       defaultValue = 150,
+    )
+  }
+
+  @Provides
+  @SingleIn(AppScope::class)
+  @SkipSilenceTuningStore
+  private fun skipSilenceTuning(factory: VoiceDataStoreFactory): DataStore<SkipSilenceTuning> {
+    return factory.create(
+      serializer = SkipSilenceTuning.serializer(),
+      fileName = "skipSilenceTuning",
+      defaultValue = SkipSilenceTuning.DEFAULT,
     )
   }
 

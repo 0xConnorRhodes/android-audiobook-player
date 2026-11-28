@@ -25,8 +25,10 @@ import voice.core.data.durationMs
 import voice.core.data.markForPosition
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.BookmarkRepo
+import voice.core.data.SkipSilenceTuning
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.store.CurrentBookStore
+import voice.core.data.store.SkipSilenceTuningStore
 import voice.core.data.store.SleepTimerPreferenceStore
 import voice.core.featureflag.ExperimentalPlaybackPersistenceQualifier
 import voice.core.featureflag.FeatureFlag
@@ -71,6 +73,8 @@ class BookPlayViewModel(
   dispatcherProvider: DispatcherProvider,
   @SleepTimerPreferenceStore
   private val sleepTimerPreferenceStore: DataStore<SleepTimerPreference>,
+  @SkipSilenceTuningStore
+  private val skipSilenceTuningStore: DataStore<SkipSilenceTuning>,
   @ExperimentalPlaybackPersistenceQualifier
   private val experimentalPlaybackPersistenceFeatureFlag: FeatureFlag<Boolean>,
   @KioskModeFeatureFlagQualifier
@@ -139,6 +143,8 @@ class BookPlayViewModel(
       book.content.positionInChapter - currentMark.startMs
     }
 
+    val skipSilenceTuning = remember { skipSilenceTuningStore.data }
+      .collectAsState(initial = SkipSilenceTuning.DEFAULT).value
     val sleepTime = remember { sleepTimer.state }.collectAsState().value
     val hasMoreThanOneChapter = book.chapters.sumOf { it.chapterMarks.count() } > 1
     return BookPlayViewState(
@@ -154,6 +160,7 @@ class BookPlayViewModel(
       cover = book.content.coverUrl,
       skipSilence = book.content.skipSilence,
       playbackSpeed = book.content.playbackSpeed,
+      skipSilenceTuning = skipSilenceTuning,
     )
   }
 
@@ -419,6 +426,12 @@ class BookPlayViewModel(
 
   fun onBatteryOptimizationRequested() {
     navigator.goTo(Destination.BatteryOptimization)
+  }
+
+  fun setSkipSilenceTuning(tuning: SkipSilenceTuning) {
+    scope.launch {
+      skipSilenceTuningStore.updateData { tuning.coerced() }
+    }
   }
 
   fun toggleSkipSilence() {

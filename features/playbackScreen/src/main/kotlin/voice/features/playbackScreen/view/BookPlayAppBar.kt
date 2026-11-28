@@ -13,12 +13,19 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Hearing
+import androidx.compose.material.icons.filled.HearingDisabled
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import voice.core.strings.R
 import voice.core.ui.icons.VoiceIcons
@@ -37,6 +44,7 @@ internal fun BookPlayAppBar(
   onBookmarkLongClick: () -> Unit,
   onClipClick: () -> Unit,
   onSkipSilenceClick: () -> Unit,
+  onSkipSilenceLongClick: () -> Unit,
   onVolumeAdjustClick: () -> Unit,
   onToggleFullscreenClick: () -> Unit,
   onCloseClick: () -> Unit,
@@ -101,6 +109,33 @@ internal fun BookPlayAppBar(
       Icon(
         imageVector = VoiceIcons.ContentCut,
         contentDescription = stringResource(id = R.string.clip_action_open),
+      )
+    }
+    // Skip silence toggle, icon only, matching Movie Player: tap
+    // toggles, long press opens the tuning sheet. Hearing icon when
+    // on, HearingDisabled when off.
+    Box(
+      modifier = Modifier
+        .size(40.dp)
+        .semantics {
+          contentDescription = if (viewState.skipSilence) {
+            "Skip silence on"
+          } else {
+            "Skip silence off"
+          }
+          toggleableState = ToggleableState(viewState.skipSilence)
+        }
+        .combinedClickable(
+          onClick = onSkipSilenceClick,
+          onLongClick = onSkipSilenceLongClick,
+          indication = ripple(bounded = false, radius = 20.dp),
+          interactionSource = remember { MutableInteractionSource() },
+        ),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        imageVector = if (viewState.skipSilence) Icons.Filled.Hearing else Icons.Filled.HearingDisabled,
+        contentDescription = null,
       )
     }
     OverflowMenu(

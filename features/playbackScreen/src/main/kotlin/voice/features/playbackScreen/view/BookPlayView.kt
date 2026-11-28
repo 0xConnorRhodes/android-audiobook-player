@@ -12,6 +12,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import voice.core.data.BookId
+import voice.core.data.SkipSilenceTuning
 import voice.core.ui.VoiceTheme
 import voice.features.playbackScreen.BookPlayViewState
 import voice.features.playbackScreen.SeekHistoryMenuItem
@@ -51,6 +52,7 @@ internal fun BookPlayView(
   onClipClose: () -> Unit,
   onSpeedChange: (Float) -> Unit,
   onSkipSilenceClick: () -> Unit,
+  onSkipSilenceTuningChange: (SkipSilenceTuning) -> Unit,
   onVolumeAdjustClick: () -> Unit,
   onToggleFullscreenClick: () -> Unit,
   onSkipToNext: () -> Unit,
@@ -63,6 +65,16 @@ internal fun BookPlayView(
   // the fixed content stack below and the cover region absorbs the change —
   // it can shrink to nothing in a split-screen pane, but never grows.
   var speedExpanded by remember { mutableStateOf(false) }
+  var showSkipTuning by remember { mutableStateOf(false) }
+  if (showSkipTuning) {
+    SkipSilenceTuningSheet(
+      skipSilence = viewState.skipSilence,
+      tuning = viewState.skipSilenceTuning,
+      onSkipSilenceClick = onSkipSilenceClick,
+      onTuningChange = onSkipSilenceTuningChange,
+      onDismiss = { showSkipTuning = false },
+    )
+  }
   Scaffold(
     snackbarHost = {
       SnackbarHost(hostState = snackbarHostState)
@@ -79,6 +91,7 @@ internal fun BookPlayView(
         onBookmarkLongClick = onBookmarkLongClick,
         onClipClick = onClipClick,
         onSkipSilenceClick = onSkipSilenceClick,
+        onSkipSilenceLongClick = { showSkipTuning = true },
         onVolumeAdjustClick = onVolumeAdjustClick,
         onToggleFullscreenClick = onToggleFullscreenClick,
         onCloseClick = onCloseClick,
@@ -169,6 +182,7 @@ private fun BookPlayPreview(
       onClipClose = {},
       onSpeedChange = {},
       onSkipSilenceClick = {},
+      onSkipSilenceTuningChange = {},
       onVolumeAdjustClick = {},
       onToggleFullscreenClick = {},
       onSkipToNext = {},

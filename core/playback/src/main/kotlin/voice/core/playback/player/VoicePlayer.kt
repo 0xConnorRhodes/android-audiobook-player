@@ -20,9 +20,11 @@ import voice.core.data.BookContent
 import voice.core.data.BookId
 import voice.core.data.markForPosition
 import voice.core.data.repo.BookRepository
+import voice.core.data.SkipSilenceTuning
 import voice.core.data.store.AutoRewindAmountStore
 import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.SeekTimeStore
+import voice.core.data.store.SkipSilenceTuningStore
 import voice.core.logging.api.Logger
 import voice.core.playback.PlaybackActive
 import voice.core.playback.RemotePositionPrompter
@@ -56,6 +58,8 @@ class VoicePlayer(
   private val seekTimeStore: DataStore<Int>,
   @AutoRewindAmountStore
   private val autoRewindAmountStore: DataStore<Int>,
+  @SkipSilenceTuningStore
+  private val skipSilenceTuningStore: DataStore<SkipSilenceTuning>,
   private val mediaItemProvider: MediaItemProvider,
   private val scope: CoroutineScope,
   private val volumeGain: VolumeGain,
@@ -118,6 +122,20 @@ class VoicePlayer(
     )
     remotePositionPrompter.responder = { seek, prompt ->
       onRemotePositionResponse(seek, prompt)
+    }
+    // Skip silence tuning, applied live: retune the shared processor
+    // chain, then toggle the ExoPlayer flag off and on so the audio
+    // sink rebuilds its pipeline with the new processor and the new
+    // parameters take over without restarting the chapter.
+    scope.launch {
+      skipSilenceTuningStore.data.collect { tuning ->
+        SkipSilenceChain.retune(tuning)
+        val exo = player as? ExoPlayer ?: return@collect
+        if (exo.skipSilenceEnabled) {
+          exo.skipSilenceEnabled = false
+          exo.skipSilenceEnabled = true
+        }
+      }
     }
     // Arm the boundary the moment the end-of-chapter timer is enabled, even if
     // playback is already underway (play()/onPlayWhenReadyChanged won't fire).

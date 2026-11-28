@@ -107,6 +107,7 @@ class VoicePlayerTest {
     },
     seekTimeStore = seekTimeStore,
     autoRewindAmountStore = autoRewindAmountStore,
+    skipSilenceTuningStore = MemoryDataStore(voice.core.data.SkipSilenceTuning.DEFAULT),
     scope = scope,
     mediaItemProvider = mediaItemProvider,
     volumeGain = mockk(relaxed = true),

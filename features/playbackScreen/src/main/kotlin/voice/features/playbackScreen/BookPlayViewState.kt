@@ -1,6 +1,7 @@
 package voice.features.playbackScreen
 
 import androidx.compose.runtime.Immutable
+import voice.core.data.SkipSilenceTuning
 import voice.core.playback.misc.Decibel
 import voice.features.sleepTimer.SleepTimerViewState
 import kotlin.time.Duration
@@ -19,6 +20,7 @@ data class BookPlayViewState(
   val cover: String?,
   val skipSilence: Boolean,
   val playbackSpeed: Float,
+  val skipSilenceTuning: SkipSilenceTuning = SkipSilenceTuning.DEFAULT,
 ) {
 
   sealed interface SleepTimerViewState {
