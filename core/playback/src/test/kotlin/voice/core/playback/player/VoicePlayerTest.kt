@@ -119,7 +119,7 @@ class VoicePlayerTest {
   )
 
   @Test
-  fun `getAvailableCommands drops seek in current media item to hide the notification seek bar`() =
+  fun `getAvailableCommands keeps seek in current media item so Wear position seeks are not dropped`() =
     scope.runTest {
       setMediaItems(
         listOf(
@@ -137,9 +137,12 @@ class VoicePlayerTest {
       assertTrue(
         internalPlayer.getAvailableCommands().contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
       )
-      // VoicePlayer strips it so no draggable seek bar is shown on the media
-      // notification, while seekTo(index, position) (SEEK_TO_MEDIA_ITEM) still works.
-      assertFalse(
+      // VoicePlayer must keep it advertised: the system maps it to
+      // PlaybackState ACTION_SEEK_TO, and Media3's legacy stub silently
+      // drops onSeekTo position seeks (the Wear OS media card's seek-back)
+      // when the command is not available. Removing it in v69 broke the
+      // watch's back button while its skip-forward kept working.
+      assertTrue(
         player.getAvailableCommands().contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
       )
     }

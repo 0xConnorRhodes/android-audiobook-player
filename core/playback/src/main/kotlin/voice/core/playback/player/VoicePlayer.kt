@@ -264,13 +264,16 @@ class VoicePlayer(
         COMMAND_SEEK_TO_NEXT,
         COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
       )
-      // Hide the draggable seek bar on the media notification. The system
-      // renders it whenever COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM is advertised
-      // (mapped to PlaybackState ACTION_SEEK_TO). Dropping it here removes the
-      // bar while leaving seeking intact: in-app seeking goes through
-      // seekTo(index, position) (COMMAND_SEEK_TO_MEDIA_ITEM), and rewind /
-      // fast-forward use COMMAND_SEEK_BACK / COMMAND_SEEK_FORWARD.
-      .remove(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+      // COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM stays advertised. The system maps
+      // it to PlaybackState ACTION_SEEK_TO, and controllers that seek by
+      // absolute position (the Wear OS media card, through the framework /
+      // legacy session) deliver their seeks as onSeekTo. Media3's legacy
+      // stub drops those calls silently when this command is not in the
+      // player's available commands, which is how the watch's seek-back
+      // did nothing while its skip-forward worked (v69). The cost of
+      // advertising it is the draggable seek bar in the system media
+      // player; in-app seeking is unaffected either way (it uses
+      // seekTo(index, position), COMMAND_SEEK_TO_MEDIA_ITEM).
       .build()
   }
 
@@ -284,19 +287,40 @@ class VoicePlayer(
   // COMMAND_SEEK_FORWARD) instead and keep the user-configured seek
   // time and its cross-file behavior.
   override fun seekToPreviousMediaItem() {
+    Logger.d("seek entry point: seekToPreviousMediaItem")
     seekBackWear()
   }
 
   override fun seekToNextMediaItem() {
+    Logger.d("seek entry point: seekToNextMediaItem")
     seekForwardWear()
   }
 
   override fun seekToPrevious() {
+    Logger.d("seek entry point: seekToPrevious")
     seekBackWear()
   }
 
   override fun seekToNext() {
+    Logger.d("seek entry point: seekToNext")
     seekForwardWear()
+  }
+
+  // Position seeks land here: the in-app seek bar (via seekTo(index,
+  // position)) and external controllers that seek by absolute position
+  // (the Wear OS media card's seek, delivered as onSeekTo). Logged so a
+  // controller seek that does nothing can be traced in logcat.
+  override fun seekTo(positionMs: Long) {
+    Logger.d("seek entry point: seekTo(positionMs=$positionMs)")
+    super.seekTo(positionMs)
+  }
+
+  override fun seekTo(
+    mediaItemIndex: Int,
+    positionMs: Long,
+  ) {
+    Logger.d("seek entry point: seekTo(index=$mediaItemIndex, positionMs=$positionMs)")
+    super.seekTo(mediaItemIndex, positionMs)
   }
 
   // Always report a next/previous item so the Wear card's arrows stay
@@ -347,6 +371,7 @@ class VoicePlayer(
   }
 
   override fun seekBack() {
+    Logger.d("seek entry point: seekBack")
     scope.launch {
       seekBackBy(seekTimeStore.data.first().seconds)
     }
@@ -390,6 +415,7 @@ class VoicePlayer(
   }
 
   override fun seekForward() {
+    Logger.d("seek entry point: seekForward")
     scope.launch {
       val skipAmount = seekTimeStore.data.first().seconds
 
