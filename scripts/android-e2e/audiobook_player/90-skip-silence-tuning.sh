@@ -151,7 +151,11 @@ diag "Gentle preset readout ✓"
 
 # --- 5. slider drag off a preset shows Custom -----------------------------------
 N=$(find_node "Silence kept slider"); set -- $N
-adb_e shell input swipe "$3" "$2" "$5" "$2" 300; sleep 2
+# Tap at 25% of the track (sets ~0.5s, off every preset). A swipe from the
+# track's left edge does not register on the M3 slider (verified 2026-11-28:
+# value stayed at the Gentle 1.50s after an edge-to-edge swipe).
+TX=$(( $3 + ($5 - $3) / 4 )); adb_e shell input tap "$TX" "$2"; sleep 2
+if ! present "Custom"; then N=$(find_node "Silence kept slider"); set -- $N; TX=$(( $3 + ($5 - $3) / 4 )); adb_e shell input swipe "$1" "$2" "$TX" "$2" 600; sleep 2; fi
 wait_present "Custom" || { echo "e2e: FAIL — slider drag did not produce the Custom state" >&2; { e2e_dump || true; } > "$E2E_OUT/fail-no-custom-dump.xml"; e2e_screenshot fail-no-custom; exit 1; }
 diag "slider drag -> Custom chip ✓"
 e2e_screenshot 03-sheet-custom
