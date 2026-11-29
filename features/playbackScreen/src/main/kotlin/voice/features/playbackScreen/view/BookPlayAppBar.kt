@@ -1,20 +1,16 @@
 package voice.features.playbackScreen.view
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material.icons.Icons
@@ -25,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -118,21 +113,10 @@ internal fun BookPlayAppBar(
     }
     // Skip silence toggle, icon only, matching Movie Player: tap
     // toggles, long press opens the tuning sheet. Hearing icon when
-    // on, HearingDisabled when off. Like Movie Player, the on state
-    // also fills the background behind the icon (primary circle,
-    // onPrimary glyph); off is the plain icon, no fill.
+    // on, HearingDisabled when off.
     Box(
       modifier = Modifier
         .size(40.dp)
-        .then(
-          if (viewState.skipSilence) {
-            Modifier
-              .clip(CircleShape)
-              .background(MaterialTheme.colorScheme.primary)
-          } else {
-            Modifier
-          },
-        )
         .semantics {
           contentDescription = if (viewState.skipSilence) {
             "Skip silence on"
@@ -152,11 +136,6 @@ internal fun BookPlayAppBar(
       Icon(
         imageVector = if (viewState.skipSilence) Icons.Filled.Hearing else Icons.Filled.HearingDisabled,
         contentDescription = null,
-        tint = if (viewState.skipSilence) {
-          MaterialTheme.colorScheme.onPrimary
-        } else {
-          LocalContentColor.current
-        },
       )
     }
     OverflowMenu(

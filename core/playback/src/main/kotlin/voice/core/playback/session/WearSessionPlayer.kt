@@ -1,0 +1,181 @@
+package voice.core.playback.session
+
+import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import voice.core.playback.player.VoicePlayer
+
+/**
+ * The player handed to the media session (the app itself keeps using
+ * [VoicePlayer] directly). It presents the session with a timeline that
+ * has one virtual sentinel window on each side of the book's chapters.
+ *
+ * Why: the Wear OS companion does NOT enable the media card's forward /
+ * back arrows from the advertised command set or the legacy
+ * PlaybackState actions. It recomputes next/previous availability from
+ * timeline facts over the bridged session state (the legacy queue and
+ * the active queue item): next exists iff the active item is not the
+ * last queue item, previous iff it is not the first. A single-file book
+ * (queue size 1, active item 0) or the last chapter of any book
+ * therefore greys out the forward arrow even though
+ * [VoicePlayer.seekToNextMediaItem] would happily do its clamped 30 s
+ * seek. That is the v72 failure Connor photographed: skip back worked
+ * (the position-seek path), skip forward was greyed out. The podcasts
+ * app proved the same mechanism live off the watch and fixed it with
+ * sentinel windows in its session timeline; this is the audiobooks
+ * version, kept virtual so the real playlist, chapter indexing and
+ * position bookkeeping in [VoicePlayer] never see the sentinels.
+ *
+ * The sentinels are never playable: they exist only in the timeline
+ * this wrapper reports. Indices are shifted by one for controllers
+ * (current index, timeline windows/periods), and the index-taking
+ * seeks translate controller indices back to real chapter indices,
+ * clamped, so a controller seek aimed at a sentinel lands at the
+ * nearest real chapter start instead of failing.
+ */
+class WearSessionPlayer(
+  player: Player,
+) : ForwardingPlayer(player) {
+
+  override fun getCurrentTimeline(): Timeline {
+    return SentinelTimeline(super.getCurrentTimeline())
+  }
+
+  override fun getCurrentMediaItemIndex(): Int {
+    val real = super.getCurrentMediaItemIndex()
+    return if (super.getCurrentTimeline().isEmpty) real else real + 1
+  }
+
+  override fun getMediaItemAt(index: Int): MediaItem {
+    // ForwardingPlayer delegates this to the wrapped player (real
+    // indices); the session surface must answer in shifted indices.
+    return currentTimeline.getWindow(index, Timeline.Window()).mediaItem
+  }
+
+  override fun getCurrentPeriodIndex(): Int {
+    val real = super.getCurrentPeriodIndex()
+    return if (super.getCurrentTimeline().isEmpty) real else real + 1
+  }
+
+  override fun seekTo(
+    mediaItemIndex: Int,
+    positionMs: Long,
+  ) {
+    super.seekTo(translateIndex(mediaItemIndex), positionMs)
+  }
+
+  override fun seekToDefaultPosition(mediaItemIndex: Int) {
+    super.seekToDefaultPosition(translateIndex(mediaItemIndex))
+  }
+
+  private fun translateIndex(sessionIndex: Int): Int {
+    val count = super.getCurrentTimeline().windowCount
+    if (count == 0) return sessionIndex
+    return (sessionIndex - 1).coerceIn(0, count - 1)
+  }
+}
+
+private const val SENTINEL_BEFORE_ID = "voice.wear.sentinel.before"
+private const val SENTINEL_AFTER_ID = "voice.wear.sentinel.after"
+private const val SENTINEL_DURATION_US = 30 * C.MICROS_PER_SECOND
+
+private fun sentinelItem(mediaId: String): MediaItem {
+  return MediaItem.Builder()
+    .setMediaId(mediaId)
+    .setMediaMetadata(MediaMetadata.Builder().setTitle("").build())
+    .build()
+}
+
+/**
+ * [real] with a sentinel window prepended and appended, when the real
+ * timeline is non-empty and has one period per window (true for the
+ * chapter-file playlists this app plays). Anything else is passed
+ * through unchanged.
+ */
+private class SentinelTimeline(
+  private val real: Timeline,
+) : Timeline() {
+
+  private val wrapped: Boolean =
+    !real.isEmpty && real.windowCount == real.periodCount
+
+  override fun getWindowCount(): Int {
+    return if (wrapped) real.windowCount + 2 else real.windowCount
+  }
+
+  override fun getPeriodCount(): Int {
+    return if (wrapped) real.periodCount + 2 else real.periodCount
+  }
+
+  private fun isSentinel(index: Int, count: Int): Boolean {
+    return wrapped && (index == 0 || index == count - 1)
+  }
+
+  override fun getWindow(
+    windowIndex: Int,
+    window: Window,
+    defaultPositionProjectionUs: Long,
+  ): Window {
+    if (!wrapped) return real.getWindow(windowIndex, window, defaultPositionProjectionUs)
+    if (isSentinel(windowIndex, windowCount)) {
+      val isBefore = windowIndex == 0
+      val id = if (isBefore) SENTINEL_BEFORE_ID else SENTINEL_AFTER_ID
+      // Start from a real window and override the fields the session /
+      // companion read (Window.set is a Java method with a long,
+      // version-specific parameter list; field writes are stable).
+      real.getWindow(0, window, defaultPositionProjectionUs)
+      window.uid = id
+      window.mediaItem = sentinelItem(id)
+      window.firstPeriodIndex = windowIndex
+      window.lastPeriodIndex = windowIndex
+      window.durationUs = SENTINEL_DURATION_US
+      window.isSeekable = true
+      window.isDynamic = false
+      window.defaultPositionUs = 0L
+      window.positionInFirstPeriodUs = 0L
+      return window
+    }
+    val result = real.getWindow(windowIndex - 1, window, defaultPositionProjectionUs)
+    result.firstPeriodIndex += 1
+    result.lastPeriodIndex += 1
+    return result
+  }
+
+  override fun getPeriod(
+    periodIndex: Int,
+    period: Period,
+    setIds: Boolean,
+  ): Period {
+    if (!wrapped) return real.getPeriod(periodIndex, period, setIds)
+    if (isSentinel(periodIndex, periodCount)) {
+      val isBefore = periodIndex == 0
+      return period.set(
+        periodIndex.toLong(),
+        if (isBefore) SENTINEL_BEFORE_ID else SENTINEL_AFTER_ID,
+        periodIndex,
+        SENTINEL_DURATION_US,
+        0L,
+      )
+    }
+    val result = real.getPeriod(periodIndex - 1, period, setIds)
+    result.windowIndex += 1
+    return result
+  }
+
+  override fun getIndexOfPeriod(uid: Any): Int {
+    if (wrapped && uid == SENTINEL_BEFORE_ID) return 0
+    if (wrapped && uid == SENTINEL_AFTER_ID) return periodCount - 1
+    val realIndex = real.getIndexOfPeriod(uid)
+    return if (!wrapped || realIndex == C.INDEX_UNSET) realIndex else realIndex + 1
+  }
+
+  override fun getUidOfPeriod(periodIndex: Int): Any {
+    if (!wrapped) return real.getUidOfPeriod(periodIndex)
+    if (periodIndex == 0) return SENTINEL_BEFORE_ID
+    if (periodIndex == periodCount - 1) return SENTINEL_AFTER_ID
+    return real.getUidOfPeriod(periodIndex - 1)
+  }
+}

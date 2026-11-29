@@ -22,6 +22,14 @@
 #      passes on the fix);
 #   2. the session metadata carries the book title (album) next to the
 #      chapter title;
+#   2b. the legacy queue the Wear companion reads has an item on BOTH
+#      sides of the active item (queue size >= 3, 0 < active < size-1).
+#      The companion recomputes next/previous availability from those
+#      timeline facts, not from the advertised actions: on v72 code the
+#      single-file fixture showed queue size=1, active item id=0, so the
+#      watch greyed out skip forward even though actions had both skip
+#      bits. WearSessionPlayer's sentinel windows make this pass; this
+#      assertion FAILS on v72 code;
 #   3. `cmd media_session dispatch next` jumps ~+30 s, `previous` ~-30 s,
 #      staying in the same chapter;
 #   4. the full player screen shows the book title in the app bar, in
@@ -139,6 +147,42 @@ print(int(v, 16) if v.startswith("0x") else int(v))
 '
 }
 
+queue_facts() {
+    adb_e shell dumpsys media_session 2>/dev/null | python3 -c '
+import re, sys
+txt = sys.stdin.read()
+stack = txt.split("sessions stack")
+tail = stack[1] if len(stack) > 1 else txt
+m = re.search(
+    r"de\.ph1b\.audiobook[\s\S]*?state=PlaybackState \{[^}]*active item id=(-?\d+)",
+    tail,
+)
+if not m:
+    sys.exit(2)
+q = re.search(r"queueTitle=[^,]*, size=(\d+)", tail[m.end():])
+if not q:
+    sys.exit(2)
+print(q.group(1), m.group(1))
+'
+}
+
+assert_queue_neighbours() { # LABEL
+    local label="$1" facts="" i
+    for i in $(seq 1 10); do
+        facts=$(queue_facts || true)
+        if [ -n "$facts" ]; then
+            if python3 -c "import sys; s, a = map(int, '$facts'.split()); sys.exit(0 if s >= 3 and 0 < a < s - 1 else 1)" 2>/dev/null; then
+                note "$label: queue facts size/active=$facts - both neighbours exist for the Wear companion"
+                return 0
+            fi
+            note "$label: queue facts size/active=$facts lack a neighbour yet; retrying"
+        fi
+        sleep 1
+    done
+    echo "e2e: FAIL - $label: Wear companion would grey out a skip arrow: queue size/active=${facts:-none} (needs an item on both sides of the active item)" >&2
+    return 1
+}
+
 assert_skip_actions_advertised() { # LABEL
     local label="$1" a="" i
     for i in $(seq 1 10); do
@@ -243,6 +287,7 @@ e2e_assert_status_bar_legible "$E2E_OUT/01-player-folded.png" "folded player" ||
 
 # --- 2. session advertises the Wear skip actions --------------------------------
 assert_skip_actions_advertised "folded playback" || exit 1
+assert_queue_neighbours "folded playback" || exit 1
 
 # --- 3. session metadata carries the book title ---------------------------------
 META=""
@@ -279,6 +324,7 @@ adb_e shell wm size 2076x2152 >/dev/null
 adb_e shell wm density 480 >/dev/null
 sleep 4
 assert_skip_actions_advertised "unfolded playback" || exit 1
+assert_queue_neighbours "unfolded playback" || exit 1
 if ! e2e_dump | grep -q "text=\"$BOOK\""; then
   echo "e2e: FAIL — book title not shown on the unfolded player screen" >&2
   e2e_screenshot fail-unfolded-no-title

@@ -87,92 +87,6 @@ assert_fully_on_screen() { # TEXT
   diag "$1 fully on screen (y $4..$6 of $H) ✓"
 }
 
-# Filled-background check for the toggle: count, inside the toggle's
-# dump bounds, the pixels that differ from the plain app bar colour
-# (sampled just left of the toggle). The semantics bounds are looser
-# than the 40dp box, so point samples at the bounds edges miss the
-# fill; an area fraction does not. On: the primary circle covers a
-# large share of the bounds and is one solid colour. Off: only the
-# small glyph differs, a few percent.
-fill_fraction() { # PNG X1 Y1 X2 Y2 REF_R REF_G REF_B — prints "frac modal_share"
-  E2E_BOUNDS="$2 $3 $4 $5" E2E_REF="$6 $7 $8" python3 /dev/stdin "$1" <<'PYEOF'
-import os, struct, sys, zlib
-from collections import Counter
-x1, y1, x2, y2 = (int(v) for v in os.environ["E2E_BOUNDS"].split())
-ref = tuple(int(v) for v in os.environ["E2E_REF"].split())
-data = open(sys.argv[1], "rb").read()
-assert data[:8] == b"\x89PNG\r\n\x1a\n", "not a png"
-pos, idat, w, h = 8, b"", None, None
-while pos < len(data):
-    (ln,) = struct.unpack(">I", data[pos:pos + 4])
-    typ, chunk = data[pos + 4:pos + 8], data[pos + 8:pos + 8 + ln]
-    pos += 12 + ln
-    if typ == b"IHDR":
-        w, h, depth, ctype = struct.unpack(">IIBB", chunk[:10])
-        assert depth == 8 and ctype == 6, "expect 8-bit rgba"
-    elif typ == b"IDAT":
-        idat += chunk
-    elif typ == b"IEND":
-        break
-raw = zlib.decompress(idat)
-stride = w * 4
-x1, x2 = max(0, x1), min(w, x2)
-y1, y2 = max(0, y1), min(h, y2)
-counter = Counter(); total = 0
-prev = bytearray(stride); p = 0
-for yy in range(y2):
-    f = raw[p]; p += 1
-    line = bytearray(raw[p:p + stride]); p += stride
-    if f == 1:
-        for i in range(4, stride): line[i] = (line[i] + line[i - 4]) & 0xFF
-    elif f == 2:
-        for i in range(stride): line[i] = (line[i] + prev[i]) & 0xFF
-    elif f == 3:
-        for i in range(stride):
-            a = line[i - 4] if i >= 4 else 0
-            line[i] = (line[i] + ((a + prev[i]) >> 1)) & 0xFF
-    elif f == 4:
-        for i in range(stride):
-            a = line[i - 4] if i >= 4 else 0
-            b = prev[i]; c = prev[i - 4] if i >= 4 else 0
-            pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
-            pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
-            line[i] = (line[i] + pr) & 0xFF
-    prev = line
-    if yy < y1: continue
-    for xx in range(x1, x2, 2):
-        total += 1
-        px = (line[xx * 4], line[xx * 4 + 1], line[xx * 4 + 2])
-        if max(abs(px[i] - ref[i]) for i in range(3)) >= 50:
-            counter[px] += 1
-diff = sum(counter.values())
-modal = counter.most_common(1)[0][1] / diff if diff else 0
-print(f"{diff / total:.3f} {modal:.3f}")
-PYEOF
-}
-
-assert_toggle_fill() { # POSTURE — leaves skip silence ON
-  local POSTURE=$1 N CX CY X1 Y1 X2 Y2 REF ONF OFFF ONFRAC ONMODAL OFFFRAC
-  N=$(find_node "Skip silence on")
-  [ -n "$N" ] || { echo "e2e: FAIL — $POSTURE: no toggle bounds for fill check" >&2; exit 1; }
-  set -- $N; CX=$1; CY=$2; X1=$3; Y1=$4; X2=$5; Y2=$6
-  diag "$POSTURE: toggle bounds [$X1,$Y1][$X2,$Y2] center $CX,$CY"
-  sleep 1; e2e_screenshot "toggle-on-$POSTURE"
-  REF=$(e2e_pixel_rgb "$E2E_OUT/toggle-on-$POSTURE.png" $((X1 - 8)) "$CY")
-  ONF=$(fill_fraction "$E2E_OUT/toggle-on-$POSTURE.png" "$X1" "$Y1" "$X2" "$Y2" $REF)
-  tap_text "Skip silence on"
-  wait_present "Skip silence off" || { echo "e2e: FAIL — $POSTURE: tap did not turn skip silence off (fill check)" >&2; exit 1; }
-  sleep 1; e2e_screenshot "toggle-off-$POSTURE"
-  OFFF=$(fill_fraction "$E2E_OUT/toggle-off-$POSTURE.png" "$X1" "$Y1" "$X2" "$Y2" $REF)
-  ONFRAC=${ONF%% *}; ONMODAL=${ONF##* }; OFFFRAC=${OFFF%% *}
-  diag "$POSTURE: fill fraction on=$ONFRAC (modal share $ONMODAL) off=$OFFFRAC ref=$REF"
-  python3 -c "import sys; sys.exit(0 if float('$ONFRAC') >= 0.18 and float('$ONMODAL') >= 0.85 and float('$OFFFRAC') <= 0.12 and float('$ONFRAC') >= 2.5 * float('$OFFFRAC') else 1)" \
-    || { echo "e2e: FAIL — $POSTURE: toggle filled background wrong (on must be a large solid fill, off must be plain)" >&2; exit 1; }
-  diag "$POSTURE: toggle filled background on, plain when off ✓"
-  tap_text "Skip silence off"
-  wait_present "Skip silence on" || { echo "e2e: FAIL — $POSTURE: tap did not turn skip silence back on (fill check)" >&2; exit 1; }
-}
-
 # --- install + fixture (same flow as 80-void-tap-dismiss) ---------------------
 adb_e shell wm size reset >/dev/null 2>&1 || true
 adb_e shell wm density reset >/dev/null 2>&1 || true
@@ -221,7 +135,6 @@ diag "playing ✓"
 # --- 1+2. toggle visible, defaults on, tap toggles ------------------------------
 wait_present "Skip silence on" || { echo "e2e: FAIL — toggle not showing on for a fresh book" >&2; { e2e_dump || true; } > "$E2E_OUT/fail-no-toggle-dump.xml"; e2e_screenshot fail-no-toggle; exit 1; }
 diag "toggle visible, on by default ✓"
-assert_toggle_fill folded
 e2e_screenshot 01-player-toggle-on
 e2e_assert_status_bar_legible "$E2E_OUT/01-player-toggle-on.png" folded || exit 1
 tap_text "Skip silence on"
@@ -290,8 +203,6 @@ diag "still playing after sheet dismissed ✓"
 
 # --- unfolded ----------------------------------------------------------------------
 adb_e shell wm size 2076x2152 >/dev/null; adb_e shell wm density 480 >/dev/null; sleep 4
-wait_present "Skip silence on" || { echo "e2e: FAIL — unfolded: toggle not on" >&2; e2e_screenshot fail-unfolded-no-toggle; exit 1; }
-assert_toggle_fill unfolded
 long_press_text "Skip silence on"
 wait_present "Shortest pause" || { echo "e2e: FAIL — unfolded: tuning sheet did not open" >&2; e2e_screenshot fail-unfolded-sheet; exit 1; }
 assert_fully_on_screen "Shortest pause slider"
@@ -305,4 +216,4 @@ wait_present "Pause" || { echo "e2e: FAIL — unfolded: playback stopped" >&2; e
 adb_e shell wm size reset >/dev/null 2>&1 || true
 adb_e shell wm density reset >/dev/null 2>&1 || true
 
-diag "PASS — toggle defaults on and taps toggle, with a solid filled background when on and no fill when off (folded + unfolded); long press sheet fits without scrolling (folded + unfolded); presets, slider and step arrows drive the tuning (arrows step 0.05s, flip Custom, clamp at max); playback continues"
+diag "PASS — toggle defaults on and taps toggle; long press sheet fits without scrolling (folded + unfolded); presets, slider and step arrows drive the tuning (arrows step 0.05s, flip Custom, clamp at max); playback continues"

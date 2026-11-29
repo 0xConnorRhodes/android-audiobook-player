@@ -31,6 +31,7 @@ import voice.core.playback.playstate.PlaybackErrorRecovery
 import voice.core.playback.playstate.PlaybackTelemetry
 import voice.core.playback.playstate.PositionUpdater
 import voice.core.playback.session.LibrarySessionCallback
+import voice.core.playback.session.WearSessionPlayer
 import voice.core.playback.session.PlaybackService
 
 @ContributesTo(PlaybackScope::class)
@@ -112,7 +113,12 @@ interface PlaybackModule {
     mainActivityIntentProvider: MainActivityIntentProvider,
     context: Context,
   ): MediaLibraryService.MediaLibrarySession {
-    return MediaLibraryService.MediaLibrarySession.Builder(service, player, callback)
+    // The session gets WearSessionPlayer, not the raw VoicePlayer: it
+    // presents sentinel windows around the chapters so the Wear OS
+    // companion's timeline-derived next/previous booleans are true at
+    // every chapter position (see WearSessionPlayer). The app itself
+    // and the callback keep using VoicePlayer directly.
+    return MediaLibraryService.MediaLibrarySession.Builder(service, WearSessionPlayer(player), callback)
       .setSessionActivity(mainActivityIntentProvider.toCurrentBook())
       // No media button preferences on purpose: while SLOT_BACK /
       // SLOT_FORWARD buttons are in the session's custom layout, Media3's
