@@ -274,20 +274,76 @@ class VoicePlayer(
       .build()
   }
 
+  // The four skip-to-next/previous entry points are what external
+  // controllers dispatch: the Wear OS media card's forward/back arrows,
+  // Bluetooth media keys, and the notification's skip actions. They are
+  // fixed 30 second seeks, clamped to the current media item (chapter
+  // file), so a watch listener can jump within the chapter without ever
+  // hopping into the next or previous chapter. The in-app skip buttons
+  // and the notification's back/forward slots use seekBack()/seekForward()
+  // (COMMAND_SEEK_BACK / COMMAND_SEEK_FORWARD) instead and keep the
+  // user-configured seek time and its cross-file behavior.
   override fun seekToPreviousMediaItem() {
-    seekBack()
+    seekBackWear()
   }
 
   override fun seekToNextMediaItem() {
-    seekForward()
+    seekForwardWear()
   }
 
   override fun seekToPrevious() {
-    seekBack()
+    seekBackWear()
   }
 
   override fun seekToNext() {
-    seekForward()
+    seekForwardWear()
+  }
+
+  // Always report a next/previous item so the Wear card's arrows stay
+  // enabled at the first and last chapter too (and for single-file books,
+  // whose timeline has no neighbouring window at all). The seeks above
+  // clamp at the item boundary, so the arrows stay safe to press there.
+  override fun hasNextMediaItem(): Boolean = true
+
+  override fun hasPreviousMediaItem(): Boolean = true
+
+  override fun isCommandAvailable(command: Int): Boolean {
+    return when (command) {
+      COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+      COMMAND_SEEK_TO_PREVIOUS,
+      COMMAND_SEEK_TO_NEXT,
+      COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+      -> true
+      else -> super.isCommandAvailable(command)
+    }
+  }
+
+  private fun seekBackWear() {
+    scope.launch {
+      seekBackBy(
+        skipAmount = WEAR_SEEK_AMOUNT,
+        crossMediaItems = false,
+      )
+    }
+  }
+
+  private fun seekForwardWear() {
+    scope.launch {
+      val currentPosition = player.currentPosition.takeUnless { it == C.TIME_UNSET }
+        ?.milliseconds
+        ?.coerceAtLeast(ZERO)
+        ?: return@launch
+      val duration = player.duration.takeUnless { it == C.TIME_UNSET }
+        ?.milliseconds
+      val newPosition = currentPosition + WEAR_SEEK_AMOUNT
+      player.seekTo(
+        if (duration != null) {
+          newPosition.coerceAtMost(duration).inWholeMilliseconds
+        } else {
+          newPosition.inWholeMilliseconds
+        },
+      )
+    }
   }
 
   override fun seekBack() {
@@ -643,6 +699,7 @@ class VoicePlayer(
 }
 
 private const val THRESHOLD_FOR_BACK_SEEK_MS = 2000
+private val WEAR_SEEK_AMOUNT = 30.seconds
 private const val REMOTE_PULL_TIMEOUT_MS = 2000L
 
 // Remote positions closer than this to local are ignored silently (local wins);

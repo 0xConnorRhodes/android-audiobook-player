@@ -158,6 +158,10 @@ class MediaItemProvider(
     isPlayable = true,
     sourceUri = chapter.id.toUri(),
     imageUri = content.cover?.toProvidedUri(),
+    // The book title rides as the album title so the system now-playing
+    // surfaces (media notification, Wear OS card, lock screen) can show
+    // which book the chapter belongs to, next to the chapter title.
+    album = content.name,
     artist = content.author,
     // Exposed via mediaMetadata.durationMs so rewind that crosses into the
     // previous file knows each file's length (see VoicePlayer.seekBackBy).
@@ -193,6 +197,7 @@ class MediaItemProvider(
     isPlayable = true,
     sourceUri = chapter.id.toUri(),
     imageUri = content.cover?.toProvidedUri(),
+    album = content.name,
     artist = content.author,
     durationMs = mark.durationMs,
     clippingConfiguration = ClippingConfiguration.Builder()

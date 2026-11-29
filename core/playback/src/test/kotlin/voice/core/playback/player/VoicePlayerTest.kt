@@ -145,18 +145,20 @@ class VoicePlayerTest {
     }
 
   @Test
-  fun `seekToNext does not clip`() = scope.runTest {
-    // One media item per file (each 30_000ms); fast-forward crosses files at the
-    // file boundary, never at an embedded mark boundary.
+  fun `seekToNext is the wear 30 second seek, clamped to the current chapter`() = scope.runTest {
+    // The skip-to-next entry points are what the Wear OS card's arrows
+    // dispatch: a fixed 30s seek (the configured in-app seek time, set to
+    // 7 here, does not apply), clamped at the current file's end instead
+    // of crossing into the next file.
     setMediaItems(
       listOf(
         chapter(
-          ChapterMark(startMs = 0, endMs = 19_999, name = null),
-          ChapterMark(startMs = 20_000, endMs = 30_000, name = null),
+          ChapterMark(startMs = 0, endMs = 49_999, name = null),
+          ChapterMark(startMs = 50_000, endMs = 100_000, name = null),
         ),
         chapter(
-          ChapterMark(startMs = 0, endMs = 19_999, name = null),
-          ChapterMark(startMs = 20_000, endMs = 30_000, name = null),
+          ChapterMark(startMs = 0, endMs = 49_999, name = null),
+          ChapterMark(startMs = 50_000, endMs = 100_000, name = null),
         ),
       ),
     )
@@ -168,63 +170,71 @@ class VoicePlayerTest {
     player.shouldHavePosition(0, 0)
 
     player.seekToNext()
-    player.shouldHavePosition(0, 7_000)
+    player.shouldHavePosition(0, 30_000)
 
-    player.seekToNext()
-    player.shouldHavePosition(0, 14_000)
+    player.seekToNextMediaItem()
+    player.shouldHavePosition(0, 60_000)
 
+    player.seekTo(0, 85_000)
     player.seekToNext()
-    player.shouldHavePosition(0, 21_000)
-
-    player.seekToNext()
-    player.shouldHavePosition(0, 28_000)
-
-    player.seekToNext()
-    player.shouldHavePosition(1, 5_000)
-
-    player.seekToNext()
-    player.shouldHavePosition(1, 12_000)
+    player.shouldHavePosition(0, 100_000)
   }
 
   @Test
-  fun `seekToPrevious does not clip`() = scope.runTest {
+  fun `wear seek commands are available even for a single chapter`() = scope.runTest {
     setMediaItems(
       listOf(
         chapter(
-          ChapterMark(startMs = 0, endMs = 4_999, name = null),
-          ChapterMark(startMs = 5_000, endMs = 12_000, name = null),
+          ChapterMark(startMs = 0, endMs = 100_000, name = null),
+        ),
+      ),
+    )
+
+    player.prepare()
+    awaitReady()
+
+    // A single-file book has no neighbouring timeline window; the Wear
+    // card's arrows must still be enabled (the seeks clamp in place).
+    assertTrue(player.hasNextMediaItem())
+    assertTrue(player.hasPreviousMediaItem())
+    assertTrue(player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
+    assertTrue(player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))
+    assertTrue(player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
+    assertTrue(player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM))
+  }
+
+  @Test
+  fun `seekToPrevious is the wear 30 second seek, clamped to the current chapter`() = scope.runTest {
+    // Fixed 30s back (not the configured seek time of 5), clamped at the
+    // current file's start instead of crossing into the previous file.
+    setMediaItems(
+      listOf(
+        chapter(
+          ChapterMark(startMs = 0, endMs = 49_999, name = null),
+          ChapterMark(startMs = 50_000, endMs = 100_000, name = null),
         ),
         chapter(
-          ChapterMark(startMs = 0, endMs = 4_999, name = null),
-          ChapterMark(startMs = 5_000, endMs = 12_001, name = null),
+          ChapterMark(startMs = 0, endMs = 49_999, name = null),
+          ChapterMark(startMs = 50_000, endMs = 100_000, name = null),
         ),
       ),
     )
 
     seekTimeStore.updateData { 5 }
 
-    player.seekTo(1, 11_000)
+    player.seekTo(1, 45_000)
     player.prepare()
     awaitReady()
-    player.shouldHavePosition(1, 11_000)
+    player.shouldHavePosition(1, 45_000)
 
     player.seekToPrevious()
-    player.shouldHavePosition(1, 6_000)
+    player.shouldHavePosition(1, 15_000)
+
+    player.seekToPreviousMediaItem()
+    player.shouldHavePosition(1, 0)
 
     player.seekToPrevious()
-    player.shouldHavePosition(1, 1_000)
-
-    player.seekToPrevious()
-    player.shouldHavePosition(0, 8_000)
-
-    player.seekToPrevious()
-    player.shouldHavePosition(0, 3_000)
-
-    player.seekToPrevious()
-    player.shouldHavePosition(0, 0)
-
-    player.seekToPrevious()
-    player.shouldHavePosition(0, 0)
+    player.shouldHavePosition(1, 0)
   }
 
   @Test
