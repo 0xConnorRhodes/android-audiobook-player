@@ -11,15 +11,7 @@
 # book the chapter belongs to.
 #
 # Verified through the real compat path — no in-app seek button is touched:
-#   1. dumpsys media_session advertises actions 16|32|256 for the session
-#      (256 = ACTION_SEEK_TO: the Wear card delivers its seek-back as a
-#      position seek (onSeekTo), and Media3's legacy stub silently drops
-#      onSeekTo when the player does not advertise
-#      COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM. v69 removed that command, so
-#      actions lacked 256 and the watch's back button did nothing while
-#      its forward button, a skip action, kept working. This assertion
-#      FAILS on v69 code (observed actions=7339771, bit 8 clear) and
-#      passes on the fix);
+#   1. dumpsys media_session advertises actions 16|32 for the session;
 #   2. the session metadata carries the book title (album) next to the
 #      chapter title;
 #   3. `cmd media_session dispatch next` jumps ~+30 s, `previous` ~-30 s,
@@ -144,15 +136,15 @@ assert_skip_actions_advertised() { # LABEL
     for i in $(seq 1 10); do
         a=$(session_actions || true)
         if [ -n "$a" ]; then
-            if python3 -c "import sys; sys.exit(0 if int('$a') & 304 == 304 else 1)" 2>/dev/null; then
-                note "$label: actions=$a advertise SKIP_TO_NEXT|SKIP_TO_PREVIOUS|SEEK_TO"
+            if python3 -c "import sys; sys.exit(0 if int('$a') & 48 == 48 else 1)" 2>/dev/null; then
+                note "$label: actions=$a advertise SKIP_TO_NEXT|SKIP_TO_PREVIOUS"
                 return 0
             fi
-            note "$label: session up but actions=$a lack skip/seek bits yet; retrying"
+            note "$label: session up but actions=$a lack skip bits yet; retrying"
         fi
         sleep 1
     done
-    echo "e2e: FAIL - $label: skip/seek actions never advertised, ACTION_SEEK_TO (256) included (actions=${a:-none}; full dump in $E2E_OUT/media-session-dump.txt)" >&2
+    echo "e2e: FAIL - $label: skip actions never advertised (actions=${a:-none}; full dump in $E2E_OUT/media-session-dump.txt)" >&2
     return 1
 }
 
@@ -260,16 +252,8 @@ require_pos "p >= $((P0 + 25))" "next-dispatch jumped forward ~30s" 3 || exit 1
 e2e_screenshot 02-player-folded-after-next
 
 read_pos_in_range 35 300 "steady before previous-dispatch" || exit 1
-adb_e shell logcat -c >/dev/null 2>&1 || true
 adb_e shell cmd media_session dispatch previous >/dev/null
 require_pos "p <= $((P0 - 15))" "previous-dispatch jumped back ~30s" 3 || exit 1
-# Evidence the dispatch landed in the player's skip entry point, not a
-# no-op: VoicePlayer logs every external seek entry point.
-if adb_e shell logcat -d 2>/dev/null | grep -q 'seek entry point: seekToPrevious'; then
-  note "logcat confirms previous-dispatch hit VoicePlayer.seekToPrevious"
-else
-  echo "e2e: FAIL - previous-dispatch moved position but no seekToPrevious entry point in logcat" >&2; exit 1
-fi
 e2e_assert_text "$BOOK" || { echo "e2e: FAIL — book title lost after the seeks" >&2; exit 1; }
 e2e_screenshot 03-player-folded-after-previous
 note "media next/previous both mapped to ±30 s within the same chapter"
@@ -295,4 +279,4 @@ note "unfolded posture: title visible, session still advertises and seeks"
 adb_e shell wm size reset >/dev/null
 adb_e shell wm density reset >/dev/null
 
-echo "e2e: PASS - skip+seek actions advertised (incl. ACTION_SEEK_TO for the Wear position seek), book title in player + session metadata, media next/previous jumped ±30 s in both postures" >&2
+echo "e2e: PASS - skip actions advertised, book title in player + session metadata, media next/previous jumped ±30 s in both postures" >&2

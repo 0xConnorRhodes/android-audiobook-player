@@ -87,6 +87,49 @@ assert_fully_on_screen() { # TEXT
   diag "$1 fully on screen (y $4..$6 of $H) ✓"
 }
 
+# Filled-background check for the toggle: sample the four edge midpoints
+# of the toggle bounds (inside the filled circle when on, clear of the
+# 24dp glyph) plus one reference point just left of the toggle (plain
+# app bar background in both states). On: edge points are one solid
+# colour and differ from the same points with the toggle off. Off: edge
+# points match the app bar reference (no fill).
+assert_toggle_fill() { # POSTURE — leaves skip silence ON
+  local POSTURE=$1 N CX CY X1 Y1 X2 Y2 ON TOP BOT LFT RGT REF
+  N=$(find_node "Skip silence on")
+  [ -n "$N" ] || { echo "e2e: FAIL — $POSTURE: no toggle bounds for fill check" >&2; exit 1; }
+  set -- $N; CX=$1; CY=$2; X1=$3; Y1=$4; X2=$5; Y2=$6
+  sleep 1; e2e_screenshot "toggle-on-$POSTURE"
+  TOP=$(e2e_pixel_rgb "$E2E_OUT/toggle-on-$POSTURE.png" "$CX" $((Y1 + 5)))
+  BOT=$(e2e_pixel_rgb "$E2E_OUT/toggle-on-$POSTURE.png" "$CX" $((Y2 - 5)))
+  LFT=$(e2e_pixel_rgb "$E2E_OUT/toggle-on-$POSTURE.png" $((X1 + 5)) "$CY")
+  RGT=$(e2e_pixel_rgb "$E2E_OUT/toggle-on-$POSTURE.png" $((X2 - 5)) "$CY")
+  REF=$(e2e_pixel_rgb "$E2E_OUT/toggle-on-$POSTURE.png" $((X1 - 8)) "$CY")
+  ON="$TOP|$BOT|$LFT|$RGT|$REF"
+  tap_text "Skip silence on"
+  wait_present "Skip silence off" || { echo "e2e: FAIL — $POSTURE: tap did not turn skip silence off (fill check)" >&2; exit 1; }
+  sleep 1; e2e_screenshot "toggle-off-$POSTURE"
+  TOP=$(e2e_pixel_rgb "$E2E_OUT/toggle-off-$POSTURE.png" "$CX" $((Y1 + 5)))
+  BOT=$(e2e_pixel_rgb "$E2E_OUT/toggle-off-$POSTURE.png" "$CX" $((Y2 - 5)))
+  LFT=$(e2e_pixel_rgb "$E2E_OUT/toggle-off-$POSTURE.png" $((X1 + 5)) "$CY")
+  RGT=$(e2e_pixel_rgb "$E2E_OUT/toggle-off-$POSTURE.png" $((X2 - 5)) "$CY")
+  REF=$(e2e_pixel_rgb "$E2E_OUT/toggle-off-$POSTURE.png" $((X1 - 8)) "$CY")
+  E2E_ON="$ON" E2E_OFF="$TOP|$BOT|$LFT|$RGT|$REF" python3 -c '
+import os, sys
+def pts(s): return [tuple(int(v) for v in p.split()) for p in s.split("|")]
+on, off = pts(os.environ["E2E_ON"]), pts(os.environ["E2E_OFF"])
+def d(a, b): return max(abs(a[i] - b[i]) for i in range(3))
+uniform = all(d(on[i], on[j]) <= 24 for i in range(4) for j in range(4))
+differs = sum(1 for i in range(4) if d(on[i], off[i]) >= 50)
+plain = sum(1 for i in range(4) if d(off[i], off[4]) <= 24)
+print(f"toggle fill: on={on[:4]} off={off[:4]} uniform={uniform} differs={differs}/4 plain-off={plain}/4 ref-stable={d(on[4], off[4]) <= 24}")
+if not (uniform and differs >= 3 and plain >= 3 and d(on[4], off[4]) <= 24):
+    sys.exit(1)
+' || { echo "e2e: FAIL — $POSTURE: toggle filled background wrong (on must be solid fill, off must be plain)" >&2; e2e_screenshot "fail-toggle-fill-$POSTURE"; exit 1; }
+  diag "$POSTURE: toggle filled background on, plain when off ✓"
+  tap_text "Skip silence off"
+  wait_present "Skip silence on" || { echo "e2e: FAIL — $POSTURE: tap did not turn skip silence back on (fill check)" >&2; exit 1; }
+}
+
 # --- install + fixture (same flow as 80-void-tap-dismiss) ---------------------
 adb_e shell wm size reset >/dev/null 2>&1 || true
 adb_e shell wm density reset >/dev/null 2>&1 || true
@@ -135,6 +178,7 @@ diag "playing ✓"
 # --- 1+2. toggle visible, defaults on, tap toggles ------------------------------
 wait_present "Skip silence on" || { echo "e2e: FAIL — toggle not showing on for a fresh book" >&2; { e2e_dump || true; } > "$E2E_OUT/fail-no-toggle-dump.xml"; e2e_screenshot fail-no-toggle; exit 1; }
 diag "toggle visible, on by default ✓"
+assert_toggle_fill folded
 e2e_screenshot 01-player-toggle-on
 e2e_assert_status_bar_legible "$E2E_OUT/01-player-toggle-on.png" folded || exit 1
 tap_text "Skip silence on"
@@ -203,6 +247,8 @@ diag "still playing after sheet dismissed ✓"
 
 # --- unfolded ----------------------------------------------------------------------
 adb_e shell wm size 2076x2152 >/dev/null; adb_e shell wm density 480 >/dev/null; sleep 4
+wait_present "Skip silence on" || { echo "e2e: FAIL — unfolded: toggle not on" >&2; e2e_screenshot fail-unfolded-no-toggle; exit 1; }
+assert_toggle_fill unfolded
 long_press_text "Skip silence on"
 wait_present "Shortest pause" || { echo "e2e: FAIL — unfolded: tuning sheet did not open" >&2; e2e_screenshot fail-unfolded-sheet; exit 1; }
 assert_fully_on_screen "Shortest pause slider"
@@ -216,4 +262,4 @@ wait_present "Pause" || { echo "e2e: FAIL — unfolded: playback stopped" >&2; e
 adb_e shell wm size reset >/dev/null 2>&1 || true
 adb_e shell wm density reset >/dev/null 2>&1 || true
 
-diag "PASS — toggle defaults on and taps toggle; long press sheet fits without scrolling (folded + unfolded); presets, slider and step arrows drive the tuning (arrows step 0.05s, flip Custom, clamp at max); playback continues"
+diag "PASS — toggle defaults on and taps toggle, with a solid filled background when on and no fill when off (folded + unfolded); long press sheet fits without scrolling (folded + unfolded); presets, slider and step arrows drive the tuning (arrows step 0.05s, flip Custom, clamp at max); playback continues"
