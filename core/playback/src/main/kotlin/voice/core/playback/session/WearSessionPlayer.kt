@@ -69,8 +69,16 @@ class WearSessionPlayer(
           translatedArgs[0] = SentinelTimeline(translatedArgs[0] as Timeline)
         }
         "onPositionDiscontinuity" -> {
-          translatedArgs[0] = translatePositionInfo(translatedArgs[0] as Player.PositionInfo)
-          translatedArgs[1] = translatePositionInfo(translatedArgs[1] as Player.PositionInfo)
+          // Two overloads share this name: the deprecated (int) one and
+          // the (PositionInfo, PositionInfo, int) one. Only translate
+          // the latter; casting the int reason crashed the app on the
+          // first seek (ClassCastException, caught live in the e2e).
+          (translatedArgs.getOrNull(0) as? Player.PositionInfo)?.let {
+            translatedArgs[0] = translatePositionInfo(it)
+          }
+          (translatedArgs.getOrNull(1) as? Player.PositionInfo)?.let {
+            translatedArgs[1] = translatePositionInfo(it)
+          }
         }
         "equals" -> return@InvocationHandler proxy === translatedArgs.getOrNull(0)
         "hashCode" -> return@InvocationHandler System.identityHashCode(proxy)

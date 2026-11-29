@@ -123,6 +123,41 @@ class WearSessionPlayerTest {
   }
 
   @Test
+  fun `position discontinuity int overload passes through, PositionInfo overload shifts`() {
+    // Regression: Player.Listener has two onPositionDiscontinuity
+    // overloads. Translating by name alone cast the int reason of the
+    // deprecated overload to PositionInfo and crashed the app with a
+    // ClassCastException on the first controller seek.
+    val delegate = playerWith(ChapterTimeline(listOf("ch1")), currentIndex = 0)
+    val sessionPlayer = WearSessionPlayer(delegate)
+    var intReason: Int? = null
+    var newIndex: Int? = null
+    val target = object : Player.Listener {
+      @Deprecated("deprecated overload, exercised on purpose")
+      override fun onPositionDiscontinuity(reason: Int) {
+        intReason = reason
+      }
+
+      override fun onPositionDiscontinuity(
+        oldPosition: Player.PositionInfo,
+        newPosition: Player.PositionInfo,
+        reason: Int,
+      ) {
+        newIndex = newPosition.mediaItemIndex
+      }
+    }
+    sessionPlayer.addListener(target)
+    val slot = io.mockk.slot<Player.Listener>()
+    verify { delegate.addListener(capture(slot)) }
+    @Suppress("DEPRECATION")
+    slot.captured.onPositionDiscontinuity(Player.DISCONTINUITY_REASON_SEEK)
+    assertEquals(Player.DISCONTINUITY_REASON_SEEK, intReason)
+    val info = Player.PositionInfo(null, 0, null, null, 0, 0L, 0L, C.INDEX_UNSET, C.INDEX_UNSET)
+    slot.captured.onPositionDiscontinuity(info, info, Player.DISCONTINUITY_REASON_SEEK)
+    assertEquals(1, newIndex)
+  }
+
+  @Test
   fun `empty timeline passes through unchanged`() {
     val sessionPlayer = WearSessionPlayer(playerWith(ChapterTimeline(emptyList()), currentIndex = 0))
     assertEquals(0, sessionPlayer.currentTimeline.windowCount)
