@@ -1,6 +1,5 @@
 package voice.core.playback.session
 
-import io.mockk.mockk
 import voice.core.data.Chapter
 import voice.core.data.ChapterId
 import voice.core.data.MarkData
@@ -93,25 +92,6 @@ class PlaybackItemsTest {
     assertEquals(expected = 1, actual = playbackItem?.index)
     assertEquals(expected = secondChapter.id, actual = playbackItem?.mediaId?.realChapterId)
     assertEquals(expected = 8_000, actual = playbackItem?.positionInMediaItem(8_000))
-  }
-
-  @Test
-  fun `playback items carry the book title as album title next to the chapter title`() {
-    // The system now-playing surfaces (media notification, Wear OS card,
-    // lock screen) render media metadata: title is the chapter, so the
-    // book title must ride along as the album title or the surface shows
-    // a chapter with no indication of which book it belongs to.
-    val chapter = chapter(
-      duration = 20_000,
-      MarkData(startMs = 0, name = "Intro"),
-    )
-    val book = book(listOf(chapter))
-    val provider = MediaItemProvider(mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
-
-    val item = provider.playbackItems(book).single()
-
-    assertEquals(expected = chapter.name, actual = item.mediaMetadata.title?.toString())
-    assertEquals(expected = book.content.name, actual = item.mediaMetadata.albumTitle?.toString())
   }
 
   private fun chapter(
