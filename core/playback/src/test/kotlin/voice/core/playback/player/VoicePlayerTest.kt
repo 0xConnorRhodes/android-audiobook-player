@@ -177,7 +177,9 @@ class VoicePlayerTest {
 
     player.seekTo(0, 85_000)
     player.seekToNext()
-    player.shouldHavePosition(0, 100_000)
+    // Clamped at the file's end (ExoPlayer reports a seek to the exact
+    // end as duration - 1); crucially it does not cross into file two.
+    player.shouldHavePosition(0, 99_999)
   }
 
   @Test
