@@ -1,3 +1,8 @@
+* Skip silence tuning sheet: step arrows on both sliders (v70)
+<2026-11-29 Sun>
+
+The skip silence tuning sheet now has a small tappable chevron at each end of both sliders (Silence kept and Shortest pause). Tapping the left arrow moves that slider down by exactly one step (0.05s, the slider's step size); the right arrow moves it up one step. Steps clamp at the slider's existing minimum and maximum: no wrap, and tapping at an end changes nothing. An arrow step goes through the same path as a drag, so the displayed value updates, the new tuning persists, playback retunes live, and the preset selection flips to Custom exactly as a manual drag does. The arrows sit on the slider row (48dp tap target behind each small glyph) and the sheet stays non-scrolling and fully visible in both postures. E2e scenario 90-skip-silence-tuning now also steps both sliders up and down by one arrow tap and asserts the readout changes by exactly 0.05s, asserts the Custom flip, and asserts clamping at the Silence kept maximum by tapping up past the end, folded and unfolded.
+
 * Wear OS 30-second seek arrows + book title in now-playing (v69)
 <2026-11-29 Sun>
 

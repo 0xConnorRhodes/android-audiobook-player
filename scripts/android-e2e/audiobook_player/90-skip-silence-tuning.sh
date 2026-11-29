@@ -10,8 +10,11 @@
 #      with no scrolling, folded and unfolded
 #   4. tapping a preset chip updates the readout (Aggressive keeps
 #      0.05s, skips pauses of 0.10s or longer; Gentle 1.50s / 2.00s)
-#   5. dragging a slider off a preset shows the Custom chip
-#   6. playback continues throughout (still playing after the sheet
+#   5. the chevron arrows at each slider end step the value by exactly
+#      one 0.05s step (and flip the preset to Custom), stepping back
+#      restores the preset value, and stepping clamps at the max
+#   6. dragging a slider off a preset shows the Custom chip
+#   7. playback continues throughout (still playing after the sheet
 #      is dismissed)
 . "${BASH_SOURCE[0]%/*}/../lib.sh"
 PKG="${E2E_PKG:-de.ph1b.audiobook}"
@@ -46,6 +49,15 @@ tap_text() {
   for i in $(seq 1 10); do N=$(find_node "$1"); [ -n "$N" ] && break; sleep 2; done
   [ -n "$N" ] || { echo "e2e: FAIL — not found: $1" >&2; e2e_screenshot fail-not-found; exit 1; }
   local T="$1"; set -- $N; diag "tap $T -> $1 $2"; adb_e shell input tap "$1" "$2"; sleep 2
+}
+
+# Tap the same node N times fast (coords are stable while the sheet
+# updates values in place); used for the clamp run to the slider max.
+tap_node_times() { # DESC COUNT
+  local DESC=$1 COUNT=$2 N; N=$(find_node "$DESC")
+  [ -n "$N" ] || { echo "e2e: FAIL — not found for repeated tap: $DESC" >&2; exit 1; }
+  set -- $N; local X=$1 Y=$2 i
+  for i in $(seq 1 "$COUNT"); do adb_e shell input tap "$X" "$Y"; sleep 1; done; sleep 2
 }
 
 long_press_text() {
@@ -149,7 +161,31 @@ tap_text "Gentle"
 wait_present "Keeping 1.50s around each cut, skipping pauses of 2.00s or longer" || { echo "e2e: FAIL — Gentle preset did not update the readout" >&2; exit 1; }
 diag "Gentle preset readout ✓"
 
-# --- 5. slider drag off a preset shows Custom -----------------------------------
+# --- 5. step arrows: one 0.05s step each way, Custom flip, clamp at max --------
+for t in "Silence kept decrease" "Silence kept increase" "Shortest pause decrease" "Shortest pause increase"; do
+  present "$t" || { echo "e2e: FAIL — sheet missing step arrow: $t" >&2; e2e_screenshot fail-no-arrow; exit 1; }
+done
+tap_text "Silence kept increase"
+wait_present "Keeping 1.55s around each cut, skipping pauses of 2.00s or longer" || { echo "e2e: FAIL — Silence kept + arrow did not step 1.50 -> 1.55" >&2; e2e_screenshot fail-arrow-up; exit 1; }
+present "Custom" || { echo "e2e: FAIL — arrow step off Gentle did not show Custom" >&2; exit 1; }
+diag "Silence kept arrow +0.05 -> 1.55s, Custom ✓"
+e2e_screenshot 03-sheet-arrows
+tap_text "Silence kept decrease"
+wait_present "Keeping 1.50s around each cut, skipping pauses of 2.00s or longer" || { echo "e2e: FAIL — Silence kept - arrow did not step 1.55 -> 1.50" >&2; exit 1; }
+diag "Silence kept arrow -0.05 -> 1.50s ✓"
+tap_text "Shortest pause increase"
+wait_present "Keeping 1.50s around each cut, skipping pauses of 2.05s or longer" || { echo "e2e: FAIL — Shortest pause + arrow did not step 2.00 -> 2.05" >&2; exit 1; }
+diag "Shortest pause arrow +0.05 -> 2.05s ✓"
+tap_text "Shortest pause decrease"
+wait_present "Keeping 1.50s around each cut, skipping pauses of 2.00s or longer" || { echo "e2e: FAIL — Shortest pause - arrow did not step 2.05 -> 2.00" >&2; exit 1; }
+diag "Shortest pause arrow -0.05 -> 2.00s ✓"
+tap_node_times "Silence kept increase" 12
+wait_present "Keeping 2.00s around each cut, skipping pauses of 2.00s or longer" || { echo "e2e: FAIL — repeated + steps did not clamp at the 2.00s max" >&2; e2e_screenshot fail-no-clamp; exit 1; }
+tap_text "Silence kept increase"
+wait_present "Keeping 2.00s around each cut, skipping pauses of 2.00s or longer" || { echo "e2e: FAIL — + step past the max changed the value" >&2; exit 1; }
+diag "step arrows clamp at max (2.00s, no wrap) ✓"
+
+# --- 6. slider drag off a preset shows Custom -----------------------------------
 N=$(find_node "Silence kept slider"); set -- $N
 # Tap at 25% of the track (sets ~0.5s, off every preset). A swipe from the
 # track's left edge does not register on the M3 slider (verified 2026-11-28:
@@ -158,7 +194,7 @@ TX=$(( $3 + ($5 - $3) / 4 )); adb_e shell input tap "$TX" "$2"; sleep 2
 if ! present "Custom"; then N=$(find_node "Silence kept slider"); set -- $N; TX=$(( $3 + ($5 - $3) / 4 )); adb_e shell input swipe "$1" "$2" "$TX" "$2" 600; sleep 2; fi
 wait_present "Custom" || { echo "e2e: FAIL — slider drag did not produce the Custom state" >&2; { e2e_dump || true; } > "$E2E_OUT/fail-no-custom-dump.xml"; e2e_screenshot fail-no-custom; exit 1; }
 diag "slider drag -> Custom chip ✓"
-e2e_screenshot 03-sheet-custom
+e2e_screenshot 04-sheet-custom
 
 # --- 6. playback continues --------------------------------------------------------
 adb_e shell input keyevent KEYCODE_BACK; sleep 2
@@ -170,11 +206,14 @@ adb_e shell wm size 2076x2152 >/dev/null; adb_e shell wm density 480 >/dev/null;
 long_press_text "Skip silence on"
 wait_present "Shortest pause" || { echo "e2e: FAIL — unfolded: tuning sheet did not open" >&2; e2e_screenshot fail-unfolded-sheet; exit 1; }
 assert_fully_on_screen "Shortest pause slider"
-e2e_screenshot 04-unfolded-sheet
-e2e_assert_status_bar_legible "$E2E_OUT/04-unfolded-sheet.png" unfolded || exit 1
+tap_text "Shortest pause increase"
+wait_present "skipping pauses of 2.05s or longer" || { echo "e2e: FAIL — unfolded: Shortest pause + arrow did not step up" >&2; e2e_screenshot fail-unfolded-arrow; exit 1; }
+diag "unfolded: step arrow works ✓"
+e2e_screenshot 05-unfolded-sheet
+e2e_assert_status_bar_legible "$E2E_OUT/05-unfolded-sheet.png" unfolded || exit 1
 adb_e shell input keyevent KEYCODE_BACK; sleep 2
 wait_present "Pause" || { echo "e2e: FAIL — unfolded: playback stopped" >&2; exit 1; }
 adb_e shell wm size reset >/dev/null 2>&1 || true
 adb_e shell wm density reset >/dev/null 2>&1 || true
 
-diag "PASS — toggle defaults on and taps toggle; long press sheet fits without scrolling (folded + unfolded); presets and slider drive the tuning; playback continues"
+diag "PASS — toggle defaults on and taps toggle; long press sheet fits without scrolling (folded + unfolded); presets, slider and step arrows drive the tuning (arrows step 0.05s, flip Custom, clamp at max); playback continues"
