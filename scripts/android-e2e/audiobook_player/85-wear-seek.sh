@@ -115,7 +115,7 @@ read_pos_in_range() { # MIN MAX LABEL
 }
 
 session_actions() {
-    adb_e shell dumpsys media_session | python3 -c '
+    adb_e shell dumpsys media_session | tee "$E2E_OUT/media-session-dump.txt" | python3 -c '
 import re, sys
 txt = sys.stdin.read()
 stack = txt.split("sessions stack")
@@ -144,7 +144,7 @@ assert_skip_actions_advertised() { # LABEL
         fi
         sleep 1
     done
-    echo "e2e: FAIL - $label: skip actions never advertised (actions=${a:-none})" >&2
+    echo "e2e: FAIL - $label: skip actions never advertised (actions=${a:-none}; full dump in $E2E_OUT/media-session-dump.txt)" >&2
     return 1
 }
 
