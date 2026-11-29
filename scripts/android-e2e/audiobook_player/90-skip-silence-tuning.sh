@@ -87,44 +87,87 @@ assert_fully_on_screen() { # TEXT
   diag "$1 fully on screen (y $4..$6 of $H) ✓"
 }
 
-# Filled-background check for the toggle: sample the four edge midpoints
-# of the toggle bounds (inside the filled circle when on, clear of the
-# 24dp glyph) plus one reference point just left of the toggle (plain
-# app bar background in both states). On: edge points are one solid
-# colour and differ from the same points with the toggle off. Off: edge
-# points match the app bar reference (no fill).
+# Filled-background check for the toggle: count, inside the toggle's
+# dump bounds, the pixels that differ from the plain app bar colour
+# (sampled just left of the toggle). The semantics bounds are looser
+# than the 40dp box, so point samples at the bounds edges miss the
+# fill; an area fraction does not. On: the primary circle covers a
+# large share of the bounds and is one solid colour. Off: only the
+# small glyph differs, a few percent.
+fill_fraction() { # PNG X1 Y1 X2 Y2 REF_R REF_G REF_B — prints "frac modal_share"
+  E2E_BOUNDS="$2 $3 $4 $5" E2E_REF="$6 $7 $8" python3 /dev/stdin "$1" <<'PYEOF'
+import os, struct, sys, zlib
+from collections import Counter
+x1, y1, x2, y2 = (int(v) for v in os.environ["E2E_BOUNDS"].split())
+ref = tuple(int(v) for v in os.environ["E2E_REF"].split())
+data = open(sys.argv[1], "rb").read()
+assert data[:8] == b"\x89PNG\r\n\x1a\n", "not a png"
+pos, idat, w, h = 8, b"", None, None
+while pos < len(data):
+    (ln,) = struct.unpack(">I", data[pos:pos + 4])
+    typ, chunk = data[pos + 4:pos + 8], data[pos + 8:pos + 8 + ln]
+    pos += 12 + ln
+    if typ == b"IHDR":
+        w, h, depth, ctype = struct.unpack(">IIBB", chunk[:10])
+        assert depth == 8 and ctype == 6, "expect 8-bit rgba"
+    elif typ == b"IDAT":
+        idat += chunk
+    elif typ == b"IEND":
+        break
+raw = zlib.decompress(idat)
+stride = w * 4
+x1, x2 = max(0, x1), min(w, x2)
+y1, y2 = max(0, y1), min(h, y2)
+counter = Counter(); total = 0
+prev = bytearray(stride); p = 0
+for yy in range(y2):
+    f = raw[p]; p += 1
+    line = bytearray(raw[p:p + stride]); p += stride
+    if f == 1:
+        for i in range(4, stride): line[i] = (line[i] + line[i - 4]) & 0xFF
+    elif f == 2:
+        for i in range(stride): line[i] = (line[i] + prev[i]) & 0xFF
+    elif f == 3:
+        for i in range(stride):
+            a = line[i - 4] if i >= 4 else 0
+            line[i] = (line[i] + ((a + prev[i]) >> 1)) & 0xFF
+    elif f == 4:
+        for i in range(stride):
+            a = line[i - 4] if i >= 4 else 0
+            b = prev[i]; c = prev[i - 4] if i >= 4 else 0
+            pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+            pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+            line[i] = (line[i] + pr) & 0xFF
+    prev = line
+    if yy < y1: continue
+    for xx in range(x1, x2, 2):
+        total += 1
+        px = (line[xx * 4], line[xx * 4 + 1], line[xx * 4 + 2])
+        if max(abs(px[i] - ref[i]) for i in range(3)) >= 50:
+            counter[px] += 1
+diff = sum(counter.values())
+modal = counter.most_common(1)[0][1] / diff if diff else 0
+print(f"{diff / total:.3f} {modal:.3f}")
+PYEOF
+}
+
 assert_toggle_fill() { # POSTURE — leaves skip silence ON
-  local POSTURE=$1 N CX CY X1 Y1 X2 Y2 ON TOP BOT LFT RGT REF
+  local POSTURE=$1 N CX CY X1 Y1 X2 Y2 REF ONF OFFF ONFRAC ONMODAL OFFFRAC
   N=$(find_node "Skip silence on")
   [ -n "$N" ] || { echo "e2e: FAIL — $POSTURE: no toggle bounds for fill check" >&2; exit 1; }
   set -- $N; CX=$1; CY=$2; X1=$3; Y1=$4; X2=$5; Y2=$6
+  diag "$POSTURE: toggle bounds [$X1,$Y1][$X2,$Y2] center $CX,$CY"
   sleep 1; e2e_screenshot "toggle-on-$POSTURE"
-  TOP=$(e2e_pixel_rgb "$E2E_OUT/toggle-on-$POSTURE.png" "$CX" $((Y1 + 5)))
-  BOT=$(e2e_pixel_rgb "$E2E_OUT/toggle-on-$POSTURE.png" "$CX" $((Y2 - 5)))
-  LFT=$(e2e_pixel_rgb "$E2E_OUT/toggle-on-$POSTURE.png" $((X1 + 5)) "$CY")
-  RGT=$(e2e_pixel_rgb "$E2E_OUT/toggle-on-$POSTURE.png" $((X2 - 5)) "$CY")
   REF=$(e2e_pixel_rgb "$E2E_OUT/toggle-on-$POSTURE.png" $((X1 - 8)) "$CY")
-  ON="$TOP|$BOT|$LFT|$RGT|$REF"
+  ONF=$(fill_fraction "$E2E_OUT/toggle-on-$POSTURE.png" "$X1" "$Y1" "$X2" "$Y2" $REF)
   tap_text "Skip silence on"
   wait_present "Skip silence off" || { echo "e2e: FAIL — $POSTURE: tap did not turn skip silence off (fill check)" >&2; exit 1; }
   sleep 1; e2e_screenshot "toggle-off-$POSTURE"
-  TOP=$(e2e_pixel_rgb "$E2E_OUT/toggle-off-$POSTURE.png" "$CX" $((Y1 + 5)))
-  BOT=$(e2e_pixel_rgb "$E2E_OUT/toggle-off-$POSTURE.png" "$CX" $((Y2 - 5)))
-  LFT=$(e2e_pixel_rgb "$E2E_OUT/toggle-off-$POSTURE.png" $((X1 + 5)) "$CY")
-  RGT=$(e2e_pixel_rgb "$E2E_OUT/toggle-off-$POSTURE.png" $((X2 - 5)) "$CY")
-  REF=$(e2e_pixel_rgb "$E2E_OUT/toggle-off-$POSTURE.png" $((X1 - 8)) "$CY")
-  E2E_ON="$ON" E2E_OFF="$TOP|$BOT|$LFT|$RGT|$REF" python3 -c '
-import os, sys
-def pts(s): return [tuple(int(v) for v in p.split()) for p in s.split("|")]
-on, off = pts(os.environ["E2E_ON"]), pts(os.environ["E2E_OFF"])
-def d(a, b): return max(abs(a[i] - b[i]) for i in range(3))
-uniform = all(d(on[i], on[j]) <= 24 for i in range(4) for j in range(4))
-differs = sum(1 for i in range(4) if d(on[i], off[i]) >= 50)
-plain = sum(1 for i in range(4) if d(off[i], off[4]) <= 24)
-print(f"toggle fill: on={on[:4]} off={off[:4]} uniform={uniform} differs={differs}/4 plain-off={plain}/4 ref-stable={d(on[4], off[4]) <= 24}")
-if not (uniform and differs >= 3 and plain >= 3 and d(on[4], off[4]) <= 24):
-    sys.exit(1)
-' || { echo "e2e: FAIL — $POSTURE: toggle filled background wrong (on must be solid fill, off must be plain)" >&2; e2e_screenshot "fail-toggle-fill-$POSTURE"; exit 1; }
+  OFFF=$(fill_fraction "$E2E_OUT/toggle-off-$POSTURE.png" "$X1" "$Y1" "$X2" "$Y2" $REF)
+  ONFRAC=${ONF%% *}; ONMODAL=${ONF##* }; OFFFRAC=${OFFF%% *}
+  diag "$POSTURE: fill fraction on=$ONFRAC (modal share $ONMODAL) off=$OFFFRAC ref=$REF"
+  python3 -c "import sys; sys.exit(0 if float('$ONFRAC') >= 0.18 and float('$ONMODAL') >= 0.85 and float('$OFFFRAC') <= 0.12 and float('$ONFRAC') >= 2.5 * float('$OFFFRAC') else 1)" \
+    || { echo "e2e: FAIL — $POSTURE: toggle filled background wrong (on must be a large solid fill, off must be plain)" >&2; exit 1; }
   diag "$POSTURE: toggle filled background on, plain when off ✓"
   tap_text "Skip silence off"
   wait_present "Skip silence on" || { echo "e2e: FAIL — $POSTURE: tap did not turn skip silence back on (fill check)" >&2; exit 1; }
