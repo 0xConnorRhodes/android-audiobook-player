@@ -100,6 +100,29 @@ class WearSessionPlayerTest {
   }
 
   @Test
+  fun `timeline changed events reach listeners in sentinel space`() {
+    // Regression: MediaSessionImpl pairs the onTimelineChanged timeline
+    // with the (shifted) current index and PlayerInfo.build() throws
+    // when index >= that timeline's window count. On the real session
+    // path that killed setMediaItems for a 1-chapter book and playback
+    // never started. Listeners must see the sentinel timeline.
+    val delegate = playerWith(ChapterTimeline(listOf("ch1")), currentIndex = 0)
+    val sessionPlayer = WearSessionPlayer(delegate)
+    var received: Timeline? = null
+    val target = object : Player.Listener {
+      override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+        received = timeline
+      }
+    }
+    sessionPlayer.addListener(target)
+    val slot = io.mockk.slot<Player.Listener>()
+    verify { delegate.addListener(capture(slot)) }
+    slot.captured.onTimelineChanged(ChapterTimeline(listOf("ch1")), Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED)
+    assertEquals(3, received?.windowCount)
+    assertEquals(1, sessionPlayer.currentMediaItemIndex)
+  }
+
+  @Test
   fun `empty timeline passes through unchanged`() {
     val sessionPlayer = WearSessionPlayer(playerWith(ChapterTimeline(emptyList()), currentIndex = 0))
     assertEquals(0, sessionPlayer.currentTimeline.windowCount)

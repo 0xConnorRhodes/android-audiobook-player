@@ -40,6 +40,69 @@ class WearSessionPlayer(
   player: Player,
 ) : ForwardingPlayer(player) {
 
+  // Listeners registered on the wrapped player receive the REAL
+  // timeline in onTimelineChanged, but this wrapper reports shifted
+  // indices (current index + 1). Media3's MediaSessionImpl combines
+  // the event timeline with createSessionPositionInfo() (shifted) and
+  // PlayerInfo.build() rejects index >= timeline.windowCount: with a
+  // 1-chapter book, index 1 against the real 1-window timeline threw
+  // IllegalStateException inside setMediaItems, the session operation
+  // failed, and playback never started (caught live on the emulator:
+  // session stuck at state NONE). So listeners added here are proxied
+  // and the timeline / PositionInfo arguments are translated into
+  // sentinel space before they reach the real listener.
+  private val translatedListeners = mutableMapOf<Player.Listener, Player.Listener>()
+
+  override fun addListener(listener: Player.Listener) {
+    super.addListener(translatedListeners.getOrPut(listener) { translatingProxy(listener) })
+  }
+
+  override fun removeListener(listener: Player.Listener) {
+    translatedListeners.remove(listener)?.let { super.removeListener(it) }
+  }
+
+  private fun translatingProxy(listener: Player.Listener): Player.Listener {
+    val handler = java.lang.reflect.InvocationHandler { proxy, method, args ->
+      val translatedArgs = args?.copyOf() ?: arrayOf()
+      when (method.name) {
+        "onTimelineChanged" -> {
+          translatedArgs[0] = SentinelTimeline(translatedArgs[0] as Timeline)
+        }
+        "onPositionDiscontinuity" -> {
+          translatedArgs[0] = translatePositionInfo(translatedArgs[0] as Player.PositionInfo)
+          translatedArgs[1] = translatePositionInfo(translatedArgs[1] as Player.PositionInfo)
+        }
+        "equals" -> return@InvocationHandler proxy === translatedArgs.getOrNull(0)
+        "hashCode" -> return@InvocationHandler System.identityHashCode(proxy)
+      }
+      try {
+        method.invoke(listener, *translatedArgs)
+      } catch (e: java.lang.reflect.InvocationTargetException) {
+        throw e.targetException
+      }
+    }
+    return java.lang.reflect.Proxy.newProxyInstance(
+      Player.Listener::class.java.classLoader,
+      arrayOf(Player.Listener::class.java),
+      handler,
+    ) as Player.Listener
+  }
+
+  private fun translatePositionInfo(info: Player.PositionInfo): Player.PositionInfo {
+    if (super.getCurrentTimeline().isEmpty) return info
+    return Player.PositionInfo(
+      info.windowUid,
+      info.mediaItemIndex + 1,
+      info.mediaItem,
+      info.periodUid,
+      info.periodIndex + 1,
+      info.positionMs,
+      info.contentPositionMs,
+      info.adGroupIndex,
+      info.adIndexInAdGroup,
+    )
+  }
+
   override fun getCurrentTimeline(): Timeline {
     return SentinelTimeline(super.getCurrentTimeline())
   }
