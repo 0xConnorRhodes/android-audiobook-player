@@ -280,9 +280,9 @@ class VoicePlayer(
   // fixed 30 second seeks, clamped to the current media item (chapter
   // file), so a watch listener can jump within the chapter without ever
   // hopping into the next or previous chapter. The in-app skip buttons
-  // and the notification's back/forward slots use seekBack()/seekForward()
-  // (COMMAND_SEEK_BACK / COMMAND_SEEK_FORWARD) instead and keep the
-  // user-configured seek time and its cross-file behavior.
+  // use seekBack()/seekForward() (COMMAND_SEEK_BACK /
+  // COMMAND_SEEK_FORWARD) instead and keep the user-configured seek
+  // time and its cross-file behavior.
   override fun seekToPreviousMediaItem() {
     seekBackWear()
   }
