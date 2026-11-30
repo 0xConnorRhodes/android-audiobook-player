@@ -6,6 +6,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import voice.core.logging.api.Logger
 import voice.core.playback.player.VoicePlayer
 
 /**
@@ -29,8 +30,19 @@ import voice.core.playback.player.VoicePlayer
  * version, kept virtual so the real playlist, chapter indexing and
  * position bookkeeping in [VoicePlayer] never see the sentinels.
  *
- * The sentinels are never playable: they exist only in the timeline
- * this wrapper reports. Indices are shifted by one for controllers
+ * The sentinel items must carry a real, playable URI (a bundled silent
+ * wav, res/raw/wear_sentinel): the companion's bridging path builds
+ * media sources from the session's playlist items, and a URI-less item
+ * makes that fail (NullPointerException in Media3's
+ * DefaultMediaSourceFactory), collapsing the bridged timeline back to
+ * the real chapters. v75 shipped URI-less sentinels: every
+ * controller-side fact (queue size 3, active index 1, hasNext, all
+ * four seek commands) said forward exists, yet the watch still greyed
+ * it. With the URI set, a plain ExoPlayer fed the controller's
+ * playlist prepares all three windows and natively reports next.
+ *
+ * The sentinels are never played by this app: they exist only in the
+ * timeline this wrapper reports. Indices are shifted by one for controllers
  * (current index, timeline windows/periods), and the index-taking
  * seeks translate controller indices back to real chapter indices,
  * clamped, so a controller seek aimed at a sentinel lands at the
@@ -38,6 +50,7 @@ import voice.core.playback.player.VoicePlayer
  */
 class WearSessionPlayer(
   player: Player,
+  private val sentinelUri: String,
 ) : ForwardingPlayer(player) {
 
   // Listeners registered on the wrapped player receive the REAL
@@ -66,7 +79,7 @@ class WearSessionPlayer(
       val translatedArgs = args?.copyOf() ?: arrayOf()
       when (method.name) {
         "onTimelineChanged" -> {
-          translatedArgs[0] = SentinelTimeline(translatedArgs[0] as Timeline)
+          translatedArgs[0] = SentinelTimeline(translatedArgs[0] as Timeline, sentinelUri)
         }
         "onPositionDiscontinuity" -> {
           // Two overloads share this name: the deprecated (int) one and
@@ -112,7 +125,44 @@ class WearSessionPlayer(
   }
 
   override fun getCurrentTimeline(): Timeline {
-    return SentinelTimeline(super.getCurrentTimeline())
+    val timeline = SentinelTimeline(super.getCurrentTimeline(), sentinelUri)
+    maybeLogWearState(timeline)
+    return timeline
+  }
+
+  // One debug line per distinct session-timeline shape, so the e2e (and
+  // logcat diagnosis) can assert the exact facts the Wear companion's
+  // bridging recompute consumes: the advertised seek commands, the
+  // native next/previous window indices over this timeline, and that
+  // the sentinel items carry a playable URI. v75 shipped URI-less
+  // sentinel items: every controller-side fact above looked right, but
+  // a plain ExoPlayer cannot even build media sources for a URI-less
+  // item (NullPointerException in DefaultMediaSourceFactory), so the
+  // companion's bridged timeline lost the after-sentinel and the watch
+  // greyed forward. The sentinel URI points at a bundled silent wav
+  // (res/raw/wear_sentinel), the podcasts app's proven shape.
+  @Volatile
+  private var lastLoggedWearState: String? = null
+
+  private fun maybeLogWearState(timeline: Timeline) {
+    if (timeline.isEmpty) return
+    val current = getCurrentMediaItemIndex()
+    val commands = availableCommands
+    val signature =
+      "${timeline.windowCount}/$current/${timeline.getNextWindowIndex(current, Player.REPEAT_MODE_OFF, false)}"
+    if (signature == lastLoggedWearState) return
+    lastLoggedWearState = signature
+    Logger.d(
+      "WearSession: windows=${timeline.windowCount} current=$current " +
+        "nativeNext=${timeline.getNextWindowIndex(current, Player.REPEAT_MODE_OFF, false) != C.INDEX_UNSET} " +
+        "nativePrev=${timeline.getPreviousWindowIndex(current, Player.REPEAT_MODE_OFF, false) != C.INDEX_UNSET} " +
+        "hasNext=${hasNextMediaItem()} hasPrev=${hasPreviousMediaItem()} " +
+        "cmdNext=${commands.contains(Player.COMMAND_SEEK_TO_NEXT)} " +
+        "cmdNextItem=${commands.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)} " +
+        "cmdPrev=${commands.contains(Player.COMMAND_SEEK_TO_PREVIOUS)} " +
+        "cmdPrevItem=${commands.contains(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)} " +
+        "sentinelUri=${timeline.getWindow(0, Timeline.Window()).mediaItem.localConfiguration?.uri != null}",
+    )
   }
 
   override fun getCurrentMediaItemIndex(): Int {
@@ -153,9 +203,13 @@ private const val SENTINEL_BEFORE_ID = "voice.wear.sentinel.before"
 private const val SENTINEL_AFTER_ID = "voice.wear.sentinel.after"
 private const val SENTINEL_DURATION_US = 30 * C.MICROS_PER_SECOND
 
-private fun sentinelItem(mediaId: String): MediaItem {
+private fun sentinelItem(
+  mediaId: String,
+  uri: String,
+): MediaItem {
   return MediaItem.Builder()
     .setMediaId(mediaId)
+    .setUri(uri)
     .setMediaMetadata(MediaMetadata.Builder().setTitle("").build())
     .build()
 }
@@ -168,6 +222,7 @@ private fun sentinelItem(mediaId: String): MediaItem {
  */
 private class SentinelTimeline(
   private val real: Timeline,
+  private val sentinelUri: String,
 ) : Timeline() {
 
   private val wrapped: Boolean =
@@ -199,7 +254,7 @@ private class SentinelTimeline(
       // version-specific parameter list; field writes are stable).
       real.getWindow(0, window, defaultPositionProjectionUs)
       window.uid = id
-      window.mediaItem = sentinelItem(id)
+      window.mediaItem = sentinelItem(id, sentinelUri)
       window.firstPeriodIndex = windowIndex
       window.lastPeriodIndex = windowIndex
       window.durationUs = SENTINEL_DURATION_US

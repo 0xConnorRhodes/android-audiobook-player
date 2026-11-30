@@ -118,7 +118,11 @@ interface PlaybackModule {
     // companion's timeline-derived next/previous booleans are true at
     // every chapter position (see WearSessionPlayer). The app itself
     // and the callback keep using VoicePlayer directly.
-    return MediaLibraryService.MediaLibrarySession.Builder(service, WearSessionPlayer(player), callback)
+    return MediaLibraryService.MediaLibrarySession.Builder(
+      service,
+      WearSessionPlayer(player, "android.resource://${context.packageName}/raw/wear_sentinel"),
+      callback,
+    )
       .setSessionActivity(mainActivityIntentProvider.toCurrentBook())
       // No media button preferences on purpose: while SLOT_BACK /
       // SLOT_FORWARD buttons are in the session's custom layout, Media3's

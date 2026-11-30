@@ -166,6 +166,32 @@ print(q.group(1), m.group(1))
 '
 }
 
+assert_wear_session_state() { # LABEL
+  # The state the Wear OS card actually reads (v76): WearSessionPlayer
+  # logs the session-timeline facts the companion's bridging recompute
+  # consumes - advertised seek commands, next-item availability, the
+  # native next/previous window facts, and that the sentinel items
+  # carry a playable URI. v75 shipped URI-less sentinels: every
+  # controller-side fact said forward exists, but a plain ExoPlayer
+  # cannot build media sources for a URI-less item, so the bridged
+  # timeline lost the after-sentinel and the watch greyed forward.
+  # This assertion fails on v75 code (no such line / sentinelUri=false).
+  local label="$1" line="" i
+  for i in $(seq 1 15); do
+    line=$(adb_e shell logcat -d 2>/dev/null | grep 'WearSession:' | tail -1)
+    [ -n "$line" ] && break
+    sleep 1
+  done
+  if [ -z "$line" ]; then
+    echo "e2e: FAIL - $label: no WearSession state line in logcat" >&2; return 1
+  fi
+  case "$line" in
+    *"nativeNext=true"*"hasNext=true"*"cmdNext=true"*"cmdNextItem=true"*"sentinelUri=true"*) ;;
+    *) echo "e2e: FAIL - $label: WearSession state does not say forward is possible: $line" >&2; return 1 ;;
+  esac
+  note "$label: watch-read session state says forward is possible: $line"
+}
+
 assert_queue_neighbours() { # LABEL
     local label="$1" facts="" i
     for i in $(seq 1 10); do
@@ -288,6 +314,7 @@ e2e_assert_status_bar_legible "$E2E_OUT/01-player-folded.png" "folded player" ||
 # --- 2. session advertises the Wear skip actions --------------------------------
 assert_skip_actions_advertised "folded playback" || exit 1
 assert_queue_neighbours "folded playback" || exit 1
+assert_wear_session_state "folded playback" || exit 1
 
 # --- 3. session metadata carries the book title ---------------------------------
 META=""

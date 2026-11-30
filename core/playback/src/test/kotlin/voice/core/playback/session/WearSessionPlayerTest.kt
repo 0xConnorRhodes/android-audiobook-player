@@ -7,10 +7,14 @@ import androidx.media3.common.Timeline
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+// Robolectric because building a media item touches android.net.Uri.
+@RunWith(RobolectricTestRunner::class)
 class WearSessionPlayerTest {
 
   /** Minimal timeline with one period per window, like a chapter playlist. */
@@ -64,7 +68,7 @@ class WearSessionPlayerTest {
 
   @Test
   fun `single chapter gains a sentinel on both sides`() {
-    val sessionPlayer = WearSessionPlayer(playerWith(ChapterTimeline(listOf("ch1")), currentIndex = 0))
+    val sessionPlayer = WearSessionPlayer(playerWith(ChapterTimeline(listOf("ch1")), currentIndex = 0), TEST_SENTINEL_URI)
     val timeline = sessionPlayer.currentTimeline
     assertEquals(3, timeline.windowCount)
     assertEquals(3, timeline.periodCount)
@@ -79,9 +83,26 @@ class WearSessionPlayerTest {
   }
 
   @Test
+  fun `sentinel items carry the playable sentinel uri`() {
+    // The Wear companion's bridging recompute builds media sources from
+    // the session's playlist items; a sentinel without a URI makes that
+    // fail (v75 shipped URI-less sentinels and the watch greyed forward
+    // even though every controller-side fact said next exists).
+    val sessionPlayer = WearSessionPlayer(playerWith(ChapterTimeline(listOf("ch1")), currentIndex = 0), TEST_SENTINEL_URI)
+    assertEquals(TEST_SENTINEL_URI, sessionPlayer.getMediaItemAt(0).localConfiguration?.uri?.toString())
+    assertEquals(TEST_SENTINEL_URI, sessionPlayer.getMediaItemAt(2).localConfiguration?.uri?.toString())
+    val window = Timeline.Window()
+    sessionPlayer.currentTimeline.getWindow(0, window)
+    assertEquals(TEST_SENTINEL_URI, window.mediaItem.localConfiguration?.uri?.toString())
+    sessionPlayer.currentTimeline.getWindow(2, window)
+    assertEquals(TEST_SENTINEL_URI, window.mediaItem.localConfiguration?.uri?.toString())
+  }
+
+  @Test
   fun `last chapter still has a next window`() {
     val sessionPlayer = WearSessionPlayer(
       playerWith(ChapterTimeline(listOf("ch1", "ch2", "ch3")), currentIndex = 2),
+      TEST_SENTINEL_URI,
     )
     assertEquals(5, sessionPlayer.currentTimeline.windowCount)
     assertEquals(3, sessionPlayer.currentMediaItemIndex)
@@ -92,7 +113,7 @@ class WearSessionPlayerTest {
   @Test
   fun `controller seek to the after sentinel clamps to the last chapter`() {
     val delegate = playerWith(ChapterTimeline(listOf("ch1", "ch2", "ch3")), currentIndex = 2)
-    val sessionPlayer = WearSessionPlayer(delegate)
+    val sessionPlayer = WearSessionPlayer(delegate, TEST_SENTINEL_URI)
     sessionPlayer.seekTo(4, 0L)
     verify { delegate.seekTo(2, 0L) }
     sessionPlayer.seekTo(0, 0L)
@@ -107,7 +128,7 @@ class WearSessionPlayerTest {
     // path that killed setMediaItems for a 1-chapter book and playback
     // never started. Listeners must see the sentinel timeline.
     val delegate = playerWith(ChapterTimeline(listOf("ch1")), currentIndex = 0)
-    val sessionPlayer = WearSessionPlayer(delegate)
+    val sessionPlayer = WearSessionPlayer(delegate, TEST_SENTINEL_URI)
     var received: Timeline? = null
     val target = object : Player.Listener {
       override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -129,7 +150,7 @@ class WearSessionPlayerTest {
     // deprecated overload to PositionInfo and crashed the app with a
     // ClassCastException on the first controller seek.
     val delegate = playerWith(ChapterTimeline(listOf("ch1")), currentIndex = 0)
-    val sessionPlayer = WearSessionPlayer(delegate)
+    val sessionPlayer = WearSessionPlayer(delegate, TEST_SENTINEL_URI)
     var intReason: Int? = null
     var newIndex: Int? = null
     val target = object : Player.Listener {
@@ -159,8 +180,12 @@ class WearSessionPlayerTest {
 
   @Test
   fun `empty timeline passes through unchanged`() {
-    val sessionPlayer = WearSessionPlayer(playerWith(ChapterTimeline(emptyList()), currentIndex = 0))
+    val sessionPlayer = WearSessionPlayer(playerWith(ChapterTimeline(emptyList()), currentIndex = 0), TEST_SENTINEL_URI)
     assertEquals(0, sessionPlayer.currentTimeline.windowCount)
     assertEquals(0, sessionPlayer.currentMediaItemIndex)
+  }
+
+  private companion object {
+    const val TEST_SENTINEL_URI = "android.resource://de.ph1b.audiobook/raw/wear_sentinel"
   }
 }
