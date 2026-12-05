@@ -32,6 +32,7 @@ import voice.core.playback.playstate.PlaybackTelemetry
 import voice.core.playback.playstate.PositionUpdater
 import voice.core.playback.session.LibrarySessionCallback
 import voice.core.playback.session.WearSessionPlayer
+import voice.core.playback.session.wearSentinelUri
 import voice.core.playback.session.PlaybackService
 
 @ContributesTo(PlaybackScope::class)
@@ -120,7 +121,7 @@ interface PlaybackModule {
     // and the callback keep using VoicePlayer directly.
     return MediaLibraryService.MediaLibrarySession.Builder(
       service,
-      WearSessionPlayer(player, "android.resource://${context.packageName}/raw/wear_sentinel"),
+      WearSessionPlayer(player, wearSentinelUri(context.packageName)),
       callback,
     )
       .setSessionActivity(mainActivityIntentProvider.toCurrentBook())

@@ -41,6 +41,13 @@ import voice.core.playback.player.VoicePlayer
  * it. With the URI set, a plain ExoPlayer fed the controller's
  * playlist prepares all three windows and natively reports next.
  *
+ * The sentinel items must also resolve through the media library
+ * (MediaItemProvider.item answers their media ids with the same
+ * items): a consumer that resolves the timeline's items through the
+ * library drops unresolvable ones, and a bridged timeline that loses
+ * the sentinels collapses back to the real chapters alone (one window
+ * for a single-file book), greying the forward arrow again.
+ *
  * The sentinels are never played by this app: they exist only in the
  * timeline this wrapper reports. Indices are shifted by one for controllers
  * (current index, timeline windows/periods), and the index-taking
@@ -199,11 +206,15 @@ class WearSessionPlayer(
   }
 }
 
-private const val SENTINEL_BEFORE_ID = "voice.wear.sentinel.before"
-private const val SENTINEL_AFTER_ID = "voice.wear.sentinel.after"
+internal const val SENTINEL_BEFORE_ID = "voice.wear.sentinel.before"
+internal const val SENTINEL_AFTER_ID = "voice.wear.sentinel.after"
 private const val SENTINEL_DURATION_US = 30 * C.MICROS_PER_SECOND
 
-private fun sentinelItem(
+internal fun wearSentinelUri(packageName: String): String {
+  return "android.resource://$packageName/raw/wear_sentinel"
+}
+
+internal fun sentinelItem(
   mediaId: String,
   uri: String,
 ): MediaItem {

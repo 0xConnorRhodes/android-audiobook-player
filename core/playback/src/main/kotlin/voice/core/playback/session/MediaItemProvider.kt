@@ -53,6 +53,16 @@ class MediaItemProvider(
   ).takeIf { runBlocking { currentBookStoreId.data.first() != null } }
 
   suspend fun item(id: String): MediaItem? {
+    // The Wear sentinel windows are part of the session timeline (see
+    // WearSessionPlayer). Anything that resolves the timeline's items
+    // through the library (the Wear companion's bridging does) must be
+    // able to resolve them too: an unresolvable item is dropped, the
+    // bridged timeline loses the sentinel windows, and a single-file
+    // book collapses to one window with no next item, greying out the
+    // watch's forward arrow.
+    if (id == SENTINEL_BEFORE_ID || id == SENTINEL_AFTER_ID) {
+      return sentinelItem(id, wearSentinelUri(application.packageName))
+    }
     val mediaId = id.toMediaIdOrNull() ?: return null
     return when (mediaId) {
       MediaId.Root -> root()

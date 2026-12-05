@@ -1,6 +1,9 @@
 package voice.core.playback.session
 
+import android.app.Application
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import voice.core.data.Chapter
@@ -37,5 +40,31 @@ class MediaItemProviderTest {
 
     assertEquals(expected = chapter.name, actual = item.mediaMetadata.title?.toString())
     assertEquals(expected = book.content.name, actual = item.mediaMetadata.albumTitle?.toString())
+  }
+
+  @Test
+  fun `wear sentinel items resolve through the library provider`() {
+    // The session timeline carries a sentinel window on each side of
+    // the chapters (WearSessionPlayer). A consumer resolving the
+    // timeline's items through the library (the Wear companion's
+    // bridging) drops items the provider cannot resolve, collapsing
+    // the bridged timeline to the real chapters alone; the sentinels
+    // must therefore resolve here, with the same playable URI the
+    // timeline items carry.
+    val application = mockk<Application> {
+      every { packageName } returns "de.ph1b.audiobook"
+    }
+    val provider = MediaItemProvider(mockk(), application, mockk(), mockk(), mockk(), mockk())
+
+    runBlocking {
+      for (id in listOf(SENTINEL_BEFORE_ID, SENTINEL_AFTER_ID)) {
+        val item = provider.item(id)
+        assertEquals(expected = id, actual = item?.mediaId)
+        assertEquals(
+          expected = "android.resource://de.ph1b.audiobook/raw/wear_sentinel",
+          actual = item?.localConfiguration?.uri?.toString(),
+        )
+      }
+    }
   }
 }
