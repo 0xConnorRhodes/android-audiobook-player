@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.datastore.core.DataStore
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MediaItem.ClippingConfiguration
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import dev.zacsweers.metro.Inject
@@ -61,7 +62,7 @@ class MediaItemProvider(
     // book collapses to one window with no next item, greying out the
     // watch's forward arrow.
     if (id == SENTINEL_BEFORE_ID || id == SENTINEL_AFTER_ID) {
-      return sentinelItem(id, wearSentinelUri(application.packageName))
+      return librarySentinelItem(id)
     }
     val mediaId = id.toMediaIdOrNull() ?: return null
     return when (mediaId) {
@@ -86,6 +87,26 @@ class MediaItemProvider(
       }
       MediaId.Recent -> recent()
     }
+  }
+
+  // The library form of a Wear sentinel item: same media id and
+  // playable URI as the timeline item (see sentinelItem in
+  // WearSessionPlayer), plus the browsable/playable metadata flags
+  // LibraryResult requires of items returned through the library
+  // (a timeline-shaped item without them is rejected with
+  // "mediaMetadata must specify isBrowsable").
+  private fun librarySentinelItem(id: String): MediaItem {
+    return MediaItem.Builder()
+      .setMediaId(id)
+      .setUri(wearSentinelUri(application.packageName))
+      .setMediaMetadata(
+        MediaMetadata.Builder()
+          .setTitle("")
+          .setIsBrowsable(false)
+          .setIsPlayable(true)
+          .build(),
+      )
+      .build()
   }
 
   fun mediaItemsWithStartPosition(book: Book): MediaItemsWithStartPosition {

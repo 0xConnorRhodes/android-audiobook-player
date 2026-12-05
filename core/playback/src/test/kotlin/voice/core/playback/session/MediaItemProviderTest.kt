@@ -64,6 +64,8 @@ class MediaItemProviderTest {
           expected = "android.resource://de.ph1b.audiobook/raw/wear_sentinel",
           actual = item?.localConfiguration?.uri?.toString(),
         )
+        assertEquals(expected = false, actual = item?.mediaMetadata?.isBrowsable)
+        assertEquals(expected = true, actual = item?.mediaMetadata?.isPlayable)
       }
     }
   }
