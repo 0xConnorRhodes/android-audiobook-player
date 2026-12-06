@@ -1,5 +1,6 @@
 package voice.core.playback.player
 
+import android.app.Application
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.test.utils.FakeMediaSource
@@ -32,6 +33,8 @@ import voice.core.logging.api.Logger
 import voice.core.playback.MemoryDataStore
 import voice.core.playback.PlaybackActive
 import voice.core.playback.session.MediaItemProvider
+import voice.core.playback.session.SENTINEL_AFTER_ID
+import voice.core.playback.session.SENTINEL_BEFORE_ID
 import voice.core.playback.session.realChapterId
 import voice.core.playback.session.search.book
 import voice.core.playback.session.toMediaIdOrNull
@@ -73,15 +76,22 @@ class VoicePlayerTest {
         every { createMediaSource(any()) } answers {
           val mediaItem = arg<MediaItem>(0)
           val mediaId = mediaItem.mediaId
-          val chapter = currentBook.chapters.single {
-            it.id == mediaId.toMediaIdOrNull()!!.realChapterId
+          // The playlist leads and ends with the Wear sentinels, which are
+          // real items but not chapters: serve them the bundled silence's
+          // duration (250 ms) so the fake timeline has the real shape.
+          val durationMs = if (mediaId == SENTINEL_BEFORE_ID || mediaId == SENTINEL_AFTER_ID) {
+            250L
+          } else {
+            currentBook.chapters.single {
+              it.id == mediaId.toMediaIdOrNull()!!.realChapterId
+            }.duration
           }
           FakeMediaSource(
             FakeTimeline(
               FakeTimeline.TimelineWindowDefinition.Builder()
                 .setPeriodCount(1)
                 .setSeekable(true)
-                .setDurationUs(TimeUnit.MILLISECONDS.toMicros(chapter.duration))
+                .setDurationUs(TimeUnit.MILLISECONDS.toMicros(durationMs))
                 .setMediaItem(mediaItem)
                 .build(),
             ),
@@ -92,7 +102,16 @@ class VoicePlayerTest {
     .build()
 
   private val scope = TestScope()
-  private val mediaItemProvider = MediaItemProvider(mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
+  private val mediaItemProvider = MediaItemProvider(
+    mockk(),
+    mockk<Application> {
+      every { packageName } returns "de.ph1b.audiobook"
+    },
+    mockk(),
+    mockk(),
+    mockk(),
+    mockk(),
+  )
   private val bookId = BookId(Uuid.random().toString())
   private lateinit var currentBook: Book
   private val sleepTimer = FakeSleepTimer()
@@ -170,19 +189,19 @@ class VoicePlayerTest {
 
     player.prepare()
     awaitReady()
-    player.shouldHavePosition(0, 0)
+    player.shouldHavePosition(1, 0)
 
     player.seekToNext()
-    player.shouldHavePosition(0, 30_000)
+    player.shouldHavePosition(1, 30_000)
 
     player.seekToNextMediaItem()
-    player.shouldHavePosition(0, 60_000)
+    player.shouldHavePosition(1, 60_000)
 
-    player.seekTo(0, 85_000)
+    player.seekTo(1, 85_000)
     player.seekToNext()
     // Clamped at the file's end (ExoPlayer reports a seek to the exact
     // end as duration - 1); crucially it does not cross into file two.
-    player.shouldHavePosition(0, 99_999)
+    player.shouldHavePosition(1, 99_999)
   }
 
   @Test
@@ -227,19 +246,19 @@ class VoicePlayerTest {
 
     seekTimeStore.updateData { 5 }
 
-    player.seekTo(1, 45_000)
+    player.seekTo(2, 45_000)
     player.prepare()
     awaitReady()
-    player.shouldHavePosition(1, 45_000)
+    player.shouldHavePosition(2, 45_000)
 
     player.seekToPrevious()
-    player.shouldHavePosition(1, 15_000)
+    player.shouldHavePosition(2, 15_000)
 
     player.seekToPreviousMediaItem()
-    player.shouldHavePosition(1, 0)
+    player.shouldHavePosition(2, 0)
 
     player.seekToPrevious()
-    player.shouldHavePosition(1, 0)
+    player.shouldHavePosition(2, 0)
   }
 
   @Test
@@ -261,20 +280,20 @@ class VoicePlayerTest {
 
     player.prepare()
     awaitReady()
-    player.shouldHavePosition(0, 0)
-
-    player.forceSeekToNext()
-    player.shouldHavePosition(0, 12_000)
-
-    player.forceSeekToNext()
     player.shouldHavePosition(1, 0)
 
     player.forceSeekToNext()
     player.shouldHavePosition(1, 12_000)
 
+    player.forceSeekToNext()
+    player.shouldHavePosition(2, 0)
+
+    player.forceSeekToNext()
+    player.shouldHavePosition(2, 12_000)
+
     // Past the last mark: no-op.
     player.forceSeekToNext()
-    player.shouldHavePosition(1, 12_000)
+    player.shouldHavePosition(2, 12_000)
   }
 
   @Test
@@ -292,23 +311,23 @@ class VoicePlayerTest {
       ),
     )
 
-    player.seekTo(1, 18_000)
+    player.seekTo(2, 18_000)
     player.prepare()
     awaitReady()
-    player.shouldHavePosition(1, 18_000)
+    player.shouldHavePosition(2, 18_000)
 
     // >2s into the current mark: restart it.
+    player.forceSeekToPrevious()
+    player.shouldHavePosition(2, 12_000)
+
+    player.forceSeekToPrevious()
+    player.shouldHavePosition(2, 0)
+
     player.forceSeekToPrevious()
     player.shouldHavePosition(1, 12_000)
 
     player.forceSeekToPrevious()
     player.shouldHavePosition(1, 0)
-
-    player.forceSeekToPrevious()
-    player.shouldHavePosition(0, 12_000)
-
-    player.forceSeekToPrevious()
-    player.shouldHavePosition(0, 0)
   }
 
   @Test
@@ -326,18 +345,18 @@ class VoicePlayerTest {
       ),
     )
 
-    player.seekTo(1, 1_000)
+    player.seekTo(2, 1_000)
     player.prepare()
     awaitReady()
-    player.shouldHavePosition(1, 1_000)
+    player.shouldHavePosition(2, 1_000)
 
     // Within 2s of the current mark start -> jump to the previous mark.
     player.forceSeekToPrevious()
-    player.shouldHavePosition(0, 12_000)
+    player.shouldHavePosition(1, 12_000)
 
-    player.seekTo(0, 1_000)
+    player.seekTo(1, 1_000)
     player.forceSeekToPrevious()
-    player.shouldHavePosition(0, 0)
+    player.shouldHavePosition(1, 0)
   }
 
   @Test
@@ -355,18 +374,18 @@ class VoicePlayerTest {
       ),
     )
 
-    player.seekTo(1, 3_000)
+    player.seekTo(2, 3_000)
     player.prepare()
     awaitReady()
-    player.shouldHavePosition(1, 3_000)
+    player.shouldHavePosition(2, 3_000)
 
     // >2s into the current mark -> restart it.
     player.forceSeekToPrevious()
-    player.shouldHavePosition(1, 0)
+    player.shouldHavePosition(2, 0)
 
-    player.seekTo(1, 1_000)
+    player.seekTo(2, 1_000)
     player.forceSeekToPrevious()
-    player.shouldHavePosition(0, 12_000)
+    player.shouldHavePosition(1, 12_000)
   }
 
   @Test
@@ -386,7 +405,7 @@ class VoicePlayerTest {
 
     // The file media item spans the whole file, so a file-absolute resume
     // position maps 1:1 onto the media-item position.
-    player.shouldHavePosition(0, 15_000)
+    player.shouldHavePosition(1, 15_000)
   }
 
   @Test
@@ -402,7 +421,7 @@ class VoicePlayerTest {
 
     player.prepare()
     awaitReady()
-    player.shouldHavePosition(0, 15_000)
+    player.shouldHavePosition(1, 15_000)
 
     // A redundant setMediaItem for the same book (prewarm race, session
     // resumption, widget playCurrent) must not re-set the playlist: the live
@@ -414,7 +433,7 @@ class VoicePlayerTest {
       positionInChapter = 3_000,
     )
 
-    player.shouldHavePosition(0, 15_000)
+    player.shouldHavePosition(1, 15_000)
   }
 
   @Test
@@ -436,7 +455,7 @@ class VoicePlayerTest {
 
     // Paused at the start of the second mark (still inside the single file media
     // item), detected via a PlayerMessage rather than a media-item transition.
-    player.shouldHavePosition(0, 1_000)
+    player.shouldHavePosition(1, 1_000)
     assertFalse(player.playWhenReady)
     assertEquals(expected = SleepTimerState.Disabled, actual = sleepTimer.state.value)
   }
@@ -456,7 +475,7 @@ class VoicePlayerTest {
 
     TestPlayerRunHelper.play(internalPlayer).untilPlayWhenReadyIs(false)
 
-    player.shouldHavePosition(1, 0)
+    player.shouldHavePosition(2, 0)
     assertFalse(player.playWhenReady)
     assertEquals(expected = SleepTimerState.Disabled, actual = sleepTimer.state.value)
   }
@@ -474,16 +493,16 @@ class VoicePlayerTest {
 
     autoRewindAmountStore.updateData { 5 }
 
-    player.seekTo(0, 15_000)
+    player.seekTo(1, 15_000)
     player.prepare()
     awaitReady()
-    player.shouldHavePosition(0, 15_000)
+    player.shouldHavePosition(1, 15_000)
 
     player.pause()
 
     // 5s rewind from 15_000 would land at 10_000 (previous mark); clamped to the
     // start of the current mark (12_000) instead.
-    player.shouldHavePosition(0, 12_000)
+    player.shouldHavePosition(1, 12_000)
   }
 
   private fun TestScope.setMediaItems(
@@ -518,6 +537,9 @@ class VoicePlayerTest {
     TestPlayerRunHelper.runUntilPlaybackState(internalPlayer, Player.STATE_READY)
   }
 
+  // Indices in these tests are playlist indices: the playlist leads with
+  // the Wear before-sentinel, so chapter N sits at index N + 1 (see
+  // MediaItemProvider.playbackItems).
   private fun Player.shouldHavePosition(
     currentMediaItemIndex: Int,
     currentPosition: Long,
