@@ -32,7 +32,6 @@ import voice.core.playback.playstate.PlaybackTelemetry
 import voice.core.playback.playstate.PositionUpdater
 import voice.core.playback.session.LibrarySessionCallback
 import voice.core.playback.session.WearSessionPlayer
-import voice.core.playback.session.wearSentinelUri
 import voice.core.playback.session.PlaybackService
 
 @ContributesTo(PlaybackScope::class)
@@ -112,16 +111,15 @@ interface PlaybackModule {
     player: VoicePlayer,
     callback: LibrarySessionCallback,
     mainActivityIntentProvider: MainActivityIntentProvider,
-    context: Context,
   ): MediaLibraryService.MediaLibrarySession {
     // The session gets WearSessionPlayer, not the raw VoicePlayer: it
-    // presents sentinel windows around the chapters so the Wear OS
-    // companion's timeline-derived next/previous booleans are true at
-    // every chapter position (see WearSessionPlayer). The app itself
-    // and the callback keep using VoicePlayer directly.
+    // clamps controller seeks so they cannot land on the Wear sentinel
+    // items that wrap the chapters in the playlist (see
+    // WearSessionPlayer). The app itself and the callback keep using
+    // VoicePlayer directly.
     return MediaLibraryService.MediaLibrarySession.Builder(
       service,
-      WearSessionPlayer(player, wearSentinelUri(context.packageName)),
+      WearSessionPlayer(player),
       callback,
     )
       .setSessionActivity(mainActivityIntentProvider.toCurrentBook())

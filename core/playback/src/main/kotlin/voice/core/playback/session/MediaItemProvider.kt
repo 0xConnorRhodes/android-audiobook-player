@@ -62,7 +62,7 @@ class MediaItemProvider(
     // book collapses to one window with no next item, greying out the
     // watch's forward arrow.
     if (id == SENTINEL_BEFORE_ID || id == SENTINEL_AFTER_ID) {
-      return librarySentinelItem(id)
+      return sentinelItem(id, wearSentinelUri(application.packageName))
     }
     val mediaId = id.toMediaIdOrNull() ?: return null
     return when (mediaId) {
@@ -89,25 +89,12 @@ class MediaItemProvider(
     }
   }
 
-  // The library form of a Wear sentinel item: same media id and
-  // playable URI as the timeline item (see sentinelItem in
-  // WearSessionPlayer), plus the browsable/playable metadata flags
-  // LibraryResult requires of items returned through the library
-  // (a timeline-shaped item without them is rejected with
+  // The sentinel branch above uses the shared sentinelItem builder (see
+  // WearSessionPlayer.kt), so the item resolved through the library is
+  // identical to the playlist entry: the same media id, playable URI and
+  // the browsable/playable metadata flags LibraryResult requires of items
+  // returned through the library (an item without them is rejected with
   // "mediaMetadata must specify isBrowsable").
-  private fun librarySentinelItem(id: String): MediaItem {
-    return MediaItem.Builder()
-      .setMediaId(id)
-      .setUri(wearSentinelUri(application.packageName))
-      .setMediaMetadata(
-        MediaMetadata.Builder()
-          .setTitle("")
-          .setIsBrowsable(false)
-          .setIsPlayable(true)
-          .build(),
-      )
-      .build()
-  }
 
   fun mediaItemsWithStartPosition(book: Book): MediaItemsWithStartPosition {
     return MediaItemsWithStartPosition(
@@ -138,16 +125,26 @@ class MediaItemProvider(
   }
 
   /**
-   * The playback playlist: **one un-clipped [MediaItem] per file** ([Chapter]).
+   * The playback playlist: **one un-clipped [MediaItem] per file** ([Chapter]),
+   * wrapped in the two Wear sentinel items.
    * One physical `.m4b` is therefore a single media item regardless of how many
    * embedded marks it has, so Media3 never tears down / re-opens the source at a
    * chapter-mark boundary — playback is gapless. (See
    * `learnings/chapter-boundary-pause-clipped-source-reopen.md`.)
+   *
+   * The sentinels are real playlist items, the shape that works in the
+   * Podcasts app: the Wear companion's bridged-timeline recompute only
+   * credits real playlist windows, so the fabricated-timeline sentinels of
+   * v75 to v77 never enabled the watch's skip arrows. VoicePlayer
+   * translates between chapter space and playlist space (chapter index
+   * + 1) everywhere it touches the inner player. (See
+   * `learnings/wear-sentinel-windows-must-be-real-playlist-items.md`.)
    */
   internal fun playbackItems(book: Book): List<MediaItem> {
-    return book.chapters.map { chapter ->
-      mediaItem(chapter, book.content)
-    }
+    val sentinelUri = wearSentinelUri(application.packageName)
+    return listOf(sentinelItem(SENTINEL_BEFORE_ID, sentinelUri)) +
+      book.chapters.map { chapter -> mediaItem(chapter, book.content) } +
+      listOf(sentinelItem(SENTINEL_AFTER_ID, sentinelUri))
   }
 
   suspend fun children(id: String): List<MediaItem>? {

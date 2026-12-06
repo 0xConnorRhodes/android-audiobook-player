@@ -19,13 +19,15 @@ import kotlin.uuid.Uuid
 @RunWith(RobolectricTestRunner::class)
 class MediaItemProviderTest {
 
-  @Test
-  fun `playback items carry the book title as album title next to the chapter title`() {
-    // The system now-playing surfaces (media notification, Wear OS card,
-    // lock screen) render media metadata: the title is the chapter, so
-    // the book title must ride along as the album title or the surface
-    // shows a chapter with no indication of which book it belongs to.
-    val chapter = Chapter(
+  private fun provider(): MediaItemProvider {
+    val application = mockk<Application> {
+      every { packageName } returns "de.ph1b.audiobook"
+    }
+    return MediaItemProvider(mockk(), application, mockk(), mockk(), mockk(), mockk())
+  }
+
+  private fun chapter(): Chapter {
+    return Chapter(
       id = ChapterId(Uuid.random().toString()),
       name = "chapter",
       duration = 20_000,
@@ -33,28 +35,57 @@ class MediaItemProviderTest {
       markData = listOf(MarkData(startMs = 0, name = "Intro")),
       fileSize = 0,
     )
-    val book = book(listOf(chapter))
-    val provider = MediaItemProvider(mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
+  }
 
-    val item = provider.playbackItems(book).single()
+  @Test
+  fun `playback items carry the book title as album title next to the chapter title`() {
+    // The system now-playing surfaces (media notification, Wear OS card,
+    // lock screen) render media metadata: the title is the chapter, so
+    // the book title must ride along as the album title or the surface
+    // shows a chapter with no indication of which book it belongs to.
+    val chapter = chapter()
+    val book = book(listOf(chapter))
+
+    // Index 1: playbackItems wraps the chapters in the Wear sentinels.
+    val item = provider().playbackItems(book)[1]
 
     assertEquals(expected = chapter.name, actual = item.mediaMetadata.title?.toString())
     assertEquals(expected = book.content.name, actual = item.mediaMetadata.albumTitle?.toString())
   }
 
   @Test
-  fun `wear sentinel items resolve through the library provider`() {
-    // The session timeline carries a sentinel window on each side of
-    // the chapters (WearSessionPlayer). A consumer resolving the
-    // timeline's items through the library (the Wear companion's
-    // bridging) drops items the provider cannot resolve, collapsing
-    // the bridged timeline to the real chapters alone; the sentinels
-    // must therefore resolve here, with the same playable URI the
-    // timeline items carry.
-    val application = mockk<Application> {
-      every { packageName } returns "de.ph1b.audiobook"
+  fun `playback items wrap the chapters in real sentinel items`() {
+    // The Wear companion's bridged-timeline recompute only credits real
+    // playlist windows, so the playlist itself must carry a sentinel on
+    // each side of the chapters (the fabricated-timeline sentinels of
+    // v75 to v77 were dropped by the recompute and skip-forward stayed
+    // greyed). The sentinels are the same items the library resolves.
+    val book = book(listOf(chapter(), chapter()))
+
+    val items = provider().playbackItems(book)
+
+    assertEquals(expected = 4, actual = items.size)
+    assertEquals(expected = SENTINEL_BEFORE_ID, actual = items.first().mediaId)
+    assertEquals(expected = SENTINEL_AFTER_ID, actual = items.last().mediaId)
+    for (sentinel in listOf(items.first(), items.last())) {
+      assertEquals(
+        expected = "android.resource://de.ph1b.audiobook/raw/wear_sentinel",
+        actual = sentinel.localConfiguration?.uri?.toString(),
+      )
+      assertEquals(expected = true, actual = sentinel.mediaMetadata.isPlayable)
+      assertEquals(expected = false, actual = sentinel.mediaMetadata.isBrowsable)
     }
-    val provider = MediaItemProvider(mockk(), application, mockk(), mockk(), mockk(), mockk())
+  }
+
+  @Test
+  fun `wear sentinel items resolve through the library provider`() {
+    // The playlist carries a real sentinel item on each side of the
+    // chapters (see playbackItems). A consumer resolving the playlist's
+    // items through the library (the Wear companion's bridging) drops
+    // items the provider cannot resolve, collapsing the bridged
+    // timeline to the real chapters alone; the sentinels must therefore
+    // resolve here, identical to the playlist entries.
+    val provider = provider()
 
     runBlocking {
       for (id in listOf(SENTINEL_BEFORE_ID, SENTINEL_AFTER_ID)) {

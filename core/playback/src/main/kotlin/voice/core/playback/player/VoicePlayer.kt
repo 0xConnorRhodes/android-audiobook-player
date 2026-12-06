@@ -31,6 +31,7 @@ import voice.core.playback.RemotePositionPrompter
 import voice.core.playback.misc.Decibel
 import voice.core.playback.misc.VolumeGain
 import voice.core.playback.session.FlatMark
+import voice.core.playback.session.SENTINEL_AFTER_ID
 import voice.core.playback.session.MediaId
 import voice.core.playback.session.MediaItemProvider
 import voice.core.playback.session.flattenedMarks
@@ -163,7 +164,10 @@ class VoicePlayer(
     val book = runBlocking { currentBook() } ?: return
     val fileIndex = player.currentMediaItemIndex.takeUnless { it == C.INDEX_UNSET } ?: return
     val position = player.currentPosition.takeUnless { it == C.TIME_UNSET } ?: return
-    val chapter = book.chapters.getOrNull(fileIndex) ?: return
+    // The inner playlist carries the Wear sentinel items at both ends (see
+    // MediaItemProvider.playbackItems), so chapter space is fileIndex - 1.
+    val chapterIndex = fileIndex - 1
+    val chapter = book.chapters.getOrNull(chapterIndex) ?: return
     val currentMark = chapter.markForPosition(position)
     val nextMarkInFile = chapter.chapterMarks.getOrNull(
       chapter.chapterMarks.indexOf(currentMark) + 1,
@@ -177,7 +181,7 @@ class VoicePlayer(
         targetIndex = fileIndex
         targetPositionMs = nextMarkInFile.startMs
       }
-      fileIndex + 1 < book.chapters.size -> {
+      chapterIndex + 1 < book.chapters.size -> {
         targetIndex = fileIndex + 1
         targetPositionMs = 0L
       }
@@ -211,7 +215,7 @@ class VoicePlayer(
       val marks = book.flattenedMarks()
       val current = currentFlatMarkIndex(book, marks) ?: return@launch
       val next = marks.getOrNull(current + 1) ?: return@launch
-      player.seekTo(next.chapterIndex, next.mark.startMs)
+      player.seekTo(next.chapterIndex + 1, next.mark.startMs)
     }
   }
 
@@ -225,11 +229,11 @@ class VoicePlayer(
       // Restart the current mark if we're past its first couple of seconds;
       // otherwise jump to the previous mark's start (or the first mark).
       if (position - currentMark.startMs > THRESHOLD_FOR_BACK_SEEK_MS) {
-        player.seekTo(marks[current].chapterIndex, currentMark.startMs)
+        player.seekTo(marks[current].chapterIndex + 1, currentMark.startMs)
       } else {
         val previous = marks.getOrNull(current - 1)
         val target = previous ?: marks[current]
-        player.seekTo(target.chapterIndex, target.mark.startMs)
+        player.seekTo(target.chapterIndex + 1, target.mark.startMs)
       }
     }
   }
@@ -242,9 +246,12 @@ class VoicePlayer(
   private fun currentFlatMarkIndex(book: Book, marks: List<FlatMark>): Int? {
     val fileIndex = player.currentMediaItemIndex.takeUnless { it == C.INDEX_UNSET } ?: return null
     val position = player.currentPosition.takeUnless { it == C.TIME_UNSET } ?: return null
-    val chapter = book.chapters.getOrNull(fileIndex) ?: return null
+    // Chapter space is fileIndex - 1: the inner playlist starts with the
+    // Wear before-sentinel (see MediaItemProvider.playbackItems).
+    val chapterIndex = fileIndex - 1
+    val chapter = book.chapters.getOrNull(chapterIndex) ?: return null
     val currentMark = chapter.markForPosition(position)
-    return marks.indexOfFirst { it.chapterIndex == fileIndex && it.mark == currentMark }
+    return marks.indexOfFirst { it.chapterIndex == chapterIndex && it.mark == currentMark }
       .takeUnless { it == -1 }
   }
 
@@ -402,8 +409,10 @@ class VoicePlayer(
       }
       remaining -= currentPosition
       val previousMediaItemIndex = mediaItemIndex - 1
-      if (previousMediaItemIndex < 0) {
-        player.seekTo(0)
+      if (previousMediaItemIndex < 1) {
+        // Index 0 is the Wear before-sentinel, not a chapter: the start of
+        // the book is the first chapter's start.
+        player.seekTo(1, 0)
         return
       }
       val previousMediaItem = player.getMediaItemAt(previousMediaItemIndex)
@@ -432,6 +441,9 @@ class VoicePlayer(
       if (newPosition > duration) {
         val nextMediaItemIndex = nextMediaItemIndex.takeUnless { it == C.INDEX_UNSET }
           ?: return@launch
+        // The item after the last chapter is the Wear after-sentinel, not a
+        // chapter: there is no next chapter to spill into.
+        if (player.getMediaItemAt(nextMediaItemIndex).mediaId == SENTINEL_AFTER_ID) return@launch
         player.seekTo(nextMediaItemIndex, (duration - newPosition).absoluteValue.inWholeMilliseconds)
       } else {
         player.seekTo(newPosition.inWholeMilliseconds)
@@ -461,7 +473,7 @@ class VoicePlayer(
           // pausing near a mark boundary doesn't drop you into the previous one.
           val markFloor = currentBook()
             ?.chapters
-            ?.getOrNull(fileIndex)
+            ?.getOrNull(fileIndex - 1)
             ?.markForPosition(currentPosition)
             ?.startMs
             ?: 0L
@@ -573,7 +585,8 @@ class VoicePlayer(
           val mediaItems = mediaItemProvider.playbackItems(book)
           player.setMediaItems(
             mediaItems,
-            currentPlaybackItem.index,
+            // + 1: playbackItems leads with the Wear before-sentinel.
+            currentPlaybackItem.index + 1,
             currentPlaybackItem.positionInMediaItem(content.positionInChapter),
           )
           scope.launch { promptRemoteIfAhead(book) }
@@ -687,7 +700,8 @@ class VoicePlayer(
       ) ?: return@launch
       if (player.currentMediaItem != null) {
         player.seekTo(
-          playbackItem.index,
+          // + 1: the inner playlist leads with the Wear before-sentinel.
+          playbackItem.index + 1,
           playbackItem.positionInMediaItem(prompt.positionMs),
         )
         Logger.d("Remote position accepted: seeked to ${prompt.positionMs}ms in ${prompt.chapterId}")
