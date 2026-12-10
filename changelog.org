@@ -1,3 +1,8 @@
+* the automation's remote "play" command: the automation launcher intent resumes the current book
+<2026-12-11 Thu>
+
+A new remote front door mirrors the Music Player's pattern. the automation launcher fires the gadget `intent` command — component `voice.app.RemoteCommandActivity` (namespace class path; the applicationId is de.ph1b.audiobook), action `de.ph1b.audiobook.remote.COMMAND`, extras `cmd` = `{"action":"play"}` and `command_id` = the automation's id — at a translucent exported trampoline guarded by the shared automation signature permission `com.connor.forge.permission.REMOTE_COMMAND` (declared in the automation launcher, so adb shell is denied; e2e stands in with `adb root`). The single v1 command launches MainActivity with the `playCurrent` action, whose StartDestinationProvider branch opens the app directly on the current book and calls PlayerController.play() (maybePrepare then play: the current book at its saved position, prewarm making the play tap cheap); with no current book the app just opens on the library, without error. The activity logs `remote command id=<id> status=started|failed reason=<raw>` under the RemoteCommand tag; a failed command posts a notification with the raw reason (Connor's rule: no sanitized errors). Contract documented in the automation intents contract; verified by new e2e scenario 95-remote-play (SAF fixture book played 8 s and paused, cold force-stop, exact gadget intent, asserts the logcat status line, the session PLAYING with the position advanced past the saved one, and the app opened directly on the player; fails on pre-change code where the component does not exist).
+
 * Wear skip forward greyed on the watch: sentinel windows must be real playlist items (v78)
 <2026-12-05 Sat>
 

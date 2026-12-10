@@ -68,6 +68,27 @@
       </intent-filter>
     </activity>
 
+    <!-- Remote command front door (the Music Player pattern): the automation launcher fires this translucent trampoline with the gadget
+         `intent` command. Running as an activity puts the app in the
+         foreground, where Android grants audio focus (background processes
+         are denied — see the music player's spike finding); `play` opens
+         the app on the current book and resumes it at its saved position.
+
+         Guarded by the shared signature-level automation permission (declared in
+         the automation launcher): only apps signed with the shared automation certificate
+         can start a command. -->
+    <activity
+      android:name=".RemoteCommandActivity"
+      android:exported="true"
+      android:permission="com.connor.forge.permission.REMOTE_COMMAND"
+      android:excludeFromRecents="true"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar">
+      <intent-filter>
+        <action android:name="de.ph1b.audiobook.remote.COMMAND" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+    </activity>
+
     <service
       android:name="voice.core.playback.session.PlaybackService"
       android:foregroundServiceType="mediaPlayback"
