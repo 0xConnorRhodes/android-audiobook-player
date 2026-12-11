@@ -5,7 +5,7 @@
 # The user's standard: the same number must produce the same loudness
 # regardless of which app's slider it is dialed on, when used
 # independently. audio_preamp is the benchmark (1.00 dB per unit, pinned
-# by scripts/android-e2e/audio_preamp/05-volume.sh); this scenario dials
+# by the android-audio-preamp repo's scripts/android-e2e/audio_preamp/05-volume.sh); this scenario dials
 # the book gain to ≈-5 through the real UI and asserts the captured RMS
 # drops by the dialed amount.
 #
