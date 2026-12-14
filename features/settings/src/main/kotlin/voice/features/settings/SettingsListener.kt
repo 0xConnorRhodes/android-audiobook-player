@@ -35,6 +35,10 @@ interface SettingsListener {
 
   fun openDeveloperMenu()
 
+  fun onSyncServerRowClick(dialog: SettingsViewState.Dialog)
+  fun setSyncServerValue(dialog: SettingsViewState.Dialog, value: String)
+  fun toggleDiagnostics(checked: Boolean)
+
   companion object {
     fun noop() = object : SettingsListener {
       override fun close() {}
@@ -65,6 +69,9 @@ interface SettingsListener {
       override fun onAppVersionClick() {}
       override fun clearSyncLog() {}
       override fun openDeveloperMenu() {}
+      override fun onSyncServerRowClick(dialog: SettingsViewState.Dialog) {}
+      override fun setSyncServerValue(dialog: SettingsViewState.Dialog, value: String) {}
+      override fun toggleDiagnostics(checked: Boolean) {}
     }
   }
 }

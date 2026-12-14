@@ -23,3 +23,16 @@ releases
 reports
 testResults
 /plugins/.idea/workspace.xml
+
+# Machine-local build state and credentials (audited by the push gate).
+/version.properties
+/local.properties
+/.env
+.env.*
+/signing/
+*.jks
+*.keystore
+/google-services.json
+/play_service_account.json
+# Learnings about this app live in the estate home repo, never here.
+/learnings/

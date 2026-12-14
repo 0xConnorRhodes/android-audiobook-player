@@ -75,6 +75,7 @@ public class OnDeckApi(
   }
 
   public suspend fun listOnDeck(): List<OnDeckBook> {
+    if (!config.apiConfigured()) return emptyList()
     val body = get("/audiobooks?location=server")
     return json.decodeFromString<OnDeckListResponse>(body).books
   }
@@ -83,6 +84,7 @@ public class OnDeckApi(
     folderName: String,
     onPhone: Boolean,
   ) {
+    if (!config.apiConfigured()) return
     val payload = json.encodeToString(
       PhoneSyncBody.serializer(),
       PhoneSyncBody(folderName = folderName, onPhone = onPhone),
@@ -94,6 +96,7 @@ public class OnDeckApi(
     folderName: String,
     next: Boolean,
   ) {
+    if (!config.apiConfigured()) return
     val payload = json.encodeToString(
       NextBody.serializer(),
       NextBody(folderName = folderName, next = next),

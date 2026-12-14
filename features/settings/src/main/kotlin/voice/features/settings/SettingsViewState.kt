@@ -22,6 +22,7 @@ data class SettingsViewState(
   val showSupportDevelopment: Boolean,
   val kioskMode: Boolean,
   val syncEvents: List<SyncEvent>,
+  val syncServer: SyncServerViewState = SyncServerViewState(),
 ) {
 
   enum class Dialog {
@@ -30,6 +31,13 @@ data class SettingsViewState(
     Theme,
     ColorScheme,
     SwipeDownDismiss,
+    SyncDeviceName,
+    SyncCouchUrl,
+    SyncCouchDbName,
+    SyncCouchUser,
+    SyncCouchPassword,
+    SyncApiBaseUrl,
+    SyncApiKey,
   }
 
   companion object {
@@ -70,4 +78,16 @@ data class SettingsViewState(
       }
     }
   }
+
+  /** The user-entered server settings (Settings > Sync & services). */
+  data class SyncServerViewState(
+    val deviceName: String = "",
+    val couchUrl: String = "",
+    val couchDbName: String = "",
+    val couchUser: String = "",
+    val couchPassword: String = "",
+    val apiBaseUrl: String = "",
+    val apiKey: String = "",
+    val diagnosticsEnabled: Boolean = false,
+  )
 }

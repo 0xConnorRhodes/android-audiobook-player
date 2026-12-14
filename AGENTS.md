@@ -1,92 +1,77 @@
-# AGENTS.md
+# audiobook player (Android, Kotlin)
 
-## Scope
+An audiobook player: chapters, bookmarks, a sleep timer, skip silence,
+variable speed, clip export, a Wear OS transport, per-chapter
+playback-position sync over CouchDB, an on-deck catalog API client, and
+a signed-permission remote "play" command an external launcher can
+fire. `applicationId de.ph1b.audiobook` (the install identity — it must
+never change, or installs stop being updates).
 
-- This file is the root agent contract for the whole repository. `CLAUDE.md` is a symlink to it; keep `AGENTS.md` canonical.
-- Keep it short, current, and repo-specific. Do not add task-only prompts, secrets, generic Kotlin/Android advice, or rules already enforced
-  by ktlint/lint.
-- If a rule only applies under one subtree, prefer a nested `AGENTS.md` there instead of growing this file.
+The project began as a fork of Paul Woitaschek's Voice and keeps its
+GPL-3.0 licence; see README.md.
 
-## Source Of Truth
+## Layout
 
-- Architecture and module boundaries: `docs/architecture.md`. Read it before changing dependencies, DI wiring, navigation, playback,
-  scanning, data, or module structure.
-- Module inventory: `settings.gradle.kts`.
-- Dependency versions and plugin aliases: `gradle/libs.versions.toml`.
-- Build conventions: `plugins/src/main/kotlin`.
+```
+app/                   # the app entry point, navigation, DI graph,
+                       # RemoteCommandActivity (the signed-permission
+                       # "play" trampoline an external launcher can fire)
+core/                  # playback, scanner, data stores, strings, sync,
+                       # sleep timer, logging, feature flags
+features/              # settings, playback screen (clips, skip silence
+                       # tuning), book overview (on deck), folder picker,
+                       # bookmark, widget, cover, onboarding, sleep timer
+plugins/               # the Gradle convention plugins (voice.app,
+                       # voice.library, compose, ktlint)
+scripts/android-e2e/   # e2e scenarios (lib.sh is the shared helper
+                       # library; fixtures are fully local: a fake
+                       # CouchDB, a synthesized media library, a loopback
+                       # http server)
+scripts/bin/run-checks # the push gate: a thin pointer to the central
+                       # check suite
+```
 
-## Commands
+## Invariants worth keeping
 
-- Assemble the free debug app: `./gradlew :app:assembleFreeDebug`.
-- Run all unit tests: `./gradlew voiceUnitTest`.
-- Run unit tests for a library module: `./gradlew :<moduleName>:testDebugUnitTest`.
-- Run app unit tests: `./gradlew :app:testFreeDebugUnitTest`.
-- Create and register a new module: `./scripts/new_module.main.kts :features:<name>`.
-- Discover available Gradle tasks with `./gradlew tasks --all` when unsure.
+- `applicationId de.ph1b.audiobook` and the signing key are the install
+  identity: changing either turns every update into a fresh install and
+  wipes on-device data.
+- The build bakes no server settings. CouchDB sync and the on-deck API
+  are user-entered in Settings > Sync & services (password/API key
+  Keystore-encrypted); anything that needs a server must follow that
+  pattern, not add a BuildConfig field.
+- Telemetry (core/sync Telemetry.kt) has no network client: events and
+  crash records go to files/telemetry/events.jsonl on the device only,
+  behind the off-by-default Settings toggle.
+- Sync is best-effort and stays a no-op until the settings are filled
+  in; pushes are fire-and-forget with only the newest position queued,
+  and the local position stays authoritative.
+- The e2e fixtures are fully local (127.0.0.1 over adb reverse); a
+  scenario that reaches any real server is a bug.
 
-### Building and testing (the build host only)
+## Working on it
 
-**Never run gradle on the server — not `./gradlew`, not `nix-shell`, not even
-a one-off test task.** All builds and test runs happen on the build host, the
-build server:
+The machine-local build config (`~/.config/audiobook-player/
+local.properties`, template: `local.properties.example`) carries the
+signing keystore; the build fails while it is missing.
 
-- **Release APKs**: `the release script audiobook_player` from any
-  machine — on the server it delegates to the build host automatically.
-- **Tests / lint / any gradle task**: ssh to the build host and run it in the
-  `~/builds/apk` clone. Full recipe in
-  `configs/agents/skills/android-dev` ("Running unit tests on the build host").
-  Short version: commit + push your branch, then on tp: fetch + detach at
-  your branch in `~/builds/apk` (under its flock), point `JAVA_HOME` at a
-  temurin-21 store path (default java is 17 and this AGP 9.x app needs 21),
-  seed the gitignored `gradle.properties` from commit `73a749afa` if the
-  clone lacks it (it holds `voice.warningsAsErrors` and the version numbers),
-  and run `./gradlew <task> --no-daemon`.
+```
+./gradlew :app:assembleFreeDebug        # the shipping APK
+./gradlew testDebugUnitTest             # the JVM suite (libraries)
+./gradlew :app:testFreeDebugUnitTest    # the app module's suite
+scripts/bin/run-checks                  # the push gate (full check on demand)
+```
 
-`gradle.properties` is gitignored (holds `voice.versionCode`/`versionName` +
-heap/isolated-projects settings) — recreate it if absent; the build falls
-back to `versionCode=Int.MAX_VALUE` otherwise (but fails without
-`voice.warningsAsErrors`).
+JDK 21 is required (AGP 9.x). `shell.nix` pins a JDK and an Android SDK
+matching the wrapper's Gradle for reproducible builds:
 
-## Architecture Rules
+```
+nix-shell --run './gradlew :app:assembleFreeDebug'
+```
 
-- Put user-facing screens and flows in `:features:*`.
-- Put reusable services, data contracts, playback, scanning, logging, strings, and shared UI in `:core:*`.
-- Keep `:app` and `:navigation` focused on app wiring and navigation integration.
-- Do not introduce feature-to-feature dependencies. Feature modules should depend on core modules and infrastructure abstractions.
-- Core modules must not depend on feature modules.
-- Define project dependencies in Gradle files using version catalog entries; do not hardcode dependency versions outside
-  `gradle/libs.versions.toml`.
+Version lives in `version.properties` at the repo root (untracked
+machine-local build state; releases stamp it through the estate's
+release tooling, which also commits the changelog entry). Without it a
+local build falls back to a low development versionCode.
 
-## Implementation Rules
-
-- Make the smallest change that satisfies the request and fits the existing module boundary.
-- Prefer existing project patterns, fakes, stores, dispatchers, DI modules, and UI components over new abstractions.
-- Keep functions small and names clear. Avoid comments unless they explain a non-obvious reason, workaround, or side effect.
-- Formatting is handled by the git hook. Ignore formatting.
-- Do not touch signing, release, Fastlane, CI, dependency upgrades, or large generated assets unless the task requires it.
-
-## Testing
-
-- Add or update focused tests for changed behavior, especially domain logic, state reducers/view models, persistence, navigation, and bug
-  fixes.
-- Prefer lightweight in-memory fakes such as `MemoryFeatureFlag` and `MemoryDataStore` when available.
-- For Compose view state tests, use Molecule plus Turbine:
-
-  ```kotlin
-  backgroundScope.launchMolecule(RecompositionMode.Immediate) {
-    viewModel.viewState()
-  }.test {
-    awaitItem()
-  }
-  ```
-
-- Run the narrowest meaningful test first. Broaden to `./gradlew voiceUnitTest` when touching shared behavior, cross-module contracts, or
-  risky refactors.
-- If tests cannot be run, state the concrete reason and the command that should be run.
-
-## Done Criteria
-
-- Relevant tests or build checks have passed, or the reason they were not run is explicit.
-- The diff is scoped to the requested behavior and does not rewrite unrelated code.
-- New public behavior is covered by tests or clearly justified if not.
-- Instructions in this file stay accurate. Fix stale commands or misleading guidance when found.
+Changelog: changelog.org, newest first, one entry per shipped change.

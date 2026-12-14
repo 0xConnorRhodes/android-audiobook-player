@@ -1,58 +1,82 @@
-# Voice
+# Audiobook Player
 
-[![CI](https://github.com/PaulWoitaschek/Voice/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PaulWoitaschek/Voice/actions/workflows/ci.yml)
-[![Translation status](https://hosted.weblate.org/widgets/voice/-/svg-badge.svg)](https://hosted.weblate.org/engage/voice/)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://voice.woitaschek.de/license/)
+An Android audiobook player: chapters, bookmarks, sleep timer, skip
+silence, clip export, a Wear OS transport, and optional per-chapter
+playback-position sync over your own CouchDB.
 
-**A minimalistic, user-focused audiobook player for Android, built for reliability and simplicity.**
+The project began as a fork of Paul Woitaschek's Voice and is released
+under the same GPL-3.0 licence (see LICENSE.md).
 
-Voice turns your own audiobook files into a calm, focused listening library. It remembers where you stopped, keeps playback controls close, and includes the audiobook-specific details that generic music players miss: chapter navigation, sleep timer, bookmarks, playback speed, silence skipping, and auto-rewind after pauses.
+## What it does
 
-<p align="center">
-  <img alt="Voice library view" width="30%" src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_en-US.png" />
-  <img alt="Voice player view" width="30%" src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_en-US.png" />
-  <img alt="Voice sleep timer" width="30%" src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_en-US.png" />
-</p>
+- **Playback** — Media3/ExoPlayer playback of m4b/mp3/... audiobooks
+  with embedded or sidecar chapter marks, per-book speed, auto rewind,
+  and gapless chapter transitions. Single-file books with embedded
+  chapters are played as a chapter list without re-encoding.
+- **Library** — grid or list book overview, folder-based scanning (SAF),
+  cover art, search, current-book resume.
+- **Bookmarks** — per-book bookmarks, synced alongside positions.
+- **Sleep timer** — manual and automatic (time-of-day window) sleep
+  timers, including end-of-chapter stops.
+- **Skip silence** — tunable silence skipping (silence kept / shortest
+  pause, presets) applied in the audio chain while playing.
+- **Clip export** — trim a book segment and export it as an m4a file.
+- **Wear OS** — the phone's media session drives the watch's media card,
+  including working skip forward/back for single-chapter books.
+- **Position sync** — per-chapter playback positions and bookmarks sync
+  through a CouchDB database you provide, so several devices stay in
+  step. Off until you configure it.
+- **On deck** — an optional server catalog ("on deck" books from your
+  server, next-in-series queue) over its HTTP API. Off until you
+  configure it.
+- **Remote play** — an exported, signature-permission-protected
+  activity that an external launcher can fire to resume the current
+  book.
+- **Diagnostics** — opt-in, local-only event/crash log (nothing leaves
+  the device).
 
-## Why Voice?
+## Building
 
-- **Made for your files:** Add a folder once and Voice organizes your local M4B, MP3, M4A, OGG, OGA, and OPUS audiobooks.
-- **Built for listening:** Resume positions, bookmarks, sleep timer fade-out, volume boost, speed control, and Android Auto support are part of the core experience.
-- **Private and uncluttered:** No account, no ads, no forced cloud sync. Your library stays on your device.
+Needs JDK 21 and an Android SDK (platform 37; the Gradle wrapper pins
+Gradle 9.6.1). With Nix, `nix-shell` in this repo provides both;
+otherwise point `ANDROID_HOME` at your SDK and use your own JDK 21.
 
-## Download
+A machine-local config file is required before anything builds:
 
-<a href="https://play.google.com/store/apps/details?id=de.ph1b.audiobook">
-  <img alt="Get it on Google Play"
-       height="70"
-       src="https://play.google.com/intl/en_us/badges/images/generic/en_badge_web_generic.png" />
-</a>
-<a href="https://f-droid.org/packages/de.ph1b.audiobook/">
-  <img alt="Get it on F-Droid"
-       height="70"
-       src="https://f-droid.org/badge/get-it-on.png" />
-</a>
+```
+cp local.properties.example ~/.config/audiobook-player/local.properties
+# then edit it: point audiobook.debugKeystore at a real keystore
+```
 
-## Learn more
+It names the signing keystore for all build variants. It lives outside
+the repository (never committed) and the build refuses to run without
+it, so a checkout can never silently build against placeholder values.
 
-The [documentation website](https://voice.woitaschek.de) covers features, the philosophy behind the app, how to organize your library, and the FAQ.
+```
+./gradlew :app:assembleFreeDebug   # app/build/outputs/apk/free/debug/app-free-debug.apk
+./gradlew testDebugUnitTest        # library module JVM tests
+./gradlew :app:testFreeDebugUnitTest
+```
 
-## Contributing
+## Server features
 
-Contributions are very welcome: code, translations, bug reports, or ideas. Start with [Development](https://voice.woitaschek.de/development/) and [Architecture](https://voice.woitaschek.de/architecture/), or help translate Voice on [Weblate](https://hosted.weblate.org/engage/voice/).
+Nothing in the build talks to a server. The sync and on-deck features
+are configured in the app under **Settings > Sync & services**, where
+you enter the values for your own infrastructure:
 
-## Support Voice
+- sync server URL, database name, username and password (CouchDB);
+- on-deck API base URL and API key;
+- a device name used in sync docs;
+- the local diagnostics toggle.
 
-Voice is free and built in spare time. If it has been useful to you, consider chipping in. One-time or monthly, no sign-up required:
+The password and API key are stored Keystore-encrypted on the device;
+the features stay off until their fields are filled in, and the values
+survive app updates.
 
-<a href="https://ko-fi.com/paul_voice">
-  <img alt="Support on Ko-fi"
-       height="50"
-       src="https://storage.ko-fi.com/cdn/brandasset/v2/support_me_on_kofi_dark.png" />
-</a>
+## Releases and updates
 
-You can also [sponsor on GitHub](https://github.com/sponsors/PaulWoitaschek) if you prefer.
-
-## License
-
-Voice is licensed under [GNU GPLv3](https://voice.woitaschek.de/license/). By contributing, you agree to license your code under the same terms.
+Releases are built on the maintainer's machines (the version is
+assigned from the highest version already published, the APK is signed
+with the same key as the deployed app, and both facts are verified
+before upload) and published as GitHub Releases here, with the APK
+attached.

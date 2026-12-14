@@ -110,6 +110,7 @@
     <string name="common.dialog.confirm">Set</string>
     <!-- Generic action for acknowledging a dialog message. -->
     <string name="common.dialog.ok">OK</string>
+    <string name="common.not_set">Not set</string>
     <!-- Generic error message shown when cover search or loading fails. -->
     <string name="common.error.generic.message">Something went wrong 😢</string>
     <!-- Retry action shown after a generic error. -->
@@ -351,6 +352,30 @@
     <string name="settings.sync.log.empty">No sync events yet</string>
     <!-- Action label for clearing the sync log. -->
     <string name="settings.sync.log.clear">Clear log</string>
+    <!-- Card title for the user-entered server settings (sync + on-deck API). -->
+    <string name="settings.sync.server.title">Sync &amp; services</string>
+    <!-- Card summary explaining that the server settings are entered here. -->
+    <string name="settings.sync.server.summary">Playback sync and the on-deck catalog connect to servers you configure here. Nothing is sent anywhere until the fields are filled in.</string>
+    <!-- Row for this device's name in sync docs. -->
+    <string name="settings.sync.server.device">Device name</string>
+    <!-- Row for the CouchDB server address. -->
+    <string name="settings.sync.server.couch_url">Sync server URL</string>
+    <!-- Row for the sync database name. -->
+    <string name="settings.sync.server.couch_db">Sync database name</string>
+    <!-- Row for the sync database username. -->
+    <string name="settings.sync.server.couch_user">Sync username</string>
+    <!-- Row for the sync database password. -->
+    <string name="settings.sync.server.couch_password">Sync password</string>
+    <!-- Row for the on-deck API base URL. -->
+    <string name="settings.sync.server.api_url">On-deck API URL</string>
+    <!-- Row for the on-deck API key. -->
+    <string name="settings.sync.server.api_key">On-deck API key</string>
+    <!-- Dialog title for editing a text value. -->
+    <string name="settings.sync.server.edit_title">Edit value</string>
+    <!-- Toggle row for local diagnostics recording. -->
+    <string name="settings.sync.server.diagnostics">Local diagnostics</string>
+    <!-- Summary for the diagnostics toggle. -->
+    <string name="settings.sync.server.diagnostics.summary">Record app events and crashes to a file on this device only. Off by default; nothing leaves the device.</string>
     <!-- Settings support row for opening the FAQ. -->
     <string name="settings.support.faq.title">FAQ</string>
     <!-- Settings support row for getting help. -->

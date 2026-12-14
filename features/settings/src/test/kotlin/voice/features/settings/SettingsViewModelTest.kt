@@ -11,6 +11,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -23,6 +24,7 @@ import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.featureflag.MemoryFeatureFlag
 import voice.core.ui.DynamicColorAvailability
 import voice.core.ui.GridCount
+import voice.core.sync.SyncSettings
 import voice.core.sync.SyncLogger
 import voice.navigation.Destination
 import voice.navigation.LibraryPage
@@ -62,6 +64,7 @@ class SettingsViewModelTest {
   private val dynamicColorAvailability = mockk<DynamicColorAvailability> {
     every { isSupported() } returns true
   }
+  private val syncSettings = FakeSyncSettings()
 
   private val viewModel = SettingsViewModel(
     themeModeStore = themeModeStore,
@@ -72,6 +75,7 @@ class SettingsViewModelTest {
     libraryPageController = libraryPageController,
     appInfoProvider = appInfoProvider,
     gridModeStore = gridModeStore,
+    playerDismissSwipeDistanceStore = MemoryDataStore(150),
     sleepTimerPreferenceStore = sleepTimerPreferenceStore,
     analyticsConsentStore = analyticsConsentStore,
     gridCount = gridCount,
@@ -79,6 +83,7 @@ class SettingsViewModelTest {
     developerMenuUnlockedStore = developerMenuUnlockedStore,
     dynamicColorAvailability = dynamicColorAvailability,
     syncLogger = SyncLogger(),
+    syncSettings = syncSettings,
     dispatcherProvider = DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
   )
 
@@ -244,6 +249,42 @@ class SettingsViewModelTest {
       }
     }
   }
+
+  @Test
+  fun `sync server values write through to the settings store`() = scope.runTest {
+    viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncCouchUrl, "https://couch.example.invalid ")
+    viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncCouchDbName, "positions")
+    viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncCouchUser, "audiobook")
+    viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncCouchPassword, "secret")
+    viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncApiBaseUrl, "https://api.example.invalid")
+    viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncApiKey, "key")
+    viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncDeviceName, "device-1")
+
+    assertEquals(expected = "https://couch.example.invalid", actual = syncSettings.couchUrl.value)
+    assertEquals(expected = "positions", actual = syncSettings.couchDbName.value)
+    assertEquals(expected = "audiobook", actual = syncSettings.couchUser.value)
+    assertEquals(expected = "secret", actual = syncSettings.couchPassword.value)
+    assertEquals(expected = "https://api.example.invalid", actual = syncSettings.apiBaseUrl.value)
+    assertEquals(expected = "key", actual = syncSettings.apiKey.value)
+    assertEquals(expected = "device-1", actual = syncSettings.deviceName.value)
+    assertEquals(expected = true, actual = syncSettings.syncConfigured())
+    assertEquals(expected = true, actual = syncSettings.apiConfigured())
+  }
+
+  @Test
+  fun `diagnostics toggle writes through to the settings store`() = scope.runTest {
+    viewModel.toggleDiagnostics(true)
+    assertEquals(expected = true, actual = syncSettings.diagnosticsEnabled.value)
+    viewModel.toggleDiagnostics(false)
+    assertEquals(expected = false, actual = syncSettings.diagnosticsEnabled.value)
+  }
+
+  @Test
+  fun `unconfigured settings keep both server features off`() {
+    val empty = FakeSyncSettings()
+    assertEquals(expected = false, actual = empty.syncConfigured())
+    assertEquals(expected = false, actual = empty.apiConfigured())
+  }
 }
 
 private class MemoryDataStore<T>(initial: T) : DataStore<T> {
@@ -254,5 +295,65 @@ private class MemoryDataStore<T>(initial: T) : DataStore<T> {
 
   override suspend fun updateData(transform: suspend (t: T) -> T): T {
     return value.updateAndGet { transform(it) }
+  }
+}
+
+private class FakeSyncSettings : SyncSettings {
+
+  private val _deviceName = MutableStateFlow("voice")
+  private val _couchUrl = MutableStateFlow("")
+  private val _couchDbName = MutableStateFlow("")
+  private val _couchUser = MutableStateFlow("")
+  private val _couchPassword = MutableStateFlow("")
+  private val _apiBaseUrl = MutableStateFlow("")
+  private val _apiKey = MutableStateFlow("")
+  private val _diagnosticsEnabled = MutableStateFlow(false)
+
+  override val deviceName: StateFlow<String> get() = _deviceName
+  override val couchUrl: StateFlow<String> get() = _couchUrl
+  override val couchDbName: StateFlow<String> get() = _couchDbName
+  override val couchUser: StateFlow<String> get() = _couchUser
+  override val couchPassword: StateFlow<String> get() = _couchPassword
+  override val apiBaseUrl: StateFlow<String> get() = _apiBaseUrl
+  override val apiKey: StateFlow<String> get() = _apiKey
+  override val diagnosticsEnabled: StateFlow<Boolean> get() = _diagnosticsEnabled
+
+  override fun syncConfigured(): Boolean =
+    _couchUrl.value.isNotBlank() && _couchDbName.value.isNotBlank() &&
+      _couchUser.value.isNotBlank() && _couchPassword.value.isNotBlank()
+
+  override fun apiConfigured(): Boolean =
+    _apiBaseUrl.value.isNotBlank() && _apiKey.value.isNotBlank()
+
+  override fun setDeviceName(name: String) {
+    _deviceName.value = name.trim().ifEmpty { "voice" }
+  }
+
+  override fun setCouchUrl(url: String) {
+    _couchUrl.value = url.trim().trimEnd('/')
+  }
+
+  override fun setCouchDbName(db: String) {
+    _couchDbName.value = db.trim()
+  }
+
+  override fun setCouchUser(user: String) {
+    _couchUser.value = user.trim()
+  }
+
+  override fun setCouchPassword(password: String) {
+    _couchPassword.value = password
+  }
+
+  override fun setApiBaseUrl(base: String) {
+    _apiBaseUrl.value = base.trim().trimEnd('/')
+  }
+
+  override fun setApiKey(key: String) {
+    _apiKey.value = key
+  }
+
+  override fun setDiagnosticsEnabled(enabled: Boolean) {
+    _diagnosticsEnabled.value = enabled
   }
 }

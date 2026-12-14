@@ -31,8 +31,22 @@ android {
 
   defaultConfig {
     applicationId = "de.ph1b.audiobook"
-    versionName = providers.gradleProperty("voice.versionName").orNull ?: "1.0.0"
-    versionCode = providers.gradleProperty("voice.versionCode").orNull?.toInt() ?: Int.MAX_VALUE
+    // Release versioning: the estate's release script stamps
+    // version.properties (untracked machine-local build state) at the
+    // repo root; local builds without it fall back to a low development
+    // versionCode so release builds can always install over them.
+    val versionProps = Properties().apply {
+      val f = rootProject.file("version.properties")
+      if (f.isFile) f.inputStream().use { load(it) }
+    }
+    val releaseVersionCode = versionProps.getProperty("versionCode")?.toIntOrNull()
+    val releaseVersionName = versionProps.getProperty("versionName")
+    versionName = releaseVersionName
+      ?: providers.gradleProperty("voice.versionName").orNull
+      ?: "1.0"
+    versionCode = releaseVersionCode
+      ?: providers.gradleProperty("voice.versionCode").orNull?.toIntOrNull()
+      ?: 1
 
     // Content hash of the app source, passed by scripts/android-release as
     // -Papp.sourceHash. Baked into the APK so the release script can verify
@@ -67,21 +81,41 @@ android {
     }
   }
 
-  val signingPropertiesFile = layout.projectDirectory.file("../signing/signing.properties").asFile
-  val signingKeystoreFile = layout.projectDirectory.file("../signing/signing.keystore").asFile
-  val appSigningConfig = if (signingPropertiesFile.isFile) {
-    val signingProperties = Properties().apply {
-      signingPropertiesFile.inputStream().use(::load)
-    }
-    signingConfigs.create("signing") {
-      storeFile = signingKeystoreFile
-      storePassword = signingProperties.getProperty("STORE_PASSWORD")
-      keyAlias = signingProperties.getProperty("KEY_ALIAS")
-      keyPassword = signingProperties.getProperty("KEY_PASSWORD")
-    }
-  } else {
-    null
+// Machine-local build configuration (never tracked; template:
+// local.properties.example at the repo root). It lives at
+// ~/.config/audiobook-player/local.properties so every checkout and
+// worktree on the machine shares one file. The build fails without it
+// rather than silently running on placeholder values.
+val machineConfig = Properties().apply {
+  val f = File(System.getProperty("user.home"), ".config/audiobook-player/local.properties")
+  if (!f.isFile) {
+    throw GradleException(
+      "Missing machine-local build config: ${f.path}\n" +
+        "Copy local.properties.example to that path and fill in real values."
+    )
   }
+  f.inputStream().use { load(it) }
+}
+fun machineConfigPath(key: String): File {
+  val raw = machineConfig.getProperty(key)
+    ?: throw GradleException(
+      "Machine-local build config is missing required key: $key\n" +
+        "See local.properties.example at the repo root."
+    )
+  val expanded = if (raw.startsWith("~")) {
+    File(System.getProperty("user.home"), raw.drop(1).trimStart('/'))
+  } else {
+    File(raw)
+  }
+  if (!expanded.isFile) {
+    throw GradleException(
+      "Machine-local build config key $key points at a file that " +
+        "does not exist: ${expanded.path}"
+    )
+  }
+  return expanded
+}
+val debugKeystore = machineConfigPath("audiobook.debugKeystore")
 
   buildTypes {
     getByName("release") {
@@ -92,8 +126,8 @@ android {
       isMinifyEnabled = false
     }
     all {
-      if (appSigningConfig != null) {
-        signingConfig = appSigningConfig
+      signingConfig = signingConfigs.getByName("debug").apply {
+        storeFile = debugKeystore
       }
       setProguardFiles(
         listOf(
@@ -123,7 +157,7 @@ android {
     checkDependencies = true
     ignoreTestSources = true
     checkReleaseBuilds = false
-    warningsAsErrors = providers.gradleProperty("voice.warningsAsErrors").get().toBooleanStrict()
+    warningsAsErrors = providers.gradleProperty("voice.warningsAsErrors").getOrElse("false").toBooleanStrict()
   }
 
   packaging {

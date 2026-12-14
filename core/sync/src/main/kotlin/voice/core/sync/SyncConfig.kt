@@ -2,20 +2,44 @@ package voice.core.sync
 
 import android.net.Uri
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesTo
+import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import voice.core.data.ChapterId
 import java.io.File
 
-public data class SyncConfig(
-  val couchUrl: String,
-  val couchDb: String,
-  val couchAuth: String,
-  val apiBaseUrl: String,
-  val apiKey: String,
-  val device: String,
+/**
+ * The connection values the sync and on-deck clients use, read live from
+ * [SyncSettingsStore] on every access: entering the values in Settings
+ * turns the features on without a process restart. Everything here is
+ * empty until the user fills the settings in; [configured]/[apiConfigured]
+ * gate the clients so nothing runs against empty values.
+ */
+public class SyncConfig(
+  private val settings: SyncSettings,
 ) {
+  public val couchUrl: String get() = settings.couchUrl.value
+  public val couchDb: String get() = settings.couchDbName.value
+  public val couchAuth: String
+    get() {
+      val cred = android.util.Base64.encodeToString(
+        "${settings.couchUser.value}:${settings.couchPassword.value}".toByteArray(),
+        android.util.Base64.NO_WRAP,
+      )
+      return "Basic $cred"
+    }
+  public val apiBaseUrl: String get() = settings.apiBaseUrl.value
+  public val apiKey: String get() = settings.apiKey.value
+  public val device: String get() = settings.deviceName.value
+
+  /** True when the CouchDB playback-position sync has everything it needs. */
+  public fun configured(): Boolean = settings.syncConfigured()
+
+  /** True when the on-deck API client has everything it needs. */
+  public fun apiConfigured(): Boolean = settings.apiConfigured()
+
   public fun relpathFor(chapterId: ChapterId): String? {
     val raw = computeRawRelpath(chapterId.value) ?: return null
     return canonicalize(raw)
@@ -90,18 +114,6 @@ public data class SyncConfig(
 public interface SyncConfigModule {
   @Provides
   @SingleIn(AppScope::class)
-  public fun provideSyncConfig(): SyncConfig {
-    val couchCred = android.util.Base64.encodeToString(
-      "connor:${BuildConfig.COUCH_PASSWORD}".toByteArray(),
-      android.util.Base64.NO_WRAP,
-    )
-    return SyncConfig(
-      couchUrl = "https://db.example.invalid",
-      couchDb = "audiobook-player-sync",
-      couchAuth = "Basic $couchCred",
-      apiBaseUrl = "https://api.example.invalid",
-      apiKey = BuildConfig.API_KEY,
-      device = "voice",
-    )
-  }
+  public fun provideSyncConfig(settings: SyncSettings): SyncConfig =
+    SyncConfig(settings)
 }

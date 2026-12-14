@@ -129,7 +129,11 @@ public class CouchSyncImpl(
         pendingPush.trySend(PendingPush(bookId, chapterId, positionMs, speed, finished))
     }
 
+    /** Sync stays a no-op until the server settings are filled in. */
+    private fun syncReady(): Boolean = config.configured()
+
     private suspend fun pushProgressNow(push: PendingPush) {
+        if (!syncReady()) return
         val relpath = relpathOrSkip("Push progress", push.chapterId) ?: return
         val id = config.docId(relpath)
         val started = System.nanoTime()
@@ -176,6 +180,7 @@ public class CouchSyncImpl(
     }
 
     override suspend fun pullProgress(chapters: List<ChapterId>): Map<ChapterId, ProgressResult> {
+        if (!syncReady()) return emptyMap()
         val relpaths: Map<ChapterId, String> = chapters.mapNotNull { ch ->
             config.relpathFor(ch)?.let { ch to it }
         }.toMap()
@@ -209,6 +214,7 @@ public class CouchSyncImpl(
         chapterId: ChapterId,
         bookmark: Bookmark,
     ) {
+        if (!syncReady()) return
         val relpath = relpathOrSkip("Push bookmark", chapterId) ?: return
         val id = config.docId(relpath)
         record("Push bookmark") {
@@ -254,6 +260,7 @@ public class CouchSyncImpl(
         bookId: BookId,
         chapters: List<ChapterId>,
     ): List<PulledBookmark> {
+        if (!syncReady()) return emptyList()
         val relpaths: Map<ChapterId, String> = chapters.mapNotNull { ch ->
             config.relpathFor(ch)?.let { ch to it }
         }.toMap()
@@ -288,6 +295,7 @@ public class CouchSyncImpl(
     }
 
     override suspend fun reconcileLegacyDocs() {
+        if (!syncReady()) return
         record("Reconcile legacy docs") {
             withContext(Dispatchers.IO) {
                 syncMutex.withLock {

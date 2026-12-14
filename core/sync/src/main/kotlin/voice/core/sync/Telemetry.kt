@@ -14,11 +14,6 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import okhttp3.Dispatcher
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -31,18 +26,27 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Best-effort telemetry into `telemetry-local`.
+ * Local diagnostics: app events and crash records appended to a file in
+ * the app's own storage. Nothing ever leaves the device — there is no
+ * network client here at all. Recording is off by default (Settings >
+ * Sync & services > local diagnostics); the flag is re-read for every
+ * event, so turning it on takes effect without a restart.
  *
- * [event] only enqueues on the caller. JSON + CouchDB `_bulk_docs` run on a
- * dedicated thread so playback / the 400ms-class position loop never share
- * Dispatchers.IO with a telemetry POST. Playback-state events still all land;
- * the hot [recordSyncPush] path stays in-memory and emits [sync_push_rollup].
+ * [event] only enqueues on the caller. JSON + the file append run on a
+ * dedicated thread so playback / the 400ms-class position loop never wait
+ * on them, and bursts coalesce into one file write. The hot
+ * [recordSyncPush] path stays in-memory and emits [sync_push_rollup].
  * [installAnrWatcher] adds main-thread stall (`anr`) detection on top.
+ *
+ * File shape: files/telemetry/events.jsonl, one JSON doc per line with
+ * (type, device, session, ts, payload). Crash and ANR snapshots persist to
+ * last_crash.json / last_anr.json first, so a crash killed before the next
+ * flush still lands in the file on the next launch.
  */
 @SingleIn(AppScope::class)
 @Inject
 public class Telemetry(
-  config: SyncConfig,
+  private val settings: SyncSettings,
 ) {
 
   private val scope = CoroutineScope(SupervisorJob() + telemetryDispatcher)
@@ -52,25 +56,7 @@ public class Telemetry(
   private val workerStarted = AtomicBoolean(false)
   private val anrWatcherStarted = AtomicBoolean(false)
 
-  private val endpoint: String = "${config.couchUrl.trimEnd('/')}/$DB_NAME"
-  private val auth: String = config.couchAuth
-  private val device: String = config.device
-  private val session: String = newId()
   private var filesDir: File? = null
-
-  private val client: OkHttpClient by lazy {
-    OkHttpClient.Builder()
-      .connectTimeout(4, TimeUnit.SECONDS)
-      .readTimeout(6, TimeUnit.SECONDS)
-      .writeTimeout(6, TimeUnit.SECONDS)
-      .dispatcher(
-        Dispatcher().apply {
-          maxRequests = 2
-          maxRequestsPerHost = 2
-        },
-      )
-      .build()
-  }
 
   // Aggregated sync-push metrics, flushed + reset on a timer.
   private val metricsLock = Any()
@@ -109,11 +95,10 @@ public class Telemetry(
    * the post isn't processed in time AND the main thread is not parked in
    * `MessageQueue.next` (idle, or process-frozen while cached — neither is a
    * stall), the stall is recorded together with the main thread's stack. A
-   * snapshot is persisted + sent as soon as the stall exceeds
+   * snapshot is persisted as soon as the stall exceeds
    * [ANR_REPORT_THRESHOLD_MS] (so a stall ended by process death still leaves
    * a trace); when the main thread recovers, a final `anr` event is emitted
-   * with the blocked duration and the sampled stack, so repeated ANR dialogs
-   * can be diagnosed from telemetry.
+   * with the blocked duration and the sampled stack.
    */
   public fun installAnrWatcher() {
     if (!anrWatcherStarted.compareAndSet(false, true)) return
@@ -158,9 +143,9 @@ public class Telemetry(
               stuckStack = main?.value?.joinToString("\n") { "  at $it" } ?: "main thread not found"
             }
           } else if (!snapshotSent && now - stuckSinceMs >= ANR_REPORT_THRESHOLD_MS) {
-            // Persist + send while still stuck: if the user closes the app
-            // from the ANR dialog the process dies before the recovery event
-            // can fire, and the stall would leave no trace at all.
+            // Persist while still stuck: if the user closes the app from the
+            // ANR dialog the process dies before the recovery event can fire,
+            // and the stall would leave no trace at all.
             snapshotSent = true
             val blockedSoFarMs = now - stuckSinceMs
             persistAnr(blockedSoFarMs, stuckStack)
@@ -186,7 +171,7 @@ public class Telemetry(
   private fun mainStackEntry(): Map.Entry<Thread, Array<StackTraceElement>>? =
     Thread.getAllStackTraces().entries.firstOrNull { it.key.name == "main" }
 
-  /** Write the stall snapshot to disk and try to send it immediately. */
+  /** Write the stall snapshot to disk so a process death mid-stall keeps it. */
   private fun persistAnr(blockedMs: Long, stack: String?) {
     val payload = JSONObject().apply {
       put("phase", "snapshot")
@@ -194,16 +179,13 @@ public class Telemetry(
       put("stack", stack ?: "")
       put("threads", threadSnapshot())
     }
-    val doc = baseDoc("anr", Instant.now().toString(), payload).apply {
-      put("_id", "anr-${System.currentTimeMillis()}-${newId()}")
-    }
+    val doc = baseDoc("anr", Instant.now().toString(), payload)
     try {
       val f = File(filesDir, ANR_FILE)
       f.parentFile?.mkdirs()
       f.writeText(doc.toString())
     } catch (_: Exception) {
     }
-    putDoc("$endpoint/${enc(doc.optString("_id"))}", doc)
   }
 
   private fun clearPendingAnr() {
@@ -230,15 +212,10 @@ public class Telemetry(
         }
       }
 
-  /** Create the DB if missing (idempotent; 412 if it already exists). */
-  public fun ensureDb() {
-    scope.launch {
-      ensureDbBlocking()
-    }
-  }
-
   /** Fire-and-forget event. Safe to call from the main / player thread. */
   public fun event(type: String, payload: Map<String, Any?> = emptyMap()) {
+    // Re-read per event: turning diagnostics on takes effect immediately.
+    if (!settings.diagnosticsEnabled.value) return
     queue.add(
       PendingEvent(
         type = type,
@@ -256,48 +233,37 @@ public class Telemetry(
       put("message", throwable.message ?: "")
       put("stack", throwable.stackTraceToString())
     }
-    val doc = baseDoc("crash", Instant.now().toString(), payload).apply {
-      put("_id", "crash-${System.currentTimeMillis()}-${newId()}")
-    }
+    val doc = baseDoc("crash", Instant.now().toString(), payload)
     try {
       val f = File(filesDir, CRASH_FILE)
       f.parentFile?.mkdirs()
       f.writeText(doc.toString())
     } catch (_: Exception) {
     }
-    val id = doc.optString("_id")
-    putDoc("$endpoint/${enc(id)}", doc)
     Log.e(TAG, "crash on ${thread.name}: $throwable")
   }
 
+  /** Move a crash persisted by a dying process into the events file. */
   public fun flushPendingCrash() {
-    val dir = filesDir ?: return
-    scope.launch {
-      val f = File(dir, CRASH_FILE)
-      if (!f.exists()) return@launch
-      try {
-        val doc = JSONObject(f.readText())
-        val id = doc.optString("_id", "crash-${newId()}")
-        putDoc("$endpoint/${enc(id)}", doc)
-        f.delete()
-        return@launch
-      } catch (_: Exception) {
-      }
-    }
+    flushPending(CRASH_FILE)
   }
 
-  /** Re-send an ANR snapshot persisted by a process that died mid-stall. */
+  /** Re-log an ANR snapshot persisted by a process that died mid-stall. */
   public fun flushPendingAnr() {
+    flushPending(ANR_FILE)
+  }
+
+  private fun flushPending(name: String) {
     val dir = filesDir ?: return
     scope.launch {
-      val f = File(dir, ANR_FILE)
+      val f = File(dir, name)
       if (!f.exists()) return@launch
       try {
         val doc = JSONObject(f.readText())
-        val id = doc.optString("_id", "anr-${newId()}")
-        putDoc("$endpoint/${enc(id)}", doc)
+        if (settings.diagnosticsEnabled.value) {
+          appendDocs(listOf(doc))
+        }
         f.delete()
-        return@launch
       } catch (_: Exception) {
       }
     }
@@ -305,7 +271,7 @@ public class Telemetry(
 
   /**
    * Fold a single [CouchSync.pushProgress] result into the rolling counters.
-   * Cheap (one synchronized block); does no network. Flushed as a rollup by
+   * Cheap (one synchronized block); does no I/O. Flushed as a rollup by
    * [setActive]'s timer.
    */
   public fun recordSyncPush(durationMs: Long, success: Boolean) {
@@ -357,9 +323,22 @@ public class Telemetry(
         batch.add(next)
       }
       if (batch.isEmpty()) return
-      if (!postBulk(batch)) {
-        for (e in batch) post(docFrom(e))
-      }
+      // The flag can flip between enqueue and flush; honour the current one.
+      if (!settings.diagnosticsEnabled.value) continue
+      val docs = ArrayList<JSONObject>(batch.size)
+      for (e in batch) docs.add(docFrom(e))
+      appendDocs(docs)
+    }
+  }
+
+  /** One JSON doc per line, appended as a single write. */
+  private fun appendDocs(docs: List<JSONObject>) {
+    val dir = filesDir ?: return
+    try {
+      val f = File(dir, EVENTS_FILE)
+      f.parentFile?.mkdirs()
+      f.appendText(docs.joinToString(separator = "\n", postfix = "\n") { it.toString() })
+    } catch (_: Exception) {
     }
   }
 
@@ -401,24 +380,13 @@ public class Telemetry(
     )
   }
 
-  private fun ensureDbBlocking() {
-    try {
-      val req = Request.Builder().url(endpoint)
-        .header("Authorization", auth)
-        .put(EMPTY_BODY.toRequestBody(JSON))
-        .build()
-      client.newCall(req).execute().close()
-    } catch (e: Exception) {
-    }
-  }
-
   private fun docFrom(event: PendingEvent): JSONObject =
     baseDoc(event.type, event.ts, toJson(event.payload).takeIf { event.payload.isNotEmpty() })
 
   private fun baseDoc(type: String, ts: String, payloadJson: JSONObject?): JSONObject {
     val doc = JSONObject()
     doc.put("type", type)
-    doc.put("device", device)
+    doc.put("device", settings.deviceName.value)
     doc.put("session", session)
     doc.put("ts", ts)
     if (payloadJson != null) doc.put("payload", payloadJson)
@@ -439,59 +407,13 @@ public class Telemetry(
     return o
   }
 
-  private fun postBulk(batch: List<PendingEvent>): Boolean {
-    val docs = JSONArray()
-    for (e in batch) docs.put(docFrom(e))
-    val body = JSONObject().put("docs", docs)
-    var code = httpPost("$endpoint/_bulk_docs", body) ?: return false
-    if (code == 404) {
-      ensureDbBlocking()
-      code = httpPost("$endpoint/_bulk_docs", body) ?: return false
-    }
-    return code in 200..299
-  }
-
-  private fun post(doc: JSONObject) {
-    var code = httpPost(endpoint, doc) ?: return
-    if (code == 404) {
-      ensureDbBlocking()
-      httpPost(endpoint, doc)
-    }
-  }
-
-  @IgnorableReturnValue
-  private fun httpPost(url: String, doc: JSONObject): Int? {
-    return try {
-      val req = Request.Builder().url(url)
-        .header("Authorization", auth)
-        .header("Content-Type", "application/json; charset=utf-8")
-        .post(doc.toString().toRequestBody(JSON))
-        .build()
-      client.newCall(req).execute().use { it.code }
-    } catch (e: Exception) {
-      null
-    }
-  }
-
-  private fun putDoc(url: String, doc: JSONObject) {
-    try {
-      val req = Request.Builder().url(url)
-        .header("Authorization", auth)
-        .header("Content-Type", "application/json; charset=utf-8")
-        .put(doc.toString().toRequestBody(JSON))
-        .build()
-      client.newCall(req).execute().close()
-    } catch (e: Exception) {
-    }
-  }
-
   private fun newId(): String {
     val bytes = ByteArray(8)
     rng.nextBytes(bytes)
     return bytes.joinToString("") { "%02x".format(it) }
   }
 
-  private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+  private val session: String = newId()
 
   private data class PendingEvent(
     val type: String,
@@ -501,7 +423,7 @@ public class Telemetry(
 
   private companion object {
     const val TAG = "Telemetry"
-    const val DB_NAME = "telemetry-local"
+    const val EVENTS_FILE = "telemetry/events.jsonl"
     const val CRASH_FILE = "last_crash.json"
     const val ANR_FILE = "last_anr.json"
     const val ROLLUP_INTERVAL_MS = 60_000L
@@ -509,8 +431,6 @@ public class Telemetry(
     const val ANR_POLL_INTERVAL_MS = 2_000L
     const val ANR_REPORT_THRESHOLD_MS = 4_000L
     const val MAX_BATCH = 64
-    const val EMPTY_BODY = ""
-    val JSON = "application/json; charset=utf-8".toMediaType()
     val telemetryDispatcher = Executors.newSingleThreadExecutor { r ->
       Thread(r, "telemetry").apply {
         isDaemon = true

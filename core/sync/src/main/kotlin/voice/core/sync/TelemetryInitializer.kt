@@ -7,9 +7,10 @@ import dev.zacsweers.metro.Inject
 import voice.core.initializer.AppInitializer
 
 /**
- * Ensures the telemetry DB exists, installs crash capture, and emits an
- * `app_start` event on launch so each session is identifiable in CouchDB
- * by its `session` id.
+ * Installs crash capture and the ANR watcher, flushes any pending crash
+ * or ANR snapshot into the local diagnostics file, and emits an `app_start`
+ * event so each session is identifiable by its `session` id. Everything is
+ * local-only (see [Telemetry]); with diagnostics off, nothing is recorded.
  */
 @ContributesIntoSet(AppScope::class)
 @Inject
@@ -23,7 +24,6 @@ public class TelemetryInitializer(
     telemetry.installAnrWatcher()
     telemetry.flushPendingCrash()
     telemetry.flushPendingAnr()
-    telemetry.ensureDb()
     val versionName = runCatching {
       application.packageManager
         .getPackageInfo(application.packageName, 0)

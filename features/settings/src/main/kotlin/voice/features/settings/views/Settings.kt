@@ -186,6 +186,10 @@ private fun Settings(
       }
 
       item {
+        SyncServerCard(viewState.syncServer, listener)
+      }
+
+      item {
         SyncLogCard(
           events = viewState.syncEvents,
           onClear = listener::clearSyncLog,
@@ -321,6 +325,16 @@ private fun Dialog(
         onThemeColorSchemeSelect = listener::setThemeColorScheme,
         onDismiss = listener::dismissDialog,
       )
+    }
+    SettingsViewState.Dialog.SyncDeviceName,
+    SettingsViewState.Dialog.SyncCouchUrl,
+    SettingsViewState.Dialog.SyncCouchDbName,
+    SettingsViewState.Dialog.SyncCouchUser,
+    SettingsViewState.Dialog.SyncCouchPassword,
+    SettingsViewState.Dialog.SyncApiBaseUrl,
+    SettingsViewState.Dialog.SyncApiKey,
+    -> {
+      SyncServerValueDialog(dialog, listener)
     }
   }
 }

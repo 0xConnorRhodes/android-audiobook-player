@@ -38,6 +38,7 @@ import voice.navigation.LibraryPage
 import voice.navigation.LibraryPageController
 import voice.navigation.Navigator
 import voice.core.sync.SyncLogger
+import voice.core.sync.SyncSettings
 import java.time.LocalTime
 
 @Inject
@@ -68,6 +69,7 @@ class SettingsViewModel(
   private val developerMenuUnlockedStore: DataStore<Boolean>,
   private val dynamicColorAvailability: DynamicColorAvailability,
   private val syncLogger: SyncLogger,
+  private val syncSettings: SyncSettings,
   dispatcherProvider: DispatcherProvider,
 ) : SettingsListener {
 
@@ -98,6 +100,16 @@ class SettingsViewModel(
       dynamicColorAvailability.isSupported()
     }
     val syncEvents by remember { syncLogger.events }.collectAsState(initial = emptyList())
+    val syncServer = SettingsViewState.SyncServerViewState(
+      deviceName = remember { syncSettings.deviceName }.collectAsState().value,
+      couchUrl = remember { syncSettings.couchUrl }.collectAsState().value,
+      couchDbName = remember { syncSettings.couchDbName }.collectAsState().value,
+      couchUser = remember { syncSettings.couchUser }.collectAsState().value,
+      couchPassword = remember { syncSettings.couchPassword }.collectAsState().value,
+      apiBaseUrl = remember { syncSettings.apiBaseUrl }.collectAsState().value,
+      apiKey = remember { syncSettings.apiKey }.collectAsState().value,
+      diagnosticsEnabled = remember { syncSettings.diagnosticsEnabled }.collectAsState().value,
+    )
     return SettingsViewState(
       themeMode = themeMode,
       themeColorScheme = themeColorScheme,
@@ -123,6 +135,7 @@ class SettingsViewModel(
       showSupportDevelopment = appInfoProvider.supportDevelopmentIncluded,
       kioskMode = kioskMode,
       syncEvents = syncEvents,
+      syncServer = syncServer,
     )
   }
 
@@ -291,5 +304,27 @@ class SettingsViewModel(
 
   override fun clearSyncLog() {
     syncLogger.clear()
+  }
+
+  override fun onSyncServerRowClick(dialog: SettingsViewState.Dialog) {
+    this.dialog.value = dialog
+  }
+
+  override fun setSyncServerValue(dialog: SettingsViewState.Dialog, value: String) {
+    when (dialog) {
+      SettingsViewState.Dialog.SyncDeviceName -> syncSettings.setDeviceName(value)
+      SettingsViewState.Dialog.SyncCouchUrl -> syncSettings.setCouchUrl(value)
+      SettingsViewState.Dialog.SyncCouchDbName -> syncSettings.setCouchDbName(value)
+      SettingsViewState.Dialog.SyncCouchUser -> syncSettings.setCouchUser(value)
+      SettingsViewState.Dialog.SyncCouchPassword -> syncSettings.setCouchPassword(value)
+      SettingsViewState.Dialog.SyncApiBaseUrl -> syncSettings.setApiBaseUrl(value)
+      SettingsViewState.Dialog.SyncApiKey -> syncSettings.setApiKey(value)
+      else -> {}
+    }
+    dismissDialog()
+  }
+
+  override fun toggleDiagnostics(checked: Boolean) {
+    syncSettings.setDiagnosticsEnabled(checked)
   }
 }
