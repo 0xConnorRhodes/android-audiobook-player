@@ -30,6 +30,11 @@ if [ ! -f "$config" ]; then
   exit 1
 fi
 
+# Repo-local source invariant: production code never fabricates a
+# media3 Timeline (the Wear skip-defect vector). Runs on every push
+# alongside the central gate.
+"$root/scripts/bin/check-no-fabricated-timeline" || exit 1
+
 if [ $# -gt 0 ]; then
   exec "$gate" --repo android-audiobook-player --repo-dir "$root" --stdin
 fi

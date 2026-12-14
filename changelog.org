@@ -1,3 +1,8 @@
+* the app becomes its own public repository
+<2026-12-14 Sun>
+
+The player now ships from its own standalone public repository. The split changed how the app is configured. Builds no longer bake server values: the CouchDB position sync and the on-deck catalog API stay as features, but the sync server URL, database name, username, password, the on-deck API URL and its key are entered once in Settings > Sync & services and stored encrypted on the device. Diagnostics are opt-in under Local diagnostics in the same settings section and write to a log file on the device only; nothing is uploaded. Builds sign with a machine-local keystore supplied through local.properties (local.properties.example shows the shape), so the install certificate changes with this release: installing this version over an older build of the app needs an uninstall first, and app-local state under the old signature does not carry over. Synced positions and bookmarks survive server-side and return once sync is configured again. applicationId de.ph1b.audiobook, the GPL-3.0 licence, and the fork's relationship to Paul Woitaschek's Voice are unchanged.
+
 * the automation's remote "play" command: the automation launcher intent resumes the current book (v90)
 <2026-12-09 Wed>
 

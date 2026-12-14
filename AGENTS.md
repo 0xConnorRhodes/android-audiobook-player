@@ -27,8 +27,9 @@ scripts/android-e2e/   # e2e scenarios (lib.sh is the shared helper
                        # library; fixtures are fully local: a fake
                        # CouchDB, a synthesized media library, a loopback
                        # http server)
-scripts/bin/run-checks # the push gate: a thin pointer to the central
-                       # check suite
+scripts/bin/run-checks # the push gate: the repo-local no-fabricated-
+                       # timeline check plus a thin pointer to the
+                       # central check suite
 ```
 
 ## Invariants worth keeping
@@ -50,7 +51,8 @@ scripts/bin/run-checks # the push gate: a thin pointer to the central
   Window/Period): the Wear companion's bridged-session recompute only
   credits real playlist windows, so a hand-built timeline greys out the
   watch's skip forward (the v78 defect). Sentinels are real playlist
-  items; test sources may use Media3's test fakes.
+  items; test sources may use Media3's test fakes. Enforced by
+  scripts/bin/check-no-fabricated-timeline on every push.
 - The e2e fixtures are fully local (127.0.0.1 over adb reverse); a
   scenario that reaches any real server is a bug.
 
