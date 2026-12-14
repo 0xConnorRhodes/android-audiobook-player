@@ -46,6 +46,11 @@ scripts/bin/run-checks # the push gate: a thin pointer to the central
 - Sync is best-effort and stays a no-op until the settings are filled
   in; pushes are fire-and-forget with only the newest position queued,
   and the local position stays authoritative.
+- Production code never fabricates a media3 Timeline (or its
+  Window/Period): the Wear companion's bridged-session recompute only
+  credits real playlist windows, so a hand-built timeline greys out the
+  watch's skip forward (the v78 defect). Sentinels are real playlist
+  items; test sources may use Media3's test fakes.
 - The e2e fixtures are fully local (127.0.0.1 over adb reverse); a
   scenario that reaches any real server is a bug.
 
