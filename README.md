@@ -1,8 +1,8 @@
 # Audiobook Player
 
-An Android audiobook player: chapters, bookmarks, sleep timer, skip
-silence, clip export, a Wear OS transport, and optional per-chapter
-playback-position sync over your own CouchDB.
+Audiobook player for Android: chapters, bookmarks, sleep timer, skip
+silence, clip export, Wear transport, and optional per-chapter position
+sync over your own CouchDB.
 
 The project began as a fork of Paul Woitaschek's Voice and is released
 under the same GPL-3.0 licence (see LICENSE.md).
