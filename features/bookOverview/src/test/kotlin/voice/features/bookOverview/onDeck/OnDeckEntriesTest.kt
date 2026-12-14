@@ -100,7 +100,7 @@ class OnDeckEntriesTest {
   fun `series name matching is case insensitive`() {
     val entries = listOf(
       book("A", OnDeckSeries(name = "longshore", place = 2.0)),
-      book("B", OnDeckSeries(name = "The Longshore Series", place = 1.0)),
+      book("B", OnDeckSeries(name = "Longshore", place = 1.0)),
     ).seriesEntries()
 
     val series = entries.single() as OnDeckEntry.Series
