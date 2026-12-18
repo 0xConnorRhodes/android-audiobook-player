@@ -1,4 +1,4 @@
-* Seeking or picking a chapter past the first file lands in the right file
+* Seeking or picking a chapter past the first file lands in the right file (v91)
 <2026-12-16 Wed>
 
 Bug fix, reported by Connor on 2026-12-16 with the multi-file "Astral Prime Collection": navigating to a whole-book position past the end of the first file (for example 11 hours into a book whose first file is about 10 hours), or picking a chapter that starts in the second file, landed in the first file at the in-file offset instead. The shared seek path, PlayerController.setPosition, passed the chapter (file) index straight to the media controller, but the player playlist leads with the Wear before-sentinel, so playlist indices are chapter indices plus one. The first file only appeared to work because the session player clamps a seek to sentinel index 0 onto the first chapter. PlaybackItem now exposes playlistIndex (chapter index + 1) as the single translation, setPosition and VoicePlayer's book-load and remote-position seeks all use it, and a unit test pins the mapping for the first and second files.
