@@ -1,3 +1,8 @@
+* Return to on-deck without API configuration no longer deletes books (v92)
+<2026-12-17 Thu>
+
+Bug fix for the 2026-12-17 incident: with the on-deck API server URL and key not yet entered in Settings, choosing "return to on-deck" deleted the local book folder instead of moving the book server-side, and the file sync tool propagated the deletions. The cause was OnDeckApi treating missing configuration as silent success: setOnPhone returned without contacting any server, and the caller then deleted the local folder believing the move had happened. The API client now fails closed. Every on-deck call (list, phone sync, next tag) throws a not-configured error naming exactly which setting is missing when the API server URL or API key is blank, and unreachable-server and server-error failures keep propagating as errors. Return to on-deck names the missing configuration in the confirmation dialog before anything is touched, keeps the dialog open with the raw error on any failure, and deletes the local folder only after the server confirms the move. Sibling actions follow the same rule: sync-to-phone no longer reports success for a move that never happened, the on-deck catalog surfaces the missing-configuration error instead of an empty list, and queued next tags are only cleared against a successful catalog fetch. Delete book is unchanged: it is an explicit local delete behind its own checkbox and involves no server call. New unit tests cover missing configuration, unreachable server, server error, and success for both the API client and the return-to-on-deck flow, asserting the local book file survives every failure path.
+
 * Seeking or picking a chapter past the first file lands in the right file (v91)
 <2026-12-16 Wed>
 

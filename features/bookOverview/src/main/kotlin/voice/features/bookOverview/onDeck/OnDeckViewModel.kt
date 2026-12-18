@@ -40,7 +40,12 @@ class OnDeckViewModel(
   init {
     scope.launch {
       catalog.snapshot.collect { snap ->
-        nextQueue.reconcile(snap.books)
+        // Only a successful fetch may clear queued next tags. A failed or
+        // unconfigured fetch carries stale or empty books; reconciling
+        // against those would silently drop pending toggles.
+        if (snap.error == null && !snap.loading) {
+          nextQueue.reconcile(snap.books)
+        }
       }
     }
     scope.launch {
