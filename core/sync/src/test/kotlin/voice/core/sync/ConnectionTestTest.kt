@@ -96,7 +96,8 @@ class ConnectionTestTest {
       val head = server.requestHeads[0]
       assertTrue(head.startsWith("GET /positions"), head)
       val expected = Credentials.basic("audiobook", "pw-456-secret")
-      assertTrue(head.contains("Authorization: $expected"), head)
+      val authOk = head.contains("Authorization: " + expected)
+      assertTrue(authOk, head)
     } finally {
       server.close()
     }
