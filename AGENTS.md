@@ -81,4 +81,4 @@ machine-local build state; releases stamp it through the estate's
 release tooling, which also commits the changelog entry). Without it a
 local build falls back to a low development versionCode.
 
-Changelog: changelog.org, newest first, one entry per shipped change.
+Changelog: CHANGELOG.org, newest first, one entry per shipped change.
