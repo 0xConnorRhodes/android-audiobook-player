@@ -1,4 +1,4 @@
-* Test connection buttons for the sync database and on-deck API settings (v93)
+* Test connection buttons for the sync database and on-deck API settings (v94)
 
 Settings > Sync & services now has a test button under each section: "Test sync connection" under the sync database rows and "Test on-deck connection" under the on-deck API rows. Each probe uses the values shown in the rows above it (every edit dialog saves on confirm, so the rows are exactly what gets tested, and editing a value clears that section result). Both probes are harmless authenticated reads: the sync probe GETs the CouchDB database itself with the entered username and password, the on-deck probe GETs the catalog list with the entered API key. Neither writes anything. The result sits next to the button: "OK (HTTP 200)" on success, or the raw failure text unedited, the HTTP status line plus response body, or the exception text for an unreachable server.
 
