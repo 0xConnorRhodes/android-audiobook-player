@@ -11,7 +11,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
  * ConnectionTester's contract: one authenticated GET per probe using
@@ -94,10 +93,10 @@ class ConnectionTestTest {
       assertEquals(ConnectionTestResult.Success(200), result)
       assertEquals(1, server.requestHeads.size)
       val head = server.requestHeads[0]
-      assertTrue(head.startsWith("GET /positions"), head)
+      check(head.startsWith("GET /positions")) { head }
       val expected = Credentials.basic("audiobook", "pw-456-secret")
       val authOk = head.contains("Authorization: " + expected)
-      assertTrue(authOk, head)
+      check(authOk) { head }
     } finally {
       server.close()
     }
@@ -138,8 +137,8 @@ class ConnectionTestTest {
       assertEquals(ConnectionTestResult.Success(200), result)
       assertEquals(1, server.requestHeads.size)
       val head = server.requestHeads[0]
-      assertTrue(head.startsWith("GET /audiobooks?location=server"), head)
-      assertTrue(head.contains("x-api-key: key-789-secret"), head)
+      check(head.startsWith("GET /audiobooks?location=server")) { head }
+      check(head.contains("x-api-key: key-789-secret")) { head }
     } finally {
       server.close()
     }
@@ -169,21 +168,21 @@ class ConnectionTestTest {
     // Port 1 on loopback: nothing listens there; connect fails fast.
     val syncResult = tester.testSync("http://127.0.0.1:1", "positions", "u", "p")
     val syncFailure = syncResult as? ConnectionTestResult.Failure ?: error("expected Failure, was $syncResult")
-    assertTrue(syncFailure.message.contains("Exception"), syncFailure.message)
+    check(syncFailure.message.contains("Exception")) { syncFailure.message }
 
     val apiResult = tester.testOnDeck("http://127.0.0.1:1", "key")
     val apiFailure = apiResult as? ConnectionTestResult.Failure ?: error("expected Failure, was $apiResult")
-    assertTrue(apiFailure.message.contains("Exception"), apiFailure.message)
+    check(apiFailure.message.contains("Exception")) { apiFailure.message }
   }
 
   @Test
   fun invalidUrlAnswersWithTheExceptionText() = runBlocking {
     val syncResult = tester.testSync("", "positions", "u", "p")
     val syncFailure = syncResult as? ConnectionTestResult.Failure ?: error("expected Failure, was $syncResult")
-    assertTrue(syncFailure.message.contains("IllegalArgumentException"), syncFailure.message)
+    check(syncFailure.message.contains("IllegalArgumentException")) { syncFailure.message }
 
     val apiResult = tester.testOnDeck("not a url", "key")
     val apiFailure = apiResult as? ConnectionTestResult.Failure ?: error("expected Failure, was $apiResult")
-    assertTrue(apiFailure.message.contains("IllegalArgumentException"), apiFailure.message)
+    check(apiFailure.message.contains("IllegalArgumentException")) { apiFailure.message }
   }
 }
