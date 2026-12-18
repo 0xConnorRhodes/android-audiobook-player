@@ -44,24 +44,40 @@ class ReturnToOnDeckViewModel(
   ) {
     if (item != BottomSheetItem.ReturnToOnDeck) return
     val folderName = OnDeckApi.phoneFolderName(bookId) ?: return
-    _state.value = ReturnToOnDeckViewState(id = bookId, folderName = folderName)
+    // Name missing API config up front, before the user confirms.
+    _state.value = ReturnToOnDeckViewState(
+      id = bookId,
+      folderName = folderName,
+      error = api.notConfiguredError(),
+    )
   }
 
   internal fun onDismiss() {
+    if (_state.value?.working == true) return
     _state.value = null
   }
 
   internal fun onConfirm() {
     val state = _state.value ?: return
-    _state.value = null
+    if (state.working) return
+    _state.value = state.copy(working = true, error = null)
     scope.launch {
       try {
+        // Fail closed: the server must confirm the move first. Only then
+        // may the local folder be deleted. Any failure (missing config,
+        // unreachable server, server error) leaves local files untouched
+        // and is shown in the dialog instead of only logged.
         api.setOnPhone(state.folderName, false)
         playerController.pauseIfCurrentBook(state.id)
         mediaScanTrigger.hideUntilGone(state.id)
+        _state.value = null
         onDeckViewModel.refresh()
       } catch (e: Exception) {
         Logger.e(e, "Failed to return ${state.folderName} to on-deck")
+        _state.value = state.copy(
+          working = false,
+          error = e.message ?: e::class.java.simpleName,
+        )
       }
     }
   }
@@ -70,4 +86,6 @@ class ReturnToOnDeckViewModel(
 data class ReturnToOnDeckViewState(
   val id: BookId,
   val folderName: String,
+  val working: Boolean = false,
+  val error: String? = null,
 )

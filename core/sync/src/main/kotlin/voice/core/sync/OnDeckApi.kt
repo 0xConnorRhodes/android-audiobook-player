@@ -58,6 +58,16 @@ public class OnDeckApiException(
   override val message: String,
 ) : RuntimeException(message)
 
+/**
+ * The on-deck API server URL or API key is missing from Settings.
+ * Callers that move or delete local files after a server call must treat
+ * this (and every other failure) as "the server did not confirm", and
+ * leave local files untouched.
+ */
+public class OnDeckApiNotConfiguredException(
+  override val message: String,
+) : RuntimeException(message)
+
 @SingleIn(AppScope::class)
 @Inject
 public class OnDeckApi(
@@ -74,8 +84,29 @@ public class OnDeckApi(
     return config.apiBaseUrl.trimEnd('/') + coverUrl
   }
 
+  /**
+   * Null when the API is configured; otherwise a user-facing error naming
+   * exactly which setting is missing. UI can show this before attempting
+   * a server move, so the failure is visible before anything is touched.
+   */
+  public fun notConfiguredError(): String? {
+    val missing = mutableListOf<String>()
+    if (config.apiBaseUrl.isBlank()) missing += "API server URL"
+    if (config.apiKey.isBlank()) missing += "API key"
+    if (missing.isEmpty()) return null
+    return "On-deck API is not configured: missing ${missing.joinToString(" and ")}. " +
+      "Enter it in Settings > Sync & services. Nothing was moved or deleted."
+  }
+
+  // Fail closed: never report success for a server move that never
+  // happened. A silent no-op here once let the return-to-on-deck caller
+  // delete the local book folder believing the server had taken it.
+  private fun requireConfigured() {
+    notConfiguredError()?.let { throw OnDeckApiNotConfiguredException(it) }
+  }
+
   public suspend fun listOnDeck(): List<OnDeckBook> {
-    if (!config.apiConfigured()) return emptyList()
+    requireConfigured()
     val body = get("/audiobooks?location=server")
     return json.decodeFromString<OnDeckListResponse>(body).books
   }
@@ -84,7 +115,7 @@ public class OnDeckApi(
     folderName: String,
     onPhone: Boolean,
   ) {
-    if (!config.apiConfigured()) return
+    requireConfigured()
     val payload = json.encodeToString(
       PhoneSyncBody.serializer(),
       PhoneSyncBody(folderName = folderName, onPhone = onPhone),
@@ -96,7 +127,7 @@ public class OnDeckApi(
     folderName: String,
     next: Boolean,
   ) {
-    if (!config.apiConfigured()) return
+    requireConfigured()
     val payload = json.encodeToString(
       NextBody.serializer(),
       NextBody(folderName = folderName, next = next),
