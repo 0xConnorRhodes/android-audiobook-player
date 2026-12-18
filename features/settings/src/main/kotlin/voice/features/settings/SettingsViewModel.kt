@@ -37,6 +37,7 @@ import voice.navigation.Destination
 import voice.navigation.LibraryPage
 import voice.navigation.LibraryPageController
 import voice.navigation.Navigator
+import voice.core.sync.ConnectionTester
 import voice.core.sync.SyncLogger
 import voice.core.sync.SyncSettings
 import java.time.LocalTime
@@ -70,6 +71,7 @@ class SettingsViewModel(
   private val dynamicColorAvailability: DynamicColorAvailability,
   private val syncLogger: SyncLogger,
   private val syncSettings: SyncSettings,
+  private val connectionTester: ConnectionTester,
   dispatcherProvider: DispatcherProvider,
 ) : SettingsListener {
 
@@ -77,6 +79,8 @@ class SettingsViewModel(
   internal val viewEffects: SharedFlow<SettingsViewEffect>
     field = MutableSharedFlow<SettingsViewEffect>(extraBufferCapacity = 1)
   private val dialog = mutableStateOf<SettingsViewState.Dialog?>(null)
+  private val syncTest = mutableStateOf(SettingsViewState.ConnectionTestViewState())
+  private val apiTest = mutableStateOf(SettingsViewState.ConnectionTestViewState())
   private var appVersionTapCount = 0
 
   @Composable
@@ -109,6 +113,8 @@ class SettingsViewModel(
       apiBaseUrl = remember { syncSettings.apiBaseUrl }.collectAsState().value,
       apiKey = remember { syncSettings.apiKey }.collectAsState().value,
       diagnosticsEnabled = remember { syncSettings.diagnosticsEnabled }.collectAsState().value,
+      syncTest = syncTest.value,
+      apiTest = apiTest.value,
     )
     return SettingsViewState(
       themeMode = themeMode,
@@ -321,10 +327,50 @@ class SettingsViewModel(
       SettingsViewState.Dialog.SyncApiKey -> syncSettings.setApiKey(value)
       else -> {}
     }
+    // A shown result belongs to the values it tested; editing a value
+    // in that section clears it so a stale OK never sits next to new
+    // values.
+    when (dialog) {
+      SettingsViewState.Dialog.SyncCouchUrl,
+      SettingsViewState.Dialog.SyncCouchDbName,
+      SettingsViewState.Dialog.SyncCouchUser,
+      SettingsViewState.Dialog.SyncCouchPassword -> syncTest.value = SettingsViewState.ConnectionTestViewState()
+      SettingsViewState.Dialog.SyncApiBaseUrl,
+      SettingsViewState.Dialog.SyncApiKey -> apiTest.value = SettingsViewState.ConnectionTestViewState()
+      else -> {}
+    }
     dismissDialog()
   }
 
   override fun toggleDiagnostics(checked: Boolean) {
     syncSettings.setDiagnosticsEnabled(checked)
+  }
+
+  override fun testSyncConnection() {
+    if (syncTest.value.testing) return
+    syncTest.value = SettingsViewState.ConnectionTestViewState(testing = true)
+    mainScope.launch {
+      // Tests the values the rows show: each edit dialog saves on
+      // confirm, so the store holds exactly what is on screen.
+      val result = connectionTester.testSync(
+        couchUrl = syncSettings.couchUrl.value,
+        couchDbName = syncSettings.couchDbName.value,
+        couchUser = syncSettings.couchUser.value,
+        couchPassword = syncSettings.couchPassword.value,
+      )
+      syncTest.value = SettingsViewState.ConnectionTestViewState(result = result)
+    }
+  }
+
+  override fun testApiConnection() {
+    if (apiTest.value.testing) return
+    apiTest.value = SettingsViewState.ConnectionTestViewState(testing = true)
+    mainScope.launch {
+      val result = connectionTester.testOnDeck(
+        apiBaseUrl = syncSettings.apiBaseUrl.value,
+        apiKey = syncSettings.apiKey.value,
+      )
+      apiTest.value = SettingsViewState.ConnectionTestViewState(result = result)
+    }
   }
 }

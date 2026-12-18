@@ -24,6 +24,8 @@ import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.featureflag.MemoryFeatureFlag
 import voice.core.ui.DynamicColorAvailability
 import voice.core.ui.GridCount
+import voice.core.sync.ConnectionTestResult
+import voice.core.sync.ConnectionTester
 import voice.core.sync.SyncSettings
 import voice.core.sync.SyncLogger
 import voice.navigation.Destination
@@ -65,6 +67,7 @@ class SettingsViewModelTest {
     every { isSupported() } returns true
   }
   private val syncSettings = FakeSyncSettings()
+  private val connectionTester = FakeConnectionTester()
 
   private val viewModel = SettingsViewModel(
     themeModeStore = themeModeStore,
@@ -84,6 +87,7 @@ class SettingsViewModelTest {
     dynamicColorAvailability = dynamicColorAvailability,
     syncLogger = SyncLogger(),
     syncSettings = syncSettings,
+    connectionTester = connectionTester,
     dispatcherProvider = DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
   )
 
@@ -280,6 +284,85 @@ class SettingsViewModelTest {
   }
 
   @Test
+  fun `test sync connection probes the shown values and shows success`() = scope.runTest {
+    viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncCouchUrl, "https://couch.example.invalid")
+    viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncCouchDbName, "positions")
+    viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncCouchUser, "audiobook")
+    viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncCouchPassword, "secret")
+    connectionTester.syncResult = ConnectionTestResult.Success(200)
+
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) {
+      viewModel.viewState()
+    }.test {
+      awaitItem()
+      viewModel.testSyncConnection()
+      var state = awaitItem()
+      while (state.syncServer.syncTest.result == null) {
+        state = awaitItem()
+      }
+      assertEquals(
+        expected = ConnectionTestResult.Success(200),
+        actual = state.syncServer.syncTest.result,
+      )
+      assertEquals(expected = false, actual = state.syncServer.syncTest.testing)
+    }
+    assertEquals(
+      expected = listOf("https://couch.example.invalid", "positions", "audiobook", "secret"),
+      actual = connectionTester.lastSyncArgs,
+    )
+  }
+
+  @Test
+  fun `test api connection shows the raw failure`() = scope.runTest {
+    viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncApiBaseUrl, "https://api.example.invalid")
+    viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncApiKey, "key")
+    connectionTester.apiResult = ConnectionTestResult.Failure("HTTP 401 Unauthorized: bad key")
+
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) {
+      viewModel.viewState()
+    }.test {
+      awaitItem()
+      viewModel.testApiConnection()
+      var state = awaitItem()
+      while (state.syncServer.apiTest.result == null) {
+        state = awaitItem()
+      }
+      assertEquals(
+        expected = ConnectionTestResult.Failure("HTTP 401 Unauthorized: bad key"),
+        actual = state.syncServer.apiTest.result,
+      )
+    }
+    assertEquals(
+      expected = listOf("https://api.example.invalid", "key"),
+      actual = connectionTester.lastApiArgs,
+    )
+  }
+
+  @Test
+  fun `editing a value clears that section test result`() = scope.runTest {
+    connectionTester.syncResult = ConnectionTestResult.Success(200)
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) {
+      viewModel.viewState()
+    }.test {
+      awaitItem()
+      viewModel.testSyncConnection()
+      var state = awaitItem()
+      while (state.syncServer.syncTest.result == null) {
+        state = awaitItem()
+      }
+      assertEquals(
+        expected = ConnectionTestResult.Success(200),
+        actual = state.syncServer.syncTest.result,
+      )
+      viewModel.setSyncServerValue(SettingsViewState.Dialog.SyncCouchPassword, "new-secret")
+      assertEquals(
+        expected = null,
+        actual = awaitItem().syncServer.syncTest.result,
+      )
+    }
+  }
+
+  @Test
   fun `unconfigured settings keep both server features off`() {
     val empty = FakeSyncSettings()
     assertEquals(expected = false, actual = empty.syncConfigured())
@@ -355,5 +438,31 @@ private class FakeSyncSettings : SyncSettings {
 
   override fun setDiagnosticsEnabled(enabled: Boolean) {
     _diagnosticsEnabled.value = enabled
+  }
+}
+
+private class FakeConnectionTester : ConnectionTester {
+
+  var syncResult: ConnectionTestResult = ConnectionTestResult.Success(200)
+  var apiResult: ConnectionTestResult = ConnectionTestResult.Success(200)
+  var lastSyncArgs: List<String>? = null
+  var lastApiArgs: List<String>? = null
+
+  override suspend fun testSync(
+    couchUrl: String,
+    couchDbName: String,
+    couchUser: String,
+    couchPassword: String,
+  ): ConnectionTestResult {
+    lastSyncArgs = listOf(couchUrl, couchDbName, couchUser, couchPassword)
+    return syncResult
+  }
+
+  override suspend fun testOnDeck(
+    apiBaseUrl: String,
+    apiKey: String,
+  ): ConnectionTestResult {
+    lastApiArgs = listOf(apiBaseUrl, apiKey)
+    return apiResult
   }
 }

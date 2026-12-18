@@ -2,6 +2,7 @@ package voice.features.settings
 
 import voice.core.data.ThemeColorScheme
 import voice.core.data.ThemeMode
+import voice.core.sync.ConnectionTestResult
 import voice.core.sync.SyncEvent
 import java.time.LocalTime
 
@@ -89,5 +90,13 @@ data class SettingsViewState(
     val apiBaseUrl: String = "",
     val apiKey: String = "",
     val diagnosticsEnabled: Boolean = false,
+    val syncTest: ConnectionTestViewState = ConnectionTestViewState(),
+    val apiTest: ConnectionTestViewState = ConnectionTestViewState(),
+  )
+
+  /** One section's test-connection button state. */
+  data class ConnectionTestViewState(
+    val testing: Boolean = false,
+    val result: ConnectionTestResult? = null,
   )
 }

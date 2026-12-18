@@ -38,6 +38,8 @@ interface SettingsListener {
   fun onSyncServerRowClick(dialog: SettingsViewState.Dialog)
   fun setSyncServerValue(dialog: SettingsViewState.Dialog, value: String)
   fun toggleDiagnostics(checked: Boolean)
+  fun testSyncConnection()
+  fun testApiConnection()
 
   companion object {
     fun noop() = object : SettingsListener {
@@ -72,6 +74,8 @@ interface SettingsListener {
       override fun onSyncServerRowClick(dialog: SettingsViewState.Dialog) {}
       override fun setSyncServerValue(dialog: SettingsViewState.Dialog, value: String) {}
       override fun toggleDiagnostics(checked: Boolean) {}
+      override fun testSyncConnection() {}
+      override fun testApiConnection() {}
     }
   }
 }

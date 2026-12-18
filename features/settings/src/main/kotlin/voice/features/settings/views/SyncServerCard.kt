@@ -1,7 +1,12 @@
 package voice.features.settings.views
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -14,11 +19,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import voice.core.sync.ConnectionTestResult
 import voice.core.ui.icons.VoiceIcons
 import voice.features.settings.SettingsListener
 import voice.features.settings.SettingsViewState
@@ -78,6 +86,11 @@ fun SyncServerCard(
     listener = listener,
     secret = true,
   )
+  TestConnectionRow(
+    label = stringResource(StringsR.string.settings_sync_server_test_sync),
+    state = state.syncTest,
+    onClick = listener::testSyncConnection,
+  )
   SyncServerRow(
     label = stringResource(StringsR.string.settings_sync_server_api_url),
     value = state.apiBaseUrl,
@@ -91,6 +104,11 @@ fun SyncServerCard(
     listener = listener,
     secret = true,
   )
+  TestConnectionRow(
+    label = stringResource(StringsR.string.settings_sync_server_test_api),
+    state = state.apiTest,
+    onClick = listener::testApiConnection,
+  )
   ListItem(
     modifier = Modifier.clickable { listener.toggleDiagnostics(!state.diagnosticsEnabled) },
     headlineContent = {
@@ -103,6 +121,64 @@ fun SyncServerCard(
       Switch(
         checked = state.diagnosticsEnabled,
         onCheckedChange = { listener.toggleDiagnostics(it) },
+      )
+    },
+  )
+}
+
+/**
+ * One section's test-connection button, matching the pattern in the
+ * other apps: the button reads "Testing…" while the probe runs, then
+ * the raw result sits next to it, "OK (HTTP 200)" on success or the
+ * unedited error text on failure. The note states what is tested:
+ * the values shown in the rows above (each edit dialog saves on
+ * confirm, so there is no separate unsaved state to test).
+ */
+@Composable
+private fun TestConnectionRow(
+  label: String,
+  state: SettingsViewState.ConnectionTestViewState,
+  onClick: () -> Unit,
+) {
+  ListItem(
+    headlineContent = {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Button(
+          onClick = onClick,
+          enabled = !state.testing,
+        ) {
+          Text(
+            if (state.testing) {
+              stringResource(StringsR.string.settings_sync_server_testing)
+            } else {
+              label
+            },
+          )
+        }
+        state.result?.let { result ->
+          Spacer(Modifier.width(12.dp))
+          Text(
+            when (result) {
+              is ConnectionTestResult.Success -> "OK (HTTP ${result.code})"
+              is ConnectionTestResult.Failure -> result.message
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = when (result) {
+              is ConnectionTestResult.Success -> MaterialTheme.colorScheme.primary
+              is ConnectionTestResult.Failure -> MaterialTheme.colorScheme.error
+            },
+            modifier = Modifier.weight(1f),
+          )
+        }
+      }
+    },
+    supportingContent = {
+      Text(
+        stringResource(StringsR.string.settings_sync_server_test_note),
+        style = MaterialTheme.typography.bodySmall,
       )
     },
   )

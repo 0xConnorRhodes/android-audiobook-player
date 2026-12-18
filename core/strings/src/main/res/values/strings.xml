@@ -370,6 +370,14 @@
     <string name="settings.sync.server.api_url">On-deck API URL</string>
     <!-- Row for the on-deck API key. -->
     <string name="settings.sync.server.api_key">On-deck API key</string>
+    <!-- Button that probes the sync database with the values shown above it. -->
+    <string name="settings.sync.server.test_sync">Test sync connection</string>
+    <!-- Button that probes the on-deck API with the values shown above it. -->
+    <string name="settings.sync.server.test_api">Test on-deck connection</string>
+    <!-- Button label while a connection test is running. -->
+    <string name="settings.sync.server.testing">Testing…</string>
+    <!-- Note under each test button: the probe uses the values shown in the rows above. -->
+    <string name="settings.sync.server.test_note">Tests the values shown above.</string>
     <!-- Dialog title for editing a text value. -->
     <string name="settings.sync.server.edit_title">Edit value</string>
     <!-- Toggle row for local diagnostics recording. -->
