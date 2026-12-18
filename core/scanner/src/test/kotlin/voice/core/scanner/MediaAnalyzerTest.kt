@@ -161,13 +161,7 @@ internal class MediaAnalyzerTest {
     assertEquals(expected = "Auphonic Chapter Marks Demo", actual = metadata.title)
     assertEquals(expected = "Auphonic", actual = metadata.artist)
     assertEquals(expected = "Auphonic Examples", actual = metadata.album)
-    assertEquals(
-      expected = auphonicChapters.filter {
-        // for some reason only this one is missing in the test files
-        it.name != "Creating a new production"
-      },
-      actual = metadata.chapters,
-    )
+    assertEquals(expected = auphonicChapters, actual = metadata.chapters)
   }
 
   @Test

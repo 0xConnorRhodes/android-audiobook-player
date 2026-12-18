@@ -29,3 +29,12 @@ dependencies {
   testImplementation(libs.coroutines.test)
   testImplementation(libs.robolectric)
 }
+
+// Media test fixtures are a never-tracked class; they are synthesized
+// locally by scripts/bin/generate-test-fixtures.py (ffmpeg) if missing.
+val generateTestFixtures = tasks.register<Exec>("generateTestFixtures") {
+  workingDir = rootProject.projectDir
+  commandLine("python3", "scripts/bin/generate-test-fixtures.py")
+}
+tasks.matching { it.name.startsWith("process") && it.name.contains("UnitTest") }
+  .configureEach { dependsOn(generateTestFixtures) }

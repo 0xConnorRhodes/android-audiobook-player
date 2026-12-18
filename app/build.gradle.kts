@@ -280,3 +280,12 @@ dependencies {
   androidTestImplementation(libs.coroutines.test)
   androidTestUtil(libs.androidX.test.orchestrator)
 }
+
+// Media test fixtures are a never-tracked class; they are synthesized
+// locally by scripts/bin/generate-test-fixtures.py (ffmpeg) if missing.
+val generateTestFixtures = tasks.register<Exec>("generateTestFixtures") {
+  workingDir = rootProject.projectDir
+  commandLine("python3", "scripts/bin/generate-test-fixtures.py")
+}
+tasks.matching { it.name.contains("AndroidTest") && it.name.contains("Assets") }
+  .configureEach { dependsOn(generateTestFixtures) }
