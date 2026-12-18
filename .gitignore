@@ -36,3 +36,15 @@ testResults
 /play_service_account.json
 # Learnings about this app live in the estate home repo, never here.
 /learnings/
+
+# Media files are a never-tracked class (estate gate rule).
+*.mp4
+*.m4a
+*.mp3
+*.mov
+*.mkv
+*.webm
+*.wav
+*.avi
+*.flac
+*.ogg
