@@ -22,6 +22,17 @@ internal data class PlaybackItem(
   val bookId: BookId,
   val chapter: Chapter,
 ) {
+  /**
+   * Index in the actual player playlist. The playlist leads with the Wear
+   * before-sentinel (see MediaItemProvider.playbackItems), so playlist
+   * space is chapter space + 1. Every seek into the player / controller
+   * must use this, never [index]: using [index] lands one file early
+   * (file 0 only appeared to work because WearSessionPlayer clamps the
+   * sentinel index 0 to the first chapter).
+   */
+  val playlistIndex: Int
+    get() = index + 1
+
   val mediaId: MediaId.Chapter
     get() = MediaId.Chapter(bookId = bookId, chapterId = chapter.id)
 }

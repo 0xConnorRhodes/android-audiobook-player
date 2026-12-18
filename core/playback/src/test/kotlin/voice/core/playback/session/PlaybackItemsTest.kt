@@ -94,6 +94,19 @@ class PlaybackItemsTest {
     assertEquals(expected = 8_000, actual = playbackItem?.positionInMediaItem(8_000))
   }
 
+  @Test
+  fun `playlist index is chapter index plus the before sentinel`() {
+    // Regression: PlayerController.setPosition sought with the raw chapter
+    // index, so a target in the second file landed in the first file at the
+    // same offset (the first file only worked because the session player
+    // clamps sentinel index 0 to the first chapter).
+    val first = chapter(duration = 20_000, MarkData(startMs = 0, name = "One"))
+    val second = chapter(duration = 20_000, MarkData(startMs = 0, name = "Two"))
+    val book = book(listOf(first, second))
+    assertEquals(expected = 1, actual = book.playbackItemForPosition(first.id, 0)?.playlistIndex)
+    assertEquals(expected = 2, actual = book.playbackItemForPosition(second.id, 0)?.playlistIndex)
+  }
+
   private fun chapter(
     @Suppress("SameParameterValue") duration: Long,
     vararg marks: MarkData,

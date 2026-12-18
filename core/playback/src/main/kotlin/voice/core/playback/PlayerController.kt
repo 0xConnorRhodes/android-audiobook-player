@@ -106,7 +106,7 @@ class PlayerController(
       positionInChapterMs = time,
     )
     if (playbackItem != null) {
-      controller.seekTo(playbackItem.index, playbackItem.positionInMediaItem(time))
+      controller.seekTo(playbackItem.playlistIndex, playbackItem.positionInMediaItem(time))
     }
   }
 

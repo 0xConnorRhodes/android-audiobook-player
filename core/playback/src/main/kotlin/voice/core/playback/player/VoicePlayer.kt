@@ -585,8 +585,7 @@ class VoicePlayer(
           val mediaItems = mediaItemProvider.playbackItems(book)
           player.setMediaItems(
             mediaItems,
-            // + 1: playbackItems leads with the Wear before-sentinel.
-            currentPlaybackItem.index + 1,
+            currentPlaybackItem.playlistIndex,
             currentPlaybackItem.positionInMediaItem(content.positionInChapter),
           )
           scope.launch { promptRemoteIfAhead(book) }
@@ -700,8 +699,7 @@ class VoicePlayer(
       ) ?: return@launch
       if (player.currentMediaItem != null) {
         player.seekTo(
-          // + 1: the inner playlist leads with the Wear before-sentinel.
-          playbackItem.index + 1,
+          playbackItem.playlistIndex,
           playbackItem.positionInMediaItem(prompt.positionMs),
         )
         Logger.d("Remote position accepted: seeked to ${prompt.positionMs}ms in ${prompt.chapterId}")
