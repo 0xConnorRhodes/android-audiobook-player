@@ -354,33 +354,41 @@ class SettingsViewModel(
     val results = mutableListOf<voice.core.sync.ImportSectionResult>()
     val sections = applied.mapNotNull { voice.core.sync.SettingsImport.FIELD_SECTIONS[it] }.toSet()
     if ("Playback sync" in sections) {
+      val detail = if (!syncSettings.syncConfigured()) {
+        "Failed: sync server URL, database name, username, and password are all needed."
+      } else {
+        when (val r = connectionTester.testSync(
+          syncSettings.couchUrl.value,
+          syncSettings.couchDbName.value,
+          syncSettings.couchUser.value,
+          syncSettings.couchPassword.value,
+        )) {
+          is voice.core.sync.ConnectionTestResult.Success -> "OK (HTTP ${r.code})"
+          is voice.core.sync.ConnectionTestResult.Failure -> r.message
+        }
+      }
       results += voice.core.sync.ImportSectionResult(
         "Playback sync",
-        syncSettings.syncConfigured(),
-        if (syncSettings.syncConfigured()) {
-          voice.core.sync.ConnectionTest.couch(
-            syncSettings.couchUrl.value,
-            syncSettings.couchDbName.value,
-            syncSettings.couchUser.value,
-            syncSettings.couchPassword.value,
-          )
-        } else {
-          "Failed: sync server URL, database name, username, and password are all needed."
-        },
+        detail.startsWith("OK"),
+        detail,
       )
     }
     if ("On-deck catalog" in sections) {
+      val detail = if (!syncSettings.apiConfigured()) {
+        "Failed: on-deck API URL and key are both needed."
+      } else {
+        when (val r = connectionTester.testOnDeck(
+          syncSettings.apiBaseUrl.value,
+          syncSettings.apiKey.value,
+        )) {
+          is voice.core.sync.ConnectionTestResult.Success -> "OK (HTTP ${r.code})"
+          is voice.core.sync.ConnectionTestResult.Failure -> r.message
+        }
+      }
       results += voice.core.sync.ImportSectionResult(
         "On-deck catalog",
-        syncSettings.apiConfigured(),
-        if (syncSettings.apiConfigured()) {
-          voice.core.sync.ConnectionTest.onDeck(
-            syncSettings.apiBaseUrl.value,
-            syncSettings.apiKey.value,
-          )
-        } else {
-          "Failed: on-deck API URL and key are both needed."
-        },
+        detail.startsWith("OK"),
+        detail,
       )
     }
     return results

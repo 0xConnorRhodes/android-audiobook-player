@@ -25,4 +25,6 @@ dependencies {
   implementation(libs.datastore)
 
   testImplementation(libs.bundles.testing.jvm)
+  // Real org.json for JVM tests: the android.jar stub throws on optString.
+  testImplementation("org.json:json:20240303")
 }

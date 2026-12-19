@@ -54,6 +54,8 @@ private fun Settings(
   viewState: SettingsViewState,
   listener: SettingsListener,
   snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+  pendingImportUri: android.net.Uri? = null,
+  onImportConsumed: () -> Unit = {},
 ) {
   val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
   Scaffold(
@@ -186,7 +188,23 @@ private fun Settings(
       }
 
       item {
+        ImportServerSettingsRow(
+          pendingImportUri = pendingImportUri,
+          onImportConsumed = onImportConsumed,
+          listener = listener,
+        )
+      }
+
+      item {
         SyncServerCard(viewState.syncServer, listener)
+      }
+
+      item {
+        ImportServerSettingsRow(
+          pendingImportUri = pendingImportUri,
+          onImportConsumed = onImportConsumed,
+          listener = listener,
+        )
       }
 
       item {
@@ -281,7 +299,14 @@ fun Settings() {
       }
     }
   }
-  Settings(viewState, viewModel, snackbarHostState)
+  val pendingImport = voice.core.sync.SettingsImportState.pendingUri
+  Settings(
+    viewState,
+    viewModel,
+    snackbarHostState,
+    pendingImportUri = pendingImport,
+    onImportConsumed = { voice.core.sync.SettingsImportState.pendingUri = null },
+  )
 }
 
 @Composable

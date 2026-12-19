@@ -23,16 +23,16 @@ import org.json.JSONObject
  * nonsense into the server settings.
  */
 public data class ImportBundle(
-  val appId: String,
-  val formatVersion: Int,
-  val fields: Map<String, String>,
+  public val appId: String,
+  public val formatVersion: Int,
+  public val fields: Map<String, String>,
 )
 
 /** The file exists but is not a readable settings bundle. */
 public class InvalidBundleException(message: String) : Exception(message)
 
 /** The bundle parses but belongs to a different app. */
-public class WrongAppException(val bundleAppId: String) : Exception(
+public class WrongAppException(public val bundleAppId: String) : Exception(
   "This settings file is for $bundleAppId, not for this app."
 )
 
@@ -116,7 +116,15 @@ public object SettingsImport {
 /** One post-import probe outcome, shown verbatim: the same plain text
  *  a Test connection button would produce. */
 public data class ImportSectionResult(
-  val section: String,
-  val ok: Boolean,
-  val detail: String,
+  public val section: String,
+  public val ok: Boolean,
+  public val detail: String,
 )
+
+/** App-scoped hand-off for a settings bundle opened from outside
+ *  (the synced settings folder): the activity captures the VIEW
+ *  intent here, navigation lands on Settings, and the import row
+ *  takes the file with one approval tap, then this clears. */
+public object SettingsImportState {
+  public var pendingUri: android.net.Uri? = null
+}

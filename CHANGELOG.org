@@ -1,3 +1,24 @@
+* Settings import for the sync server and on-deck catalog
+
+First setup no longer means typing the server details by hand. The
+Sync & services card gains an Import settings row: pick a settings
+bundle file from the synced folder (or open one straight from the
+folder browser, which routes into the app as a VIEW intent and lands
+on Settings), see which sections it fills and which fields this app
+does not use, tap Import, and every value lands through the same
+store the card's dialogs write - the sync password and the on-deck
+API key Keystore-encrypted exactly as if typed. Both sections are
+then probed with the values as stored - the same probes the new Test
+connection buttons make - and the raw outcomes shown verbatim.
+
+Values are never displayed anywhere in the flow: the summary names
+fields, the results name sections. A bundle addressed to another app
+is refused by name before any approval is offered, a malformed file
+shows the raw parse error, and unknown fields are reported as unused
+rather than silently dropped. The bundle format is generic across
+apps: JSON with the app id, a format version, and simple scalar
+fields keyed by stable names.
+
 * Test connection buttons for the sync database and on-deck API settings (v94)
 
 Settings > Sync & services now has a test button under each section: "Test sync connection" under the sync database rows and "Test on-deck connection" under the on-deck API rows. Each probe uses the values shown in the rows above it (every edit dialog saves on confirm, so the rows are exactly what gets tested, and editing a value clears that section result). Both probes are harmless authenticated reads: the sync probe GETs the CouchDB database itself with the entered username and password, the on-deck probe GETs the catalog list with the entered API key. Neither writes anything. The result sits next to the button: "OK (HTTP 200)" on success, or the raw failure text unedited, the HTTP status line plus response body, or the exception text for an unreachable server.
