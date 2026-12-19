@@ -342,6 +342,50 @@ class SettingsViewModel(
     dismissDialog()
   }
 
+  override suspend fun importServerSettings(
+    fields: Map<String, String>,
+  ): List<voice.core.sync.ImportSectionResult> {
+    val parsed = voice.core.sync.ImportBundle(
+      appId = voice.core.sync.SettingsImport.APP_ID,
+      formatVersion = voice.core.sync.SettingsImport.FORMAT_VERSION,
+      fields = fields,
+    )
+    val applied = voice.core.sync.SettingsImport.apply(parsed, syncSettings)
+    val results = mutableListOf<voice.core.sync.ImportSectionResult>()
+    val sections = applied.mapNotNull { voice.core.sync.SettingsImport.FIELD_SECTIONS[it] }.toSet()
+    if ("Playback sync" in sections) {
+      results += voice.core.sync.ImportSectionResult(
+        "Playback sync",
+        syncSettings.syncConfigured(),
+        if (syncSettings.syncConfigured()) {
+          voice.core.sync.ConnectionTest.couch(
+            syncSettings.couchUrl.value,
+            syncSettings.couchDbName.value,
+            syncSettings.couchUser.value,
+            syncSettings.couchPassword.value,
+          )
+        } else {
+          "Failed: sync server URL, database name, username, and password are all needed."
+        },
+      )
+    }
+    if ("On-deck catalog" in sections) {
+      results += voice.core.sync.ImportSectionResult(
+        "On-deck catalog",
+        syncSettings.apiConfigured(),
+        if (syncSettings.apiConfigured()) {
+          voice.core.sync.ConnectionTest.onDeck(
+            syncSettings.apiBaseUrl.value,
+            syncSettings.apiKey.value,
+          )
+        } else {
+          "Failed: on-deck API URL and key are both needed."
+        },
+      )
+    }
+    return results
+  }
+
   override fun toggleDiagnostics(checked: Boolean) {
     syncSettings.setDiagnosticsEnabled(checked)
   }

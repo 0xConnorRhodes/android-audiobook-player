@@ -40,6 +40,7 @@ interface SettingsListener {
   fun toggleDiagnostics(checked: Boolean)
   fun testSyncConnection()
   fun testApiConnection()
+  suspend fun importServerSettings(fields: Map<String, String>): List<voice.core.sync.ImportSectionResult> = emptyList()
 
   companion object {
     fun noop() = object : SettingsListener {
@@ -76,6 +77,7 @@ interface SettingsListener {
       override fun toggleDiagnostics(checked: Boolean) {}
       override fun testSyncConnection() {}
       override fun testApiConnection() {}
+      override suspend fun importServerSettings(fields: Map<String, String>) = emptyList<voice.core.sync.ImportSectionResult>()
     }
   }
 }
