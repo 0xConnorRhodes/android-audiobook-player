@@ -1,5 +1,5 @@
 
-* The settings bundle also imports over adb shell (silent, grant-gated) (v95)
+* The settings bundle also imports over adb shell (silent, grant-gated) (v96)
 
 <2026-12-20 Sat>
 
