@@ -1,5 +1,6 @@
 package voice.app.adb
 
+import android.content.Context
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
@@ -52,7 +53,7 @@ public class AdbImportProvider : ContentProvider() {
     }
     val blobText = extras?.getString("blob")
       ?: arg?.takeIf { it.isNotBlank() }
-    val context = requireContext()
+    val context = getContext()!!
 
     return when (
       val gate = AdbImport.gate(
