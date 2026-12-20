@@ -351,47 +351,11 @@ class SettingsViewModel(
       fields = fields,
     )
     val applied = voice.core.sync.SettingsImport.apply(parsed, syncSettings)
-    val results = mutableListOf<voice.core.sync.ImportSectionResult>()
-    val sections = applied.mapNotNull { voice.core.sync.SettingsImport.FIELD_SECTIONS[it] }.toSet()
-    if ("Playback sync" in sections) {
-      val detail = if (!syncSettings.syncConfigured()) {
-        "Failed: sync server URL, database name, username, and password are all needed."
-      } else {
-        when (val r = connectionTester.testSync(
-          syncSettings.couchUrl.value,
-          syncSettings.couchDbName.value,
-          syncSettings.couchUser.value,
-          syncSettings.couchPassword.value,
-        )) {
-          is voice.core.sync.ConnectionTestResult.Success -> "OK (HTTP ${r.code})"
-          is voice.core.sync.ConnectionTestResult.Failure -> r.message
-        }
-      }
-      results += voice.core.sync.ImportSectionResult(
-        "Playback sync",
-        detail.startsWith("OK"),
-        detail,
-      )
-    }
-    if ("On-deck catalog" in sections) {
-      val detail = if (!syncSettings.apiConfigured()) {
-        "Failed: on-deck API URL and key are both needed."
-      } else {
-        when (val r = connectionTester.testOnDeck(
-          syncSettings.apiBaseUrl.value,
-          syncSettings.apiKey.value,
-        )) {
-          is voice.core.sync.ConnectionTestResult.Success -> "OK (HTTP ${r.code})"
-          is voice.core.sync.ConnectionTestResult.Failure -> r.message
-        }
-      }
-      results += voice.core.sync.ImportSectionResult(
-        "On-deck catalog",
-        detail.startsWith("OK"),
-        detail,
-      )
-    }
-    return results
+    return voice.core.sync.AdbImport.probeSections(
+      syncSettings,
+      connectionTester,
+      applied,
+    )
   }
 
   override fun toggleDiagnostics(checked: Boolean) {

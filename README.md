@@ -58,6 +58,44 @@ it, so a checkout can never silently build against placeholder values.
 ./gradlew :app:testFreeDebugUnitTest
 ```
 
+## Settings import over ADB
+
+The same settings bundle the sync & services card takes can be
+applied over adb, so a script or agent can bootstrap a fresh install
+without touching the screen. Two surfaces, both explicit component
+only (no intent filters):
+
+```sh
+# silent path (needs the one-time grant; result bundle + logcat):
+adb shell content call --uri content://de.ph1b.audiobook.adbimport \
+    --method import --arg "$(cat settings-blob.json)"
+
+# or the approval screen (field names only, one Import tap):
+adb shell am start -n de.ph1b.audiobook/voice.app.adb.AdbImportActivity \
+    --es content "$(cat settings-blob.json)"
+
+adb logcat -d -s AdbSettingsImport
+```
+
+Only the adb shell (or root) can reach the silent path — a provider
+call carries the sender's Binder uid and every other app is refused
+outright — and it additionally needs the one-time grant ("Allow
+future ADB imports without asking", Allow/Revoke in the import
+section), flipped in person once. Without the grant the provider
+refuses with `reason=needs_grant`, and the screen always shows the
+field-names-only summary and the same one approval tap as the in-app
+import. Values never reach the screen or the log; the content call
+returns `result=applied|rejected`, `reason=…`, `fields=…` (sorted),
+and `test.<section>=ok|fail`.
+
+Threat model, plainly: ADB access on an unlocked, authorized device
+is already game over for anything on it, so the gate is not against
+adb itself — it is against every other app on the device (which can
+never reach this surface) and against a rogue adb host applying
+settings silently (which needs the grant, granted on the screen, in
+person). Rotate a token, revoke the grant, and a stale host is back
+to needing the tap.
+
 ## Server features
 
 Nothing in the build talks to a server. The sync and on-deck features

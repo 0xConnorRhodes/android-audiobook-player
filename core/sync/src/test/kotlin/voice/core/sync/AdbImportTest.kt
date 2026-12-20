@@ -23,11 +23,11 @@ class AdbImportTest {
     """.trimIndent()
 
   private val validFields =
-    "\"CouchDB URL\": \"https://db.example.com\"," +
-      "\"CouchDB database\": \"audiobooks\"," +
-      "\"CouchDB username\": \"u\"," +
-      "\"CouchDB password\": \"pw\"," +
-      "\"On-deck API base URL\": \"https://api.example.com\"," +
+    "\"Sync server URL\": \"https://db.example.com\"," +
+      "\"Sync database name\": \"audiobooks\"," +
+      "\"Sync username\": \"u\"," +
+      "\"Sync password\": \"pw\"," +
+      "\"On-deck API URL\": \"https://api.example.com\"," +
       "\"On-deck API key\": \"key\""
 
   /** Records every setter the import makes; probes read the same. */
@@ -107,8 +107,8 @@ class AdbImportTest {
     val parsed = SettingsImport.parse(bundle(validFields))
     assertEquals(SettingsImport.APP_ID, parsed.appId)
     assertEquals(1, parsed.formatVersion)
-    assertEquals("https://db.example.com", parsed.fields["CouchDB URL"])
-    assertEquals("pw", parsed.fields["CouchDB password"])
+    assertEquals("https://db.example.com", parsed.fields["Sync server URL"])
+    assertEquals("pw", parsed.fields["Sync password"])
   }
 
   @Test
@@ -152,8 +152,8 @@ class AdbImportTest {
     val applied = SettingsImport.apply(parsed, settings)
     assertEquals(
       setOf(
-        "CouchDB URL", "CouchDB database", "CouchDB username",
-        "CouchDB password", "On-deck API base URL", "On-deck API key",
+        "Sync server URL", "Sync database name", "Sync username",
+        "Sync password", "On-deck API URL", "On-deck API key",
       ),
       applied.toSet(),
     )
@@ -190,8 +190,8 @@ class AdbImportTest {
     val (applied, tests) = AdbImport.applyAndProbe(settings, FakeTester(), (gate as AdbImport.Gate.Ready).bundle)
     assertEquals(
       setOf(
-        "CouchDB URL", "CouchDB database", "CouchDB username",
-        "CouchDB password", "On-deck API base URL", "On-deck API key",
+        "Sync server URL", "Sync database name", "Sync username",
+        "Sync password", "On-deck API URL", "On-deck API key",
       ),
       applied.toSet(),
     )

@@ -151,7 +151,10 @@ public object AdbImport {
   }
 
   /** Applies and probes. probe=false skips the connection probes
-   *  (unit tests: no network); the ADB surfaces always probe. */
+   *  (unit tests: no network); the ADB surfaces always probe. The
+   *  probes are the exact calls the import row makes after its
+   *  approval tap — one implementation, shared by the in-app import
+   *  and both ADB surfaces so they can never drift. */
   public suspend fun applyAndProbe(
     syncSettings: SyncSettings,
     connectionTester: ConnectionTester,
@@ -159,43 +162,58 @@ public object AdbImport {
     probe: Boolean = true,
   ): Pair<List<String>, List<ImportSectionResult>> {
     val applied = SettingsImport.apply(bundle, syncSettings)
-    val tests = if (probe) {
-      val results = mutableListOf<ImportSectionResult>()
-      val sections = applied.mapNotNull { SettingsImport.FIELD_SECTIONS[it] }.toSet()
-      if ("Playback sync" in sections) {
-        val detail = connectionTester.testSync(
-          couchUrl = syncSettings.couchUrl.value,
-          couchDbName = syncSettings.couchDbName.value,
-          couchUser = syncSettings.couchUser.value,
-          couchPassword = syncSettings.couchPassword.value,
-        )
-        results += ImportSectionResult(
-          "Playback sync",
-          detail is ConnectionTestResult.Success,
-          when (detail) {
-            is ConnectionTestResult.Success -> "OK (HTTP ${detail.code})"
-            is ConnectionTestResult.Failure -> detail.message
-          },
-        )
-      }
-      if ("On-deck API" in sections) {
-        val detail = connectionTester.testOnDeck(
-          apiBaseUrl = syncSettings.apiBaseUrl.value,
-          apiKey = syncSettings.apiKey.value,
-        )
-        results += ImportSectionResult(
-          "On-deck API",
-          detail is ConnectionTestResult.Success,
-          when (detail) {
-            is ConnectionTestResult.Success -> "OK (HTTP ${detail.code})"
-            is ConnectionTestResult.Failure -> detail.message
-          },
-        )
-      }
-      results
-    } else {
-      emptyList()
-    }
+    val tests = if (probe) probeSections(syncSettings, connectionTester, applied) else emptyList()
     return applied to tests
+  }
+
+  /** The per-section probes for the applied fields: the section's
+   *  own Test connection call, with the raw outcome. Sections the
+   *  import did not fill are not probed. */
+  public suspend fun probeSections(
+    syncSettings: SyncSettings,
+    connectionTester: ConnectionTester,
+    applied: List<String>,
+  ): List<ImportSectionResult> {
+    val results = mutableListOf<ImportSectionResult>()
+    val sections = applied.mapNotNull { SettingsImport.FIELD_SECTIONS[it] }.toSet()
+    if ("Playback sync" in sections) {
+      val detail = if (!syncSettings.syncConfigured()) {
+        "Failed: sync server URL, database name, username, and password are all needed."
+      } else {
+        when (val r = connectionTester.testSync(
+          syncSettings.couchUrl.value,
+          syncSettings.couchDbName.value,
+          syncSettings.couchUser.value,
+          syncSettings.couchPassword.value,
+        )) {
+          is ConnectionTestResult.Success -> "OK (HTTP ${r.code})"
+          is ConnectionTestResult.Failure -> r.message
+        }
+      }
+      results += ImportSectionResult(
+        "Playback sync",
+        detail.startsWith("OK"),
+        detail,
+      )
+    }
+    if ("On-deck catalog" in sections) {
+      val detail = if (!syncSettings.apiConfigured()) {
+        "Failed: on-deck API URL and key are both needed."
+      } else {
+        when (val r = connectionTester.testOnDeck(
+          syncSettings.apiBaseUrl.value,
+          syncSettings.apiKey.value,
+        )) {
+          is ConnectionTestResult.Success -> "OK (HTTP ${r.code})"
+          is ConnectionTestResult.Failure -> r.message
+        }
+      }
+      results += ImportSectionResult(
+        "On-deck catalog",
+        detail.startsWith("OK"),
+        detail,
+      )
+    }
+    return results
   }
 }

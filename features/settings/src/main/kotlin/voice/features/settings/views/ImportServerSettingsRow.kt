@@ -49,7 +49,7 @@ fun ImportServerSettingsRow(
   var bundleText by remember { mutableStateOf<String?>(null) }
   var error by remember { mutableStateOf<String?>(null) }
   var results by remember { mutableStateOf<List<voice.core.sync.ImportSectionResult>?>(null) }
-  var applied by remember { mutableStateOf<List<String>?>(null) }
+  var applied by remember { mutableStateOf<List<voice.core.sync.ImportSectionResult>?>(null) }
 
   fun loadBundle(uri: Uri) {
     scope.launch {
@@ -146,20 +146,28 @@ fun ImportServerSettingsRow(
     }
   }
 
-  applied?.let { names ->
-    if (names.isEmpty()) {
-      Text(
-        "Imported. No fields this app uses.",
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.padding(start = 16.dp),
-      )
-    } else {
-      Text(
-        "Imported: " + names.joinToString(", "),
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.padding(start = 16.dp),
-      )
+  applied?.let { probes ->
+    Column {
+      probes.forEach { line ->
+        Text(
+          "${line.section}: ${line.detail}",
+          style = MaterialTheme.typography.bodySmall,
+          fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+          color = if (line.ok) MaterialTheme.colorScheme.primary
+          else MaterialTheme.colorScheme.error,
+          modifier = Modifier.padding(start = 16.dp),
+        )
+      }
     }
+    Spacer(Modifier.height(8.dp))
+    Text(
+      "Choose another settings file",
+      color = MaterialTheme.colorScheme.primary,
+      fontWeight = FontWeight.Medium,
+      modifier = Modifier
+        .clickable { picker.launch(IMPORT_MIME_TYPES) }
+        .padding(vertical = 8.dp, horizontal = 16.dp),
+    )
   }
 
   error?.let { message ->

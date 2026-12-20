@@ -24,6 +24,10 @@ open class App : Application() {
     appInitializers.forEach {
       it.onAppStart(this)
     }
+
+    // The ADB import provider binds during app start: its calls can
+    // outrun onCreate, so it waits on this.
+    voice.app.adb.AdbInitLatch.countDown()
   }
 
   open fun createGraph(): AppGraph {
