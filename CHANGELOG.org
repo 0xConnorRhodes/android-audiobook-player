@@ -13,14 +13,15 @@ grant armed it applies through the same Keystore-encrypted store,
 probes the filled sections with the exact ConnectionTester calls the
 Test connection buttons use, and reports result=applied|rejected plus
 per-section test outcomes back over the shell command (and to logcat
-tag AdbSettingsImport) — no screen, no tap. The activity (am start
---es content '<json>') is the screen twin: an activity cannot verify
-who started it, so it never applies silently — field-names-only
-summary, the one approval tap (plus "Allow future ADB imports without
-asking" arming the grant), raw results on screen. Without the grant
+tag AdbSettingsImport), with no screen and no tap. The activity (am
+start --es content '<json>') is the screen twin: an activity cannot
+verify who started it, so it never applies silently. It shows a
+field-names-only summary, takes the one approval tap (plus "Allow
+future ADB imports without asking" arming the grant), and shows raw
+results on screen. Without the grant
 the provider refuses (reason=needs_grant); a wrong-app bundle is
 refused by name; a malformed one's raw error shows on screen only
-(it can quote the file — the logcat line carries the reason, never
+(it can quote the file; the logcat line carries the reason, never
 blob contents); values never reach screen or log. The grant lives in
 its own prefs file with Allow/Revoke in the import section. The
 import's apply+probe now lives in one place
