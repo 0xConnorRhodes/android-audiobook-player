@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # audiobook_player: BOTH Wear skip arrows enabled + working, asserted ON
-# the physical Pixel Watch 2 (not on a phone-side proxy).
+# the physical watch (not on a phone-side proxy).
 #
 # Regression guarded: the Wear skip-forward defect fixed in v78. The
 # phone's session carried fabricated sentinel windows from a hand-built
@@ -65,7 +65,7 @@ find_watch() {
 }
 
 WATCH=$(find_watch) || {
-  echo "e2e: FAIL — Pixel Watch 2 (serial $WATCH_SERIAL_NO) not reachable over ADB from this host. It must be on the LAN with wireless debugging on (see learnings/pixel-watch-wifi-adb-install.md)." >&2
+  echo "e2e: FAIL — the paired watch (serial $WATCH_SERIAL_NO) not reachable over ADB from this host. It must be on the LAN with wireless debugging on (see learnings/pixel-watch-wifi-adb-install.md)." >&2
   exit 1
 }
 note "watch: $WATCH ($(adb -s "$WATCH" shell getprop ro.product.model | tr -d '\r'))"

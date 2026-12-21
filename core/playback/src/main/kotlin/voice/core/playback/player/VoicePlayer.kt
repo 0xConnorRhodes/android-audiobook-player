@@ -111,6 +111,10 @@ class VoicePlayer(
   }
 
   init {
+    // Negative preamp dials ride the player volume where no
+    // DynamicsProcessing exists (per-session LE negatives grossly
+    // over-attenuate; see VolumeGainSetter.playerVolumeSink).
+    volumeGain.bindPlayerVolume { player.volume = it }
     player.addListener(endOfChapterSleepTimerListener)
     // Track real playback activity for synchronous "is a book playing"
     // checks at app entry points (icon launch, notification tap).

@@ -353,7 +353,7 @@ mini_diag "mini player docked on On deck"
 e2e_screenshot 03-mini-player-on-deck
 
 # --- 5. unfolded form factor ------------------------------------------------------
-# Near-square window (Pixel 9 Pro Fold inner display). Re-enter through the
+# Near-square window (a foldable inner display). Re-enter through the
 # v53 direct-entry path: BACK out of the app (force-stop would kill the
 # playback FGS and lose the precondition) — the activity finishes while the
 # book keeps playing — then icon-launch while playing must land on the
