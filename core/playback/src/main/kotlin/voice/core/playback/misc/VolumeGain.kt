@@ -1,5 +1,6 @@
 package voice.core.playback.misc
 
+import android.annotation.SuppressLint
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.LoudnessEnhancer
 import android.os.Build
@@ -104,6 +105,9 @@ class VolumeGainSetter {
       } else null
     }
 
+    // dp is only constructed on API 28 and above (see init), so the
+    // DynamicsProcessing calls here never run on older versions.
+    @SuppressLint("NewApi")
     fun setGain(gain: Decibel) {
       val d = dp
       if (d != null) {

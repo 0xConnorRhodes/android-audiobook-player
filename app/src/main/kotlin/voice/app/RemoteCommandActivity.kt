@@ -59,10 +59,14 @@ class RemoteCommandActivity : AppCompatActivity() {
 
   private fun notifyFailure(context: Context, reason: String) {
     val nm = context.getSystemService(NotificationManager::class.java)
-    if (nm.getNotificationChannel(CHANNEL_ID) == null) {
-      nm.createNotificationChannel(
-        NotificationChannel(CHANNEL_ID, "Remote commands", NotificationManager.IMPORTANCE_DEFAULT),
-      )
+    // Notification channels exist on API 26 and above; below that the
+    // compat builder posts without one.
+    if (android.os.Build.VERSION.SDK_INT >= 26) {
+      if (nm.getNotificationChannel(CHANNEL_ID) == null) {
+        nm.createNotificationChannel(
+          NotificationChannel(CHANNEL_ID, "Remote commands", NotificationManager.IMPORTANCE_DEFAULT),
+        )
+      }
     }
     val notification: Notification = NotificationCompat.Builder(context, CHANNEL_ID)
       .setSmallIcon(PlaybackR.drawable.ic_notification)
