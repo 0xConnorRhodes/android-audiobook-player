@@ -215,9 +215,9 @@
     <!-- Button label for granting the storage permission workaround. -->
     <string name="library.storage_permission_bug.action">Grant permission</string>
     <!-- Action for the empty-library card that opens the folder picker. -->
-    <string name="library.add_books.action">Choose audiobook folder</string>
+    <string name="library.add_books.action">Go to On deck</string>
     <!-- Message explaining how to add the first audiobook folder. -->
-    <string name="library.add_books.message">Pick the folder Voice scans for your books. If you sync books with the file sync tool, pick sync/audiobooks.</string>
+    <string name="library.add_books.message">Download a book from the On deck tab and it will appear here.</string>
     <!-- Title for the card shown when the library is empty. -->
     <string name="library.add_books.title">No audiobooks yet</string>
     <!-- Message explaining why a storage permission workaround is needed. -->
