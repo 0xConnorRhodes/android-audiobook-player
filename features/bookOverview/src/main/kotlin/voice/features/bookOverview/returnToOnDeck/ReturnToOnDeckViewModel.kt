@@ -19,7 +19,6 @@ import voice.features.bookOverview.onDeck.OnDeckViewModel
 @SingleIn(BookOverviewScope::class)
 @ContributesIntoSet(BookOverviewScope::class)
 class ReturnToOnDeckViewModel(
-  private val api: OnDeckApi,
   private val mediaScanTrigger: MediaScanTrigger,
   private val playerController: PlayerController,
   private val onDeckViewModel: OnDeckViewModel,
@@ -44,11 +43,9 @@ class ReturnToOnDeckViewModel(
   ) {
     if (item != BottomSheetItem.ReturnToOnDeck) return
     val folderName = OnDeckApi.phoneFolderName(bookId) ?: return
-    // Name missing API config up front, before the user confirms.
     _state.value = ReturnToOnDeckViewState(
       id = bookId,
       folderName = folderName,
-      error = api.notConfiguredError(),
     )
   }
 
@@ -63,17 +60,17 @@ class ReturnToOnDeckViewModel(
     _state.value = state.copy(working = true, error = null)
     scope.launch {
       try {
-        // Fail closed: the server must confirm the move first. Only then
-        // may the local folder be deleted. Any failure (missing config,
-        // unreachable server, server error) leaves local files untouched
-        // and is shown in the dialog instead of only logged.
-        api.setOnPhone(state.folderName, false)
+        // Delete local only. Books live in on-deck on the server
+        // permanently, so there is no server move to confirm: the
+        // downloaded copy is removed and the book stays listed on
+        // the On Deck tab, ready to download again. Playback progress
+        // is keyed to the book and is not touched.
         playerController.pauseIfCurrentBook(state.id)
         mediaScanTrigger.hideUntilGone(state.id)
         _state.value = null
         onDeckViewModel.refresh()
       } catch (e: Exception) {
-        Logger.e(e, "Failed to return ${state.folderName} to on-deck")
+        Logger.e(e, "Failed to delete local copy of ${state.folderName}")
         _state.value = state.copy(
           working = false,
           error = e.message ?: e::class.java.simpleName,

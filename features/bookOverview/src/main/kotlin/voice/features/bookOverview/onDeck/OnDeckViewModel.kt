@@ -10,6 +10,9 @@ import kotlinx.coroutines.launch
 import voice.core.common.DispatcherProvider
 import voice.core.common.MainScope
 import voice.core.logging.api.Logger
+import voice.core.scanner.MediaScanTrigger
+import voice.core.sync.BookDownloader
+import voice.core.sync.DownloadState
 import voice.core.sync.OnDeckApi
 import voice.core.sync.OnDeckBook
 import voice.core.sync.OnDeckCatalog
@@ -21,9 +24,10 @@ data class OnDeckViewState(
   val loading: Boolean = true,
   val refreshing: Boolean = false,
   val error: String? = null,
-  val pendingFolder: String? = null,
   val message: String? = null,
   val nextOnly: Boolean = false,
+  val downloads: Map<String, DownloadState> = emptyMap(),
+  val downloadedFolders: Set<String> = emptySet(),
 )
 
 @SingleIn(BookOverviewScope::class)
@@ -32,6 +36,8 @@ class OnDeckViewModel(
   private val api: OnDeckApi,
   private val catalog: OnDeckCatalog,
   private val nextQueue: OnDeckNextQueue,
+  private val downloader: BookDownloader,
+  private val mediaScanTrigger: MediaScanTrigger,
   dispatcherProvider: DispatcherProvider,
 ) {
   private val scope = MainScope(dispatcherProvider)
@@ -54,7 +60,13 @@ class OnDeckViewModel(
           book.copy(next = pending[book.folderName] ?: book.next)
         }
       }.collect { books ->
-        state.value = state.value.copy(books = books)
+        state.value = state.value.copy(
+          books = books,
+          downloadedFolders = books
+            .filter { downloader.isDownloaded(it.folderName) }
+            .map { it.folderName }
+            .toSet(),
+        )
       }
     }
     scope.launch {
@@ -65,6 +77,24 @@ class OnDeckViewModel(
     scope.launch {
       catalog.refreshing.collect { refreshing ->
         state.value = state.value.copy(refreshing = refreshing)
+      }
+    }
+    scope.launch {
+      downloader.downloads.collect { downloads ->
+        val finished = downloads.values.any {
+          it.status == voice.core.sync.DownloadStatus.Done
+        }
+        state.value = state.value.copy(
+          downloads = downloads,
+          downloadedFolders = state.value.books
+            .filter { downloader.isDownloaded(it.folderName) }
+            .map { it.folderName }
+            .toSet(),
+        )
+        if (finished) {
+          // A completed download joins the local library.
+          mediaScanTrigger.scan()
+        }
       }
     }
   }
@@ -88,23 +118,28 @@ class OnDeckViewModel(
     nextQueue.setNext(book.folderName, !book.next)
   }
 
-  fun syncToPhone(book: OnDeckBook) {
-    if (state.value.pendingFolder != null) return
+  /**
+   * Downloads the book into app storage. The server copy stays in
+   * on-deck; nothing on the server moves.
+   */
+  fun download(book: OnDeckBook) {
+    state.value = state.value.copy(error = null, message = null)
+    downloader.download(book)
+  }
+
+  /** Deletes only the downloaded copy. The book stays listed on the server. */
+  fun deleteLocal(book: OnDeckBook) {
     scope.launch {
-      state.value = state.value.copy(pendingFolder = book.folderName, error = null, message = null)
       try {
-        api.setOnPhone(book.folderName, true)
-        catalog.refreshNow()
+        downloader.deleteLocal(book.folderName)
+        mediaScanTrigger.scan()
         state.value = state.value.copy(
-          pendingFolder = null,
-          message = "${book.title} will appear on this phone after the file sync tool copies it.",
+          downloadedFolders = state.value.downloadedFolders - book.folderName,
+          message = "${book.title} was removed from this device. It is still on the server.",
         )
       } catch (e: Exception) {
-        Logger.e(e, "Failed to sync ${book.folderName} to phone")
-        state.value = state.value.copy(
-          pendingFolder = null,
-          error = e.message ?: e::class.java.simpleName,
-        )
+        Logger.e(e, "Failed to delete local copy of ${book.folderName}")
+        state.value = state.value.copy(error = e.message ?: e::class.java.simpleName)
       }
     }
   }

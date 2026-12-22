@@ -9,15 +9,15 @@
     <!-- Bottom-sheet action title for deleting a book. -->
     <string name="book.delete.bottom_sheet.title">Delete Book</string>
     <!-- Bottom-sheet action that moves a phone-synced book back to the on-deck catalog. -->
-    <string name="book.return_to_on_deck.bottom_sheet.title">Return to on-deck</string>
+    <string name="book.return_to_on_deck.bottom_sheet.title">Delete local copy</string>
     <!-- Title for the return-to-on-deck confirmation dialog. -->
-    <string name="book.return_to_on_deck.dialog.title">Return to on-deck?</string>
+    <string name="book.return_to_on_deck.dialog.title">Delete local copy?</string>
     <!-- Body for the return-to-on-deck confirmation dialog. -->
-    <string name="book.return_to_on_deck.dialog.message">This book will leave this phone now and go back to the on-deck catalog.</string>
+    <string name="book.return_to_on_deck.dialog.message">The downloaded copy on this device will be deleted. The book stays in on-deck on the server and can be downloaded again. Your place in the book is kept.</string>
     <!-- Content description of the star shown on a starred book row. -->
     <string name="book.star.content_description">Starred</string>
     <!-- Confirm button for moving a book off the phone. -->
-    <string name="book.return_to_on_deck.dialog.confirm">Return</string>
+    <string name="book.return_to_on_deck.dialog.confirm">Delete</string>
     <!-- Checkbox label confirming that book files should be deleted. -->
     <string name="book.delete.dialog.confirm_files">Delete my files</string>
     <!-- Warning message in the delete-book confirmation dialog. -->
@@ -179,11 +179,14 @@
     <!-- Title for the on-deck catalog screen. -->
     <string name="on_deck.title">On deck</string>
     <!-- Empty-state for the on-deck catalog. -->
-    <string name="on_deck.empty">No books on deck. Finished phone books can be returned here from the book menu.</string>
+    <string name="on_deck.empty">No books on deck.</string>
     <!-- Empty-state when on-deck search matches nothing. -->
     <string name="on_deck.search.empty">No matching on-deck books</string>
     <!-- Button that moves an on-deck book into the the file sync tool folder. -->
-    <string name="on_deck.action.sync">Sync to phone</string>
+    <string name="on_deck.action.download">Download</string>
+    <string name="on_deck.action.retry">Retry download</string>
+    <string name="on_deck.downloaded">Downloaded</string>
+    <string name="on_deck.action.delete_local">Delete local copy</string>
 
     <string name="on_deck.action.refresh">Refresh</string>
     <!-- Filter chip showing only books tagged as 'next' (read-shortlist). -->
@@ -200,7 +203,7 @@
     <!-- Accessibility label for expanding or collapsing an on-deck series. -->
     <string name="on_deck.series.toggle">Show series books</string>
     <!-- Settings row summary for the on-deck catalog. -->
-    <string name="settings.on_deck.summary">Switch to the On deck tab to choose which books the file sync tool copies to this phone</string>
+    <string name="settings.on_deck.summary">Switch to the On deck tab to download books from the server to this device</string>
     <!-- Title for screens and rows that manage audiobook folders. -->
     <string name="library.folders.title">Audiobook folders</string>
     <!-- Title for the one-time dialog shown from the old audiobook folders shortcut. -->
@@ -381,6 +384,9 @@
     <!-- Dialog title for editing a text value. -->
     <string name="settings.sync.server.edit_title">Edit value</string>
     <!-- Toggle row for local diagnostics recording. -->
+    <string name="settings.downloads.sd_card">Store downloads on SD card</string>
+    <string name="settings.downloads.sd_card_summary">New downloads go to the SD card. Books already downloaded stay where they are and keep playing.</string>
+    <string name="settings.downloads.sd_card_absent">No SD card in this device, so downloads use internal storage.</string>
     <string name="settings.sync.server.diagnostics">Local diagnostics</string>
     <!-- Summary for the diagnostics toggle. -->
     <string name="settings.sync.server.diagnostics.summary">Record app events and crashes to a file on this device only. Off by default; nothing leaves the device.</string>

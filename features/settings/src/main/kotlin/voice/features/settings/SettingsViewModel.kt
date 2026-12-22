@@ -37,6 +37,7 @@ import voice.navigation.Destination
 import voice.navigation.LibraryPage
 import voice.navigation.LibraryPageController
 import voice.navigation.Navigator
+import voice.core.sync.BookStorage
 import voice.core.sync.ConnectionTester
 import voice.core.sync.SyncLogger
 import voice.core.sync.SyncSettings
@@ -71,6 +72,7 @@ class SettingsViewModel(
   private val dynamicColorAvailability: DynamicColorAvailability,
   private val syncLogger: SyncLogger,
   private val syncSettings: SyncSettings,
+  private val bookStorage: BookStorage,
   private val connectionTester: ConnectionTester,
   dispatcherProvider: DispatcherProvider,
 ) : SettingsListener {
@@ -113,6 +115,8 @@ class SettingsViewModel(
       apiBaseUrl = remember { syncSettings.apiBaseUrl }.collectAsState().value,
       apiKey = remember { syncSettings.apiKey }.collectAsState().value,
       diagnosticsEnabled = remember { syncSettings.diagnosticsEnabled }.collectAsState().value,
+      useSdCard = remember { syncSettings.useSdCard }.collectAsState().value,
+      sdCardAvailable = bookStorage.sdAvailable(),
       syncTest = syncTest.value,
       apiTest = apiTest.value,
     )
@@ -360,6 +364,10 @@ class SettingsViewModel(
 
   override fun toggleDiagnostics(checked: Boolean) {
     syncSettings.setDiagnosticsEnabled(checked)
+  }
+
+  override fun toggleSdCard(checked: Boolean) {
+    syncSettings.setUseSdCard(checked)
   }
 
   override fun testSyncConnection() {

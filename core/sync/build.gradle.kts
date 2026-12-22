@@ -21,6 +21,7 @@ dependencies {
   implementation(projects.core.initializer)
   implementation(projects.core.logging.api)
   implementation(libs.okhttp)
+  implementation(libs.androidxCore)
   implementation(libs.serialization.json)
   implementation(libs.datastore)
 

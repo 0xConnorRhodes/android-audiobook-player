@@ -38,6 +38,7 @@ interface SettingsListener {
   fun onSyncServerRowClick(dialog: SettingsViewState.Dialog)
   fun setSyncServerValue(dialog: SettingsViewState.Dialog, value: String)
   fun toggleDiagnostics(checked: Boolean)
+  fun toggleSdCard(checked: Boolean)
   fun testSyncConnection()
   fun testApiConnection()
   suspend fun importServerSettings(fields: Map<String, String>): List<voice.core.sync.ImportSectionResult> = emptyList()
@@ -75,6 +76,7 @@ interface SettingsListener {
       override fun onSyncServerRowClick(dialog: SettingsViewState.Dialog) {}
       override fun setSyncServerValue(dialog: SettingsViewState.Dialog, value: String) {}
       override fun toggleDiagnostics(checked: Boolean) {}
+      override fun toggleSdCard(checked: Boolean) {}
       override fun testSyncConnection() {}
       override fun testApiConnection() {}
       override suspend fun importServerSettings(fields: Map<String, String>) = emptyList<voice.core.sync.ImportSectionResult>()

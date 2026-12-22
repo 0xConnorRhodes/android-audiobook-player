@@ -33,7 +33,8 @@ internal fun ColumnScope.BookOverviewSearchBar(
   onDeckViewState: OnDeckViewState = OnDeckViewState(loading = false),
   onDeckCoverUrl: (OnDeckBook) -> String? = { null },
   onDeckApiKey: String = "",
-  onDeckSyncClick: (OnDeckBook) -> Unit = {},
+  onDeckDownloadClick: (OnDeckBook) -> Unit = {},
+  onDeckDeleteLocalClick: (OnDeckBook) -> Unit = {},
   onDeckToggleNext: (OnDeckBook) -> Unit = {},
 ) {
   SearchBar(
@@ -77,9 +78,11 @@ internal fun ColumnScope.BookOverviewSearchBar(
           books = onDeckViewState.books,
           coverUrl = onDeckCoverUrl,
           apiKey = onDeckApiKey,
-          pendingFolder = onDeckViewState.pendingFolder,
+          downloads = onDeckViewState.downloads,
+          downloadedFolders = onDeckViewState.downloadedFolders,
           onQueryChange = onQueryChange,
-          onSyncClick = onDeckSyncClick,
+          onDownloadClick = onDeckDownloadClick,
+          onDeleteLocalClick = onDeckDeleteLocalClick,
           onToggleNext = onDeckToggleNext,
         )
       } else {

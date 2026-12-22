@@ -44,7 +44,9 @@ internal constructor(
           val persistedUris = persistedUriPermissions.persistedUris()
           val documentFiles = uris
             .filter {
-              it in persistedUris
+              // App-owned plain files need no persisted URI permission;
+              // they stay readable for the life of the install.
+              it.scheme == "file" || it in persistedUris
             }
             .map { uri ->
               DocumentFileWithUri(
@@ -59,6 +61,9 @@ internal constructor(
   }
 
   private fun Uri.toDocumentFile(folderType: FolderType): CachedDocumentFile {
+    if (scheme == "file") {
+      return cachedDocumentFileFactory.create(this)
+    }
     val uri = when (folderType) {
       FolderType.SingleFile -> this
       FolderType.SingleFolder,

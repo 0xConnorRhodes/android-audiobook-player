@@ -110,6 +110,34 @@ fun SyncServerCard(
     onClick = listener::testApiConnection,
   )
   ListItem(
+    modifier = if (state.sdCardAvailable) {
+      Modifier.clickable { listener.toggleSdCard(!state.useSdCard) }
+    } else {
+      Modifier
+    },
+    headlineContent = {
+      Text(stringResource(StringsR.string.settings_downloads_sd_card))
+    },
+    supportingContent = {
+      Text(
+        stringResource(
+          if (state.sdCardAvailable) {
+            StringsR.string.settings_downloads_sd_card_summary
+          } else {
+            StringsR.string.settings_downloads_sd_card_absent
+          },
+        ),
+      )
+    },
+    trailingContent = {
+      Switch(
+        checked = state.useSdCard && state.sdCardAvailable,
+        enabled = state.sdCardAvailable,
+        onCheckedChange = { listener.toggleSdCard(it) },
+      )
+    },
+  )
+  ListItem(
     modifier = Modifier.clickable { listener.toggleDiagnostics(!state.diagnosticsEnabled) },
     headlineContent = {
       Text(stringResource(StringsR.string.settings_sync_server_diagnostics))

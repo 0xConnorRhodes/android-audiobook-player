@@ -1,3 +1,45 @@
+* Books download from the server into app storage, with an SD card option
+
+Books no longer reach this phone through a file sync tool and a
+folder you pick. Every book stays in the on-deck folder on the server
+permanently, and nothing the app does moves, renames, or deletes the
+server copy. The On deck tab lists what is on the server and each book
+now has a Download button instead of Sync to phone. A download shows
+progress in the app and in a system notification. If a download is
+interrupted, the partial file is kept and the next attempt resumes
+where it stopped, or retries the file cleanly. A downloaded book
+appears in the Audiobooks tab and plays from the copy on this device.
+There is no streaming; a book must be downloaded to play.
+
+Deleting a local copy is local only. The book stays in on-deck on the
+server, stays listed on the On deck tab, and can be downloaded again.
+Your place in the book is kept across download, deletion, and
+re-download, because progress is tied to the book, not to where its
+files sit.
+
+Downloads go to the app's own storage, so there is no folder to
+choose at startup. Settings gains a Store downloads on SD card
+toggle, off by default. On a device with an SD card, turning it on
+sends new downloads to the app's folder on the card, which needs no
+storage permission and is removed if the app is uninstalled. Books
+already downloaded stay where they are when the toggle changes and
+keep playing, because the library reads both places. Deleting a local
+copy deletes it from whichever place holds it. On a device with no SD
+card the toggle is disabled and a note says downloads use internal
+storage.
+
+The app now installs and runs on Android 7.0 (API 24) as well as
+newer versions.
+
+Books already on this phone from the old setup keep working. Their
+folder stays registered as a library folder and they play as before.
+Only new downloads use app storage.
+
+One piece is still missing on the server. The app downloads through
+two endpoints the on-deck server does not have yet, a file list and a
+file download for each book. Until those are added on the server,
+the Download button reports the server error it gets back.
+
 
 * The settings bundle also imports over adb shell (silent, grant-gated) (v96)
 

@@ -64,6 +64,20 @@ public class SyncConfig(
   }
 
   private fun computeRawRelpath(uri: String): String? {
+    // App-storage downloads: internal storage is
+    // .../files/books/<book>/<file> and the SD card copy is
+    // .../Android/data/<app>/files/books/<book>/<file>. Both carry
+    // the same "/files/books/" marker, and the relpath after it is
+    // the book folder and chapter file, the same key the old
+    // synced folder produced. Progress therefore follows the
+    // book, not the storage location it was downloaded to.
+    if (uri.startsWith("file://")) {
+      val marker = "/files/books/"
+      val index = uri.indexOf(marker)
+      if (index >= 0) {
+        return decode(uri.substring(index + marker.length))
+      }
+    }
     val externalRoot = android.os.Environment.getExternalStorageDirectory()
     val localRoot = File(externalRoot, "sync/audiobooks").absolutePath
     if (uri.startsWith("file://$localRoot/")) {

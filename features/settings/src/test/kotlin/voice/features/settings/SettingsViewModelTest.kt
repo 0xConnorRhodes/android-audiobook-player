@@ -87,6 +87,7 @@ class SettingsViewModelTest {
     dynamicColorAvailability = dynamicColorAvailability,
     syncLogger = SyncLogger(),
     syncSettings = syncSettings,
+    bookStorage = mockk { every { sdAvailable() } returns false },
     connectionTester = connectionTester,
     dispatcherProvider = DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
   )
@@ -391,6 +392,7 @@ private class FakeSyncSettings : SyncSettings {
   private val _apiBaseUrl = MutableStateFlow("")
   private val _apiKey = MutableStateFlow("")
   private val _diagnosticsEnabled = MutableStateFlow(false)
+  private val _useSdCard = MutableStateFlow(false)
 
   override val deviceName: StateFlow<String> get() = _deviceName
   override val couchUrl: StateFlow<String> get() = _couchUrl
@@ -400,6 +402,7 @@ private class FakeSyncSettings : SyncSettings {
   override val apiBaseUrl: StateFlow<String> get() = _apiBaseUrl
   override val apiKey: StateFlow<String> get() = _apiKey
   override val diagnosticsEnabled: StateFlow<Boolean> get() = _diagnosticsEnabled
+  override val useSdCard: StateFlow<Boolean> get() = _useSdCard
 
   override fun syncConfigured(): Boolean =
     _couchUrl.value.isNotBlank() && _couchDbName.value.isNotBlank() &&
@@ -438,6 +441,10 @@ private class FakeSyncSettings : SyncSettings {
 
   override fun setDiagnosticsEnabled(enabled: Boolean) {
     _diagnosticsEnabled.value = enabled
+  }
+
+  override fun setUseSdCard(enabled: Boolean) {
+    _useSdCard.value = enabled
   }
 }
 

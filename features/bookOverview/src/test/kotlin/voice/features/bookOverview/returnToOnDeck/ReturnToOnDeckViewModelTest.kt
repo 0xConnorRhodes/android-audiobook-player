@@ -54,6 +54,7 @@ class ReturnToOnDeckViewModelTest {
     override val apiBaseUrl: StateFlow<String> = MutableStateFlow(apiBaseUrl)
     override val apiKey: StateFlow<String> = MutableStateFlow(apiKey)
     override val diagnosticsEnabled: StateFlow<Boolean> = MutableStateFlow(false)
+    override val useSdCard: StateFlow<Boolean> = MutableStateFlow(false)
     override fun syncConfigured(): Boolean = false
     override fun apiConfigured(): Boolean =
       apiBaseUrl.value.isNotBlank() && apiKey.value.isNotBlank()
@@ -65,6 +66,7 @@ class ReturnToOnDeckViewModelTest {
     override fun setApiBaseUrl(base: String) = Unit
     override fun setApiKey(key: String) = Unit
     override fun setDiagnosticsEnabled(enabled: Boolean) = Unit
+    override fun setUseSdCard(enabled: Boolean) = Unit
   }
 
   private lateinit var bookDir: File
@@ -113,7 +115,6 @@ class ReturnToOnDeckViewModelTest {
       every { refresh() } just Runs
     }
     return ReturnToOnDeckViewModel(
-      api = OnDeckApi(client, SyncConfig(FakeSettings(apiBaseUrl, apiKey))),
       mediaScanTrigger = mediaScanTrigger,
       playerController = playerController,
       onDeckViewModel = onDeckViewModel,
@@ -136,50 +137,29 @@ class ReturnToOnDeckViewModelTest {
   }
 
   @Test
-  fun `missing config keeps local files and shows the missing config`() = runTest {
+  fun `confirm deletes local files without any server call and dismisses`() = runTest {
+    var requests = 0
+    behavior = { request -> requests++; respond(request, 200, "{}") }
+    val viewModel = viewModel("http://127.0.0.1:9", "secret")
+
+    viewModel.openAndConfirm()
+
+    assertTrue(!bookDir.exists(), "local folder is deleted")
+    assertNull(viewModel.state.value)
+    assertEquals(0, requests, "deleting a local copy must not call the server")
+  }
+
+  @Test
+  fun `confirm deletes local files even with no server configured`() = runTest {
     val viewModel = viewModel("", "")
+
     viewModel.onItemClick(bookId, BottomSheetItem.ReturnToOnDeck)
-    // The dialog names the missing config before confirm is tapped.
-    assertTrue("API server URL" in assertNotNull(viewModel.state.value?.error))
+    assertNull(viewModel.state.value?.error, "no config error is shown for a local-only action")
 
     viewModel.onConfirm()
     viewModel.settle()
 
-    assertTrue(bookFile.exists(), "local book file must survive missing config")
-    val error = assertNotNull(viewModel.state.value?.error)
-    assertTrue("not configured" in error, error)
-    assertEquals(false, viewModel.state.value?.working)
-  }
-
-  @Test
-  fun `unreachable server keeps local files and shows the error`() = runTest {
-    behavior = { throw IOException("connection refused") }
-    val viewModel = viewModel("http://127.0.0.1:9", "secret")
-
-    viewModel.openAndConfirm()
-
-    assertTrue(bookFile.exists(), "local book file must survive an unreachable server")
-    assertTrue("connection refused" in assertNotNull(viewModel.state.value?.error))
-  }
-
-  @Test
-  fun `server error keeps local files and shows the error`() = runTest {
-    behavior = { request -> respond(request, 500, "move failed") }
-    val viewModel = viewModel("http://127.0.0.1:9", "secret")
-
-    viewModel.openAndConfirm()
-
-    assertTrue(bookFile.exists(), "local book file must survive a server error")
-    assertEquals("move failed", viewModel.state.value?.error)
-  }
-
-  @Test
-  fun `server confirmation deletes local files and dismisses`() = runTest {
-    val viewModel = viewModel("http://127.0.0.1:9", "secret")
-
-    viewModel.openAndConfirm()
-
-    assertTrue(!bookDir.exists(), "local folder is deleted only after server confirmation")
+    assertTrue(!bookDir.exists(), "local folder is deleted")
     assertNull(viewModel.state.value)
   }
 }

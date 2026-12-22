@@ -11,6 +11,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import voice.core.data.BookId
@@ -48,9 +49,14 @@ private data class NextBody(
 )
 
 @Serializable
-private data class PhoneSyncBody(
-  @SerialName("folder_name") val folderName: String,
-  val onPhone: Boolean,
+public data class OnDeckFile(
+  val name: String,
+  val size: Long = 0,
+)
+
+@Serializable
+private data class OnDeckFilesResponse(
+  val files: List<OnDeckFile> = emptyList(),
 )
 
 public class OnDeckApiException(
@@ -111,17 +117,71 @@ public class OnDeckApi(
     return json.decodeFromString<OnDeckListResponse>(body).books
   }
 
-  public suspend fun setOnPhone(
-    folderName: String,
-    onPhone: Boolean,
-  ) {
+  /**
+   * The files that make up a book on the server. The book stays in
+   * on-deck permanently; downloading copies its files to this device
+   * and never moves, renames, or deletes the server copy.
+   */
+  public suspend fun listFiles(folderName: String): List<OnDeckFile> {
     requireConfigured()
-    val payload = json.encodeToString(
-      PhoneSyncBody.serializer(),
-      PhoneSyncBody(folderName = folderName, onPhone = onPhone),
-    )
-    post("/audiobooks/phone_sync", payload)
+    val body = getPath(listOf("audiobooks", "files", folderName))
+    return json.decodeFromString<OnDeckFilesResponse>(body).files
   }
+
+  /**
+   * Streams one book file into [sink]. When [resumeFrom] is positive a
+   * Range header asks the server for the remaining bytes; the result
+   * says whether the server honored it (206) or sent the whole file
+   * (200), so the caller can append or restart accordingly. Returns
+   * the number of bytes written.
+   */
+  public suspend fun downloadFile(
+    folderName: String,
+    fileName: String,
+    resumeFrom: Long,
+    onResponse: (resumed: Boolean) -> Unit = {},
+    sink: (ByteArray, Int) -> Unit,
+  ): DownloadResult = withContext(Dispatchers.IO) {
+    requireConfigured()
+    val url = config.apiBaseUrl.trimEnd('/').toHttpUrl().newBuilder()
+      .addPathSegment("audiobooks")
+      .addPathSegment("file")
+      .addPathSegment(folderName)
+      .addPathSegment(fileName)
+      .build()
+    val builder = Request.Builder()
+      .url(url)
+      .header("x-api-key", config.apiKey)
+      .get()
+    if (resumeFrom > 0) {
+      builder.header("Range", "bytes=$resumeFrom-")
+    }
+    client.newCall(builder.build()).execute().use { resp ->
+      if (!resp.isSuccessful) {
+        val body = resp.body.string()
+        Logger.e("OnDeckApi download $folderName/$fileName failed: ${resp.code} $body")
+        throw OnDeckApiException(resp.code, body.ifBlank { "HTTP ${resp.code}" })
+      }
+      val resumed = resp.code == 206
+      onResponse(resumed)
+      var written = 0L
+      val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+      resp.body.byteStream().use { input ->
+        while (true) {
+          val read = input.read(buffer)
+          if (read < 0) break
+          sink(buffer, read)
+          written += read
+        }
+      }
+      DownloadResult(bytesWritten = written, resumed = resumed)
+    }
+  }
+
+  public data class DownloadResult(
+    val bytesWritten: Long,
+    val resumed: Boolean,
+  )
 
   public suspend fun setNext(
     folderName: String,
@@ -133,6 +193,19 @@ public class OnDeckApi(
       NextBody(folderName = folderName, next = next),
     )
     post("/audiobooks/next", payload)
+  }
+
+  private suspend fun getPath(segments: List<String>): String {
+    val url = config.apiBaseUrl.trimEnd('/').toHttpUrl().newBuilder()
+      .apply { segments.forEach { addPathSegment(it) } }
+      .build()
+    return execute(
+      Request.Builder()
+        .url(url)
+        .header("x-api-key", config.apiKey)
+        .get()
+        .build(),
+    )
   }
 
   private suspend fun get(path: String): String = execute(

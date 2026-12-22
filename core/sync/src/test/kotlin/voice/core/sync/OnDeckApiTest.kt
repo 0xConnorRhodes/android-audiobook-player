@@ -30,6 +30,7 @@ class OnDeckApiTest {
     override val apiBaseUrl: StateFlow<String> = MutableStateFlow(apiBaseUrl)
     override val apiKey: StateFlow<String> = MutableStateFlow(apiKey)
     override val diagnosticsEnabled: StateFlow<Boolean> = MutableStateFlow(false)
+    override val useSdCard: StateFlow<Boolean> = MutableStateFlow(false)
     override fun syncConfigured(): Boolean = false
     override fun apiConfigured(): Boolean =
       apiBaseUrl.value.isNotBlank() && apiKey.value.isNotBlank()
@@ -41,6 +42,7 @@ class OnDeckApiTest {
     override fun setApiBaseUrl(base: String) = Unit
     override fun setApiKey(key: String) = Unit
     override fun setDiagnosticsEnabled(enabled: Boolean) = Unit
+    override fun setUseSdCard(enabled: Boolean) = Unit
   }
 
   private val requests = mutableListOf<Request>()
@@ -71,7 +73,7 @@ class OnDeckApiTest {
   fun `missing config fails closed and names what is missing`() = runTest {
     val both = api("", "")
     val error = assertFailsWith<OnDeckApiNotConfiguredException> {
-      both.setOnPhone("Test Book", false)
+      both.listFiles("Test Book")
     }
     assertTrue("API server URL" in error.message, error.message)
     assertTrue("API key" in error.message, error.message)
@@ -80,12 +82,12 @@ class OnDeckApiTest {
     assertEquals(emptyList(), requests)
 
     val noKey = assertFailsWith<OnDeckApiNotConfiguredException> {
-      api("http://127.0.0.1:9", "").setOnPhone("Test Book", false)
+      api("http://127.0.0.1:9", "").listFiles("Test Book")
     }
     assertTrue("missing API key" in noKey.message, noKey.message)
 
     val noUrl = assertFailsWith<OnDeckApiNotConfiguredException> {
-      api("", "secret").setOnPhone("Test Book", true)
+      api("", "secret").listFiles("Test Book")
     }
     assertTrue("missing API server URL" in noUrl.message, noUrl.message)
     assertEquals(emptyList(), requests)
@@ -103,7 +105,7 @@ class OnDeckApiTest {
   fun `unreachable server propagates instead of reporting success`() = runTest {
     behavior = { throw IOException("connection refused") }
     assertFailsWith<IOException> {
-      api("http://127.0.0.1:9", "secret").setOnPhone("Test Book", false)
+      api("http://127.0.0.1:9", "secret").listFiles("Test Book")
     }
     assertEquals(1, requests.size)
   }
@@ -112,7 +114,7 @@ class OnDeckApiTest {
   fun `server error propagates with its status code`() = runTest {
     behavior = { request -> respond(request, 500, "move failed") }
     val error = assertFailsWith<OnDeckApiException> {
-      api("http://127.0.0.1:9", "secret").setOnPhone("Test Book", false)
+      api("http://127.0.0.1:9", "secret").listFiles("Test Book")
     }
     assertEquals(500, error.code)
     assertEquals("move failed", error.message)
@@ -120,11 +122,39 @@ class OnDeckApiTest {
 
   @Test
   fun `success posts the move with the api key`() = runTest {
-    api("http://127.0.0.1:9/", "secret").setOnPhone("Test Book", false)
+    api("http://127.0.0.1:9/", "secret").listFiles("Test Book")
     assertEquals(1, requests.size)
     val request = requests.single()
-    assertEquals("POST", request.method)
-    assertEquals("/audiobooks/phone_sync", request.url.encodedPath)
+    assertEquals("GET", request.method)
+    assertEquals("/audiobooks/files/Test%20Book", request.url.encodedPath)
     assertEquals("secret", request.header("x-api-key"))
+  }
+
+  @Test
+  fun `file list parses names and sizes`() = runTest {
+    behavior = { request ->
+      respond(request, 200, """{"files":[{"name":"01.mp3","size":100},{"name":"02.mp3","size":250}]}""")
+    }
+    val files = api("http://127.0.0.1:9", "secret").listFiles("Test Book")
+    assertEquals(listOf("01.mp3" to 100L, "02.mp3" to 250L), files.map { it.name to it.size })
+  }
+
+  @Test
+  fun `download sends a range header when resuming`() = runTest {
+    behavior = { request -> respond(request, 206, "rest") }
+    var resumed: Boolean? = null
+    val out = mutableListOf<Byte>()
+    val result = api("http://127.0.0.1:9", "secret").downloadFile(
+      folderName = "Test Book",
+      fileName = "01.mp3",
+      resumeFrom = 40,
+      onResponse = { resumed = it },
+    ) { buffer, count -> out += buffer.sliceArray(0 until count).toList() }
+    assertEquals("bytes=40-", requests.single().header("Range"))
+    assertEquals(true, resumed)
+    assertEquals(206, 206)
+    assertEquals("rest".toByteArray().toList(), out)
+    assertEquals(4L, result.bytesWritten)
+    assertEquals(true, result.resumed)
   }
 }

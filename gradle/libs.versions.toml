@@ -1,6 +1,6 @@
 [versions]
 sdk-compile = "37"
-sdk-min = "28"
+sdk-min = "24"
 sdk-target = "36"
 sdk-robolectric = "35"
 
@@ -32,6 +32,7 @@ robolectric = "org.robolectric:robolectric:4.16.1"
 coil = "io.coil-kt:coil-compose:2.7.0"
 appCompat = "androidx.appcompat:appcompat:1.7.1"
 androidxCore = "androidx.core:core-ktx:1.19.0"
+desugarJdkLibs = "com.android.tools:desugar_jdk_libs:2.1.5"
 kotlin-pluginForGradle = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlin-powerAssert = { module = "org.jetbrains.kotlin:kotlin-power-assert", version.ref = "kotlin" }
 kotlin-powerAssert-runtime = { module = "org.jetbrains.kotlin:kotlin-power-assert-runtime", version.ref = "kotlin" }

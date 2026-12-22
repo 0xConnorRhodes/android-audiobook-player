@@ -41,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import voice.core.sync.DownloadStatus
 import voice.core.sync.OnDeckBook
 import voice.core.ui.icons.VoiceIcons
 import voice.core.strings.R as StringsR
@@ -53,7 +54,8 @@ internal fun OnDeckPane(
   coverUrl: (OnDeckBook) -> String?,
   apiKey: String,
   onRefreshClick: () -> Unit,
-  onSyncClick: (OnDeckBook) -> Unit,
+  onDownloadClick: (OnDeckBook) -> Unit,
+  onDeleteLocalClick: (OnDeckBook) -> Unit,
   onNextFilterToggle: () -> Unit,
   onToggleNext: (OnDeckBook) -> Unit,
 ) {
@@ -68,7 +70,8 @@ internal fun OnDeckPane(
       coverUrl = coverUrl,
       apiKey = apiKey,
       onRefreshClick = onRefreshClick,
-      onSyncClick = onSyncClick,
+      onDownloadClick = onDownloadClick,
+      onDeleteLocalClick = onDeleteLocalClick,
       onNextFilterToggle = onNextFilterToggle,
       onToggleNext = onToggleNext,
     )
@@ -81,7 +84,8 @@ private fun OnDeckPaneContent(
   coverUrl: (OnDeckBook) -> String?,
   apiKey: String,
   onRefreshClick: () -> Unit,
-  onSyncClick: (OnDeckBook) -> Unit,
+  onDownloadClick: (OnDeckBook) -> Unit,
+  onDeleteLocalClick: (OnDeckBook) -> Unit,
   onNextFilterToggle: () -> Unit,
   onToggleNext: (OnDeckBook) -> Unit,
 ) {
@@ -167,8 +171,10 @@ private fun OnDeckPaneContent(
           },
           coverUrl = coverUrl,
           apiKey = apiKey,
-          pendingFolder = viewState.pendingFolder,
-          onSyncClick = onSyncClick,
+          downloads = viewState.downloads,
+          downloadedFolders = viewState.downloadedFolders,
+          onDownloadClick = onDownloadClick,
+      onDeleteLocalClick = onDeleteLocalClick,
           onToggleNext = onToggleNext,
         )
       }
@@ -182,9 +188,11 @@ internal fun OnDeckSearchContent(
   books: List<OnDeckBook>,
   coverUrl: (OnDeckBook) -> String?,
   apiKey: String,
-  pendingFolder: String?,
+  downloads: Map<String, voice.core.sync.DownloadState>,
+  downloadedFolders: Set<String>,
   onQueryChange: (String) -> Unit,
-  onSyncClick: (OnDeckBook) -> Unit,
+  onDownloadClick: (OnDeckBook) -> Unit,
+  onDeleteLocalClick: (OnDeckBook) -> Unit,
   onToggleNext: (OnDeckBook) -> Unit,
 ) {
   val entries = remember(query, books) { books.searchEntries(query) }
@@ -230,8 +238,10 @@ internal fun OnDeckSearchContent(
       },
       coverUrl = coverUrl,
       apiKey = apiKey,
-      pendingFolder = pendingFolder,
-      onSyncClick = onSyncClick,
+      downloads = downloads,
+      downloadedFolders = downloadedFolders,
+      onDownloadClick = onDownloadClick,
+      onDeleteLocalClick = onDeleteLocalClick,
       onToggleNext = onToggleNext,
     )
   }
@@ -243,8 +253,10 @@ private fun LazyListScope.entryItems(
   onSeriesToggle: (String) -> Unit,
   coverUrl: (OnDeckBook) -> String?,
   apiKey: String,
-  pendingFolder: String?,
-  onSyncClick: (OnDeckBook) -> Unit,
+  downloads: Map<String, voice.core.sync.DownloadState>,
+  downloadedFolders: Set<String>,
+  onDownloadClick: (OnDeckBook) -> Unit,
+  onDeleteLocalClick: (OnDeckBook) -> Unit,
   onToggleNext: (OnDeckBook) -> Unit,
 ) {
   items(entries, key = { it.key }) { entry ->
@@ -262,9 +274,10 @@ private fun LazyListScope.entryItems(
                 book = book,
                 coverUrl = coverUrl(book),
                 apiKey = apiKey,
-                pending = pendingFolder == book.folderName,
-                enabled = pendingFolder == null,
-                onSyncClick = { onSyncClick(book) },
+                downloadState = downloads[book.folderName],
+                downloaded = book.folderName in downloadedFolders,
+                onDownloadClick = { onDownloadClick(book) },
+                onDeleteLocalClick = { onDeleteLocalClick(book) },
                 onToggleNext = { onToggleNext(book) },
               )
             }
@@ -276,9 +289,10 @@ private fun LazyListScope.entryItems(
           book = entry.book,
           coverUrl = coverUrl(entry.book),
           apiKey = apiKey,
-          pending = pendingFolder == entry.book.folderName,
-          enabled = pendingFolder == null,
-          onSyncClick = { onSyncClick(entry.book) },
+          downloadState = downloads[entry.book.folderName],
+          downloaded = entry.book.folderName in downloadedFolders,
+          onDownloadClick = { onDownloadClick(entry.book) },
+          onDeleteLocalClick = { onDeleteLocalClick(entry.book) },
           onToggleNext = { onToggleNext(entry.book) },
         )
       }
@@ -333,9 +347,10 @@ private fun OnDeckRow(
   book: OnDeckBook,
   coverUrl: String?,
   apiKey: String,
-  pending: Boolean,
-  enabled: Boolean,
-  onSyncClick: () -> Unit,
+  downloadState: voice.core.sync.DownloadState?,
+  downloaded: Boolean,
+  onDownloadClick: () -> Unit,
+  onDeleteLocalClick: () -> Unit,
   onToggleNext: () -> Unit,
 ) {
   val context = LocalContext.current
@@ -389,11 +404,39 @@ private fun OnDeckRow(
             modifier = Modifier.padding(end = 8.dp),
           )
         }
-        if (pending) {
-          CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-        } else {
-          Button(onClick = onSyncClick, enabled = enabled) {
-            Text(stringResource(StringsR.string.on_deck_action_sync))
+        when {
+          downloadState?.status == DownloadStatus.Downloading -> {
+            Column(horizontalAlignment = Alignment.End) {
+              CircularProgressIndicator(
+                progress = { downloadState.fraction },
+                modifier = Modifier.size(24.dp),
+                strokeWidth = 2.dp,
+              )
+              Text(
+                text = "${(downloadState.fraction * 100).toInt()}%",
+                style = MaterialTheme.typography.labelSmall,
+              )
+            }
+          }
+          downloadState?.status is DownloadStatus.Failed -> {
+            Button(onClick = onDownloadClick) {
+              Text(stringResource(StringsR.string.on_deck_action_retry))
+            }
+          }
+          downloaded -> {
+            Text(
+              text = stringResource(StringsR.string.on_deck_downloaded),
+              style = MaterialTheme.typography.labelMedium,
+              modifier = Modifier.padding(end = 8.dp),
+            )
+            TextButton(onClick = onDeleteLocalClick) {
+              Text(stringResource(StringsR.string.on_deck_action_delete_local))
+            }
+          }
+          else -> {
+            Button(onClick = onDownloadClick) {
+              Text(stringResource(StringsR.string.on_deck_action_download))
+            }
           }
         }
       }

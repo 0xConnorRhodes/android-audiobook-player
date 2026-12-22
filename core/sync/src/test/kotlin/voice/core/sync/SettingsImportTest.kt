@@ -42,6 +42,9 @@ class SettingsImportTest {
     override fun setApiBaseUrl(base: String) { values["apiBaseUrl"] = base }
     override fun setApiKey(key: String) { values["apiKey"] = key }
     override fun setDiagnosticsEnabled(enabled: Boolean) { values["diagnostics"] = enabled.toString() }
+    override val useSdCard: kotlinx.coroutines.flow.StateFlow<Boolean> =
+      kotlinx.coroutines.flow.MutableStateFlow(false)
+    override fun setUseSdCard(enabled: Boolean) { values["useSdCard"] = enabled.toString() }
   }
 
   private fun bundle(fields: String, appId: String = SettingsImport.APP_ID) = """
@@ -108,6 +111,7 @@ class SettingsImportTest {
           "\"Sync password\": \"pw-123\"," +
           "\"On-deck API URL\": \"https://api.example.com\"," +
           "\"On-deck API key\": \"key-1\"," +
+          "\"Use SD card for downloads\": \"true\"," +
           "\"futureField\": \"ignored\"",
       ),
     )
@@ -122,9 +126,11 @@ class SettingsImportTest {
         "Sync password",
         "On-deck API URL",
         "On-deck API key",
+        "Use SD card for downloads",
       ),
       applied.toSet(),
     )
+    assertEquals("true", settings.values["useSdCard"])
     assertEquals("https://db.example.com", settings.values["couchUrl"])
     assertEquals("ab-database", settings.values["couchDbName"])
     assertEquals("ab-user", settings.values["couchUser"])
@@ -145,11 +151,12 @@ class SettingsImportTest {
         "Sync password",
         "On-deck API URL",
         "On-deck API key",
+        "Use SD card for downloads",
       ),
       SettingsImport.FIELD_SECTIONS.keys,
     )
     assertEquals(
-      setOf("Playback sync", "On-deck catalog"),
+      setOf("Playback sync", "On-deck catalog", "Downloads"),
       SettingsImport.FIELD_SECTIONS.values.toSet(),
     )
   }

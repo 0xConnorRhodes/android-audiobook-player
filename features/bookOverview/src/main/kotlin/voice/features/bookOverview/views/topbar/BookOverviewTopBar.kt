@@ -37,7 +37,8 @@ internal fun BookOverviewTopBar(
   onDeckViewState: OnDeckViewState = OnDeckViewState(loading = false),
   onDeckCoverUrl: (OnDeckBook) -> String? = { null },
   onDeckApiKey: String = "",
-  onDeckSyncClick: (OnDeckBook) -> Unit = {},
+  onDeckDownloadClick: (OnDeckBook) -> Unit = {},
+  onDeckDeleteLocalClick: (OnDeckBook) -> Unit = {},
   onDeckToggleNext: (OnDeckBook) -> Unit = {},
 ) {
   Column {
@@ -60,7 +61,8 @@ internal fun BookOverviewTopBar(
       onDeckViewState = onDeckViewState,
       onDeckCoverUrl = onDeckCoverUrl,
       onDeckApiKey = onDeckApiKey,
-      onDeckSyncClick = onDeckSyncClick,
+      onDeckDownloadClick = onDeckDownloadClick,
+      onDeckDeleteLocalClick = onDeckDeleteLocalClick,
       onDeckToggleNext = onDeckToggleNext,
     )
     var showLoading by remember { mutableStateOf(false) }

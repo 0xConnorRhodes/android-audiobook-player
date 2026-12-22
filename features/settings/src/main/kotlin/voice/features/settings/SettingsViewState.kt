@@ -90,6 +90,8 @@ data class SettingsViewState(
     val apiBaseUrl: String = "",
     val apiKey: String = "",
     val diagnosticsEnabled: Boolean = false,
+    val useSdCard: Boolean = false,
+    val sdCardAvailable: Boolean = false,
     val syncTest: ConnectionTestViewState = ConnectionTestViewState(),
     val apiTest: ConnectionTestViewState = ConnectionTestViewState(),
   )

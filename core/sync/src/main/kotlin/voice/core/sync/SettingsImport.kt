@@ -51,6 +51,7 @@ public object SettingsImport {
     "Sync password" to "Playback sync",
     "On-deck API URL" to "On-deck catalog",
     "On-deck API key" to "On-deck catalog",
+    "Use SD card for downloads" to "Downloads",
   )
 
   /** Parses and validates bundle text. Throws [WrongAppException]
@@ -106,6 +107,10 @@ public object SettingsImport {
         "Sync password" -> { settings.setCouchPassword(value); applied.add(name) }
         "On-deck API URL" -> { settings.setApiBaseUrl(value.trim()); applied.add(name) }
         "On-deck API key" -> { settings.setApiKey(value); applied.add(name) }
+        "Use SD card for downloads" -> {
+          settings.setUseSdCard(value.trim().equals("true", ignoreCase = true))
+          applied.add(name)
+        }
         else -> continue
       }
     }

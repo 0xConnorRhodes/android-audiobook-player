@@ -29,6 +29,9 @@ public interface SyncSettings {
   /** Local diagnostics: write to a file on the device only. Off by default. */
   public val diagnosticsEnabled: StateFlow<Boolean>
 
+  /** Store new book downloads on the external SD card instead of internal storage. Off by default. */
+  public val useSdCard: StateFlow<Boolean>
+
   /** True when the CouchDB sync has everything it needs. */
   public fun syncConfigured(): Boolean
 
@@ -43,6 +46,7 @@ public interface SyncSettings {
   public fun setApiBaseUrl(base: String)
   public fun setApiKey(key: String)
   public fun setDiagnosticsEnabled(enabled: Boolean)
+  public fun setUseSdCard(enabled: Boolean)
 }
 
 @SingleIn(AppScope::class)
@@ -81,6 +85,9 @@ public class SyncSettingsStore(
    *  the app's own storage. Nothing ever leaves the device. Off by default. */
   private val _diagnosticsEnabled = MutableStateFlow(prefs.getBoolean(KEY_DIAGNOSTICS, false))
   override public val diagnosticsEnabled: StateFlow<Boolean> = _diagnosticsEnabled
+
+  private val _useSdCard = MutableStateFlow(prefs.getBoolean(KEY_USE_SD_CARD, false))
+  override public val useSdCard: StateFlow<Boolean> = _useSdCard
 
   /** True when the CouchDB sync has everything it needs. */
   override public fun syncConfigured(): Boolean =
@@ -131,6 +138,11 @@ public class SyncSettingsStore(
     prefs.edit().putBoolean(KEY_DIAGNOSTICS, enabled).apply()
   }
 
+  override public fun setUseSdCard(enabled: Boolean) {
+    _useSdCard.value = enabled
+    prefs.edit().putBoolean(KEY_USE_SD_CARD, enabled).apply()
+  }
+
   /** A stored secret that fails to decrypt (a restored-from-backup prefs
    *  file, a Keystore reset) reads as unset, which just means the feature
    *  stays off until the value is entered again. */
@@ -152,6 +164,7 @@ public class SyncSettingsStore(
     const val KEY_API_BASE = "api_base_url"
     const val KEY_API_KEY = "api_key"
     const val KEY_DIAGNOSTICS = "diagnostics_enabled"
+    const val KEY_USE_SD_CARD = "use_sd_card"
 
     /** The device identity older builds wrote into sync docs. */
     const val DEFAULT_DEVICE = "voice"

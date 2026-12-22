@@ -58,6 +58,9 @@ fun Project.baseSetup() {
     compileOptions.apply {
       sourceCompatibility = JavaVersion.toVersion(jvmBytecodeVersion)
       targetCompatibility = JavaVersion.toVersion(jvmBytecodeVersion)
+      // minSdk is 24 (the MediaPad), so java.time and other Java 8+
+      // APIs the code uses are desugared instead of version-gated.
+      isCoreLibraryDesugaringEnabled = true
     }
     defaultConfig.apply {
       if (this is ApplicationDefaultConfig) {
@@ -75,6 +78,7 @@ fun Project.baseSetup() {
     lint.lintConfig = project.layout.settingsDirectory.file("lint.xml").asFile
   }
   dependencies.run {
+    add("coreLibraryDesugaring", libs.findLibrary("desugarJdkLibs").get())
     add("implementation", platform(libs.findLibrary("compose-bom").get()))
     add("implementation", platform(libs.findLibrary("firebase-bom").get()))
     add("implementation", libs.findLibrary("coroutines.core").get())

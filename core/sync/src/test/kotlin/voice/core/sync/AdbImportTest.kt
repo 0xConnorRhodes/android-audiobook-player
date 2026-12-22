@@ -46,6 +46,8 @@ class AdbImportTest {
     override val apiBaseUrl = MutableStateFlow("")
     override val apiKey = MutableStateFlow("")
     override val diagnosticsEnabled = MutableStateFlow(false)
+    private val _useSdCard = MutableStateFlow(false)
+    override val useSdCard = _useSdCard
 
     override fun syncConfigured(): Boolean = !couchPassword.value.isBlank()
     override fun apiConfigured(): Boolean = !apiKey.value.isBlank()
@@ -87,6 +89,10 @@ class AdbImportTest {
 
     override fun setDiagnosticsEnabled(enabled: Boolean) {
       written.add("diagnosticsEnabled")
+    }
+
+    override fun setUseSdCard(enabled: Boolean) {
+      _useSdCard.value = enabled
     }
   }
 
