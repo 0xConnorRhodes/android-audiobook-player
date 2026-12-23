@@ -1,4 +1,4 @@
-* Downloads keep running outside the app, a download can be cancelled, and a book the library already holds shows as downloaded
+* Downloads keep running outside the app, a download can be cancelled, and a book the library already holds shows as downloaded (v98)
 
 Three fixes for the on-deck download flow, from the v97 test on the phone.
 
