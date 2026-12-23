@@ -28,6 +28,11 @@ copy deletes it from whichever place holds it. On a device with no SD
 card the toggle is disabled and a note says downloads use internal
 storage.
 
+The layout default is Follow device again: a fresh install starts
+with the book list laid out for the device until you pick grid or
+list in Settings. A July change had silently moved that default to
+List. A layout you have picked is stored and keeps winning.
+
 The app now installs and runs on Android 7.0 (API 24) as well as
 newer versions.
 
