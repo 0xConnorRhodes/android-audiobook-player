@@ -41,7 +41,10 @@ class OnDeckNextQueueTest {
   @Test
   fun `toggle offline stays queued with latest value`() = runTest {
     val queue = queue()
-    behavior = { _, _ -> throw IOException("offline") }
+    behavior = { folder, next ->
+      pushed += folder to next
+      throw IOException("offline")
+    }
 
     queue.setNext("Harborlight Dawn", true)
     queue.setNext("Harborlight Dawn", false)

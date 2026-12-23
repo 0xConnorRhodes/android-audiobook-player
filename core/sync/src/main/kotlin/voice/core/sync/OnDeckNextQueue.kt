@@ -87,7 +87,13 @@ public class OnDeckNextQueue(
       writeMutex.withLock {
         val server = books.associate { it.folderName to it.next }
         val current = _pending.value
-        val kept = current.filter { (folder, want) -> server[folder] != want }
+        val kept = current.filter { (folder, want) ->
+          val serverValue = server[folder]
+          // Keep only entries the book still exists for and the server
+          // still disagrees with. Agreement clears the entry; a book
+          // missing from the snapshot can never confirm it.
+          serverValue != null && serverValue != want
+        }
         if (kept.size != current.size) {
           _pending.value = store.updateData { kept }
         }
