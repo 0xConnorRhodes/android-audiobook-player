@@ -1,3 +1,7 @@
+* Tapping Download on Android 7 no longer crashes
+
+Starting a download called a method that only exists on Android 8 and later, so on Android 7 (API 24) tapping Download crashed before the download service could start. The start now goes through the AndroidX compatibility helper, which uses the foreground service start where it exists and a plain service start below it. The service still puts itself in the foreground as soon as it runs. A regression test pinned to API 24 covers the start, and a tap-to-download on an API 24 emulator now completes and the book shows as downloaded.
+
 * A downloaded book on the On Deck tab shows one grayed-out Downloaded button
 
 The On Deck row carries exactly one trailing control, in the same slot and at the same size, whatever the book state: the Download button, progress with Cancel while downloading, and a grayed-out disabled button that reads Downloaded once the book is on this phone. The Downloaded text label and the Delete local copy text button that used to sit inline beside the title are gone, so the title and author keep the full remaining width in every state, exactly as they render for a book that is not downloaded. Deleting a local copy is done from the On phone page; the On Deck pane no longer offers it. A layout test renders the row at phone width in each state and asserts the title keeps at least half the row width and the row height stays within the not-downloaded height.

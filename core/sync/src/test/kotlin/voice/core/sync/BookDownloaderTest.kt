@@ -5,6 +5,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
@@ -206,6 +207,25 @@ class BookDownloaderTest {
     assertEquals("Test Book", started.getStringExtra(DownloadIntents.EXTRA_TITLE))
     assertTrue(dl.downloads.value["Test Book"]?.status == DownloadStatus.Downloading)
     assertFalse(File(internal, "Test Book").exists(), "no transfer runs outside the service")
+  }
+
+  @Test
+  @Config(sdk = [24])
+  fun `download starts the service on API 24`() = runTest {
+    // Regression: download() used to call Context.startForegroundService,
+    // which does not exist below API 26, so a tap-to-download crashed on
+    // API 24. The start must fall back to a plain service start carrying
+    // the same intent; the service still calls startForeground itself
+    // once it runs.
+    val internal = java.nio.file.Files.createTempDirectory("internal").toFile()
+    val dl = downloader(sdToggle = false, internal = internal, sd = null)
+    val context = RuntimeEnvironment.getApplication()
+    dl.download(book())
+    val started = shadowOf(context as android.app.Application).nextStartedService
+    assertEquals(DownloadIntents.ACTION_START_DOWNLOAD, started.action)
+    assertEquals(context.packageName, started.getPackage())
+    assertEquals("Test Book", started.getStringExtra(DownloadIntents.EXTRA_FOLDER_NAME))
+    assertTrue(dl.downloads.value["Test Book"]?.status == DownloadStatus.Downloading)
   }
 
   @Test

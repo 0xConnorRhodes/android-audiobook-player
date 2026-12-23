@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -104,7 +105,10 @@ public class BookDownloader(
       .setPackage(context.packageName)
       .putExtra(DownloadIntents.EXTRA_FOLDER_NAME, folderName)
       .putExtra(DownloadIntents.EXTRA_TITLE, book.title)
-    context.startForegroundService(intent)
+    // ContextCompat falls back to a plain startService below API 26,
+    // where Context.startForegroundService does not exist; the service
+    // still calls startForeground itself as soon as it runs.
+    ContextCompat.startForegroundService(context, intent)
   }
 
   /**
