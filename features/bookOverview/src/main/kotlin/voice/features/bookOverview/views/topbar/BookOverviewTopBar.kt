@@ -38,7 +38,6 @@ internal fun BookOverviewTopBar(
   onDeckCoverUrl: (OnDeckBook) -> String? = { null },
   onDeckApiKey: String = "",
   onDeckDownloadClick: (OnDeckBook) -> Unit = {},
-  onDeckDeleteLocalClick: (OnDeckBook) -> Unit = {},
   onDeckCancelClick: (OnDeckBook) -> Unit = {},
   onDeckToggleNext: (OnDeckBook) -> Unit = {},
 ) {
@@ -63,7 +62,6 @@ internal fun BookOverviewTopBar(
       onDeckCoverUrl = onDeckCoverUrl,
       onDeckApiKey = onDeckApiKey,
       onDeckDownloadClick = onDeckDownloadClick,
-      onDeckDeleteLocalClick = onDeckDeleteLocalClick,
       onDeckCancelClick = onDeckCancelClick,
       onDeckToggleNext = onDeckToggleNext,
     )

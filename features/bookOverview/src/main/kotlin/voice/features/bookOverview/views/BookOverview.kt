@@ -163,7 +163,6 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
     onDeckCoverUrl = onDeckViewModel::coverUrl,
     onDeckApiKey = onDeckViewModel.apiKey(),
     onDeckDownloadClick = onDeckViewModel::download,
-    onDeckDeleteLocalClick = onDeckViewModel::deleteLocal,
     onDeckCancelClick = onDeckViewModel::cancel,
     onDeckToggleNext = onDeckViewModel::toggleNext,
     onDeckContent = {
@@ -173,7 +172,6 @@ fun BookOverviewScreen(modifier: Modifier = Modifier) {
         apiKey = onDeckViewModel.apiKey(),
         onRefreshClick = onDeckViewModel::refresh,
         onDownloadClick = onDeckViewModel::download,
-        onDeleteLocalClick = onDeckViewModel::deleteLocal,
         onCancelClick = onDeckViewModel::cancel,
         onNextFilterToggle = onDeckViewModel::toggleNextFilter,
         onToggleNext = onDeckViewModel::toggleNext,
@@ -281,7 +279,6 @@ internal fun BookOverview(
   onDeckCoverUrl: (OnDeckBook) -> String? = { null },
   onDeckApiKey: String = "",
   onDeckDownloadClick: (OnDeckBook) -> Unit = {},
-  onDeckDeleteLocalClick: (OnDeckBook) -> Unit = {},
   onDeckCancelClick: (OnDeckBook) -> Unit = {},
   onDeckToggleNext: (OnDeckBook) -> Unit = {},
   onDeckContent: @Composable () -> Unit = {},
@@ -321,7 +318,6 @@ internal fun BookOverview(
         onDeckCoverUrl = onDeckCoverUrl,
         onDeckApiKey = onDeckApiKey,
         onDeckDownloadClick = onDeckDownloadClick,
-        onDeckDeleteLocalClick = onDeckDeleteLocalClick,
         onDeckCancelClick = onDeckCancelClick,
         onDeckToggleNext = onDeckToggleNext,
       )

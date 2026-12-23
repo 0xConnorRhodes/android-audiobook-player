@@ -55,7 +55,6 @@ internal fun OnDeckPane(
   apiKey: String,
   onRefreshClick: () -> Unit,
   onDownloadClick: (OnDeckBook) -> Unit,
-  onDeleteLocalClick: (OnDeckBook) -> Unit,
   onCancelClick: (OnDeckBook) -> Unit,
   onNextFilterToggle: () -> Unit,
   onToggleNext: (OnDeckBook) -> Unit,
@@ -72,7 +71,6 @@ internal fun OnDeckPane(
       apiKey = apiKey,
       onRefreshClick = onRefreshClick,
       onDownloadClick = onDownloadClick,
-      onDeleteLocalClick = onDeleteLocalClick,
       onCancelClick = onCancelClick,
       onNextFilterToggle = onNextFilterToggle,
       onToggleNext = onToggleNext,
@@ -87,7 +85,6 @@ private fun OnDeckPaneContent(
   apiKey: String,
   onRefreshClick: () -> Unit,
   onDownloadClick: (OnDeckBook) -> Unit,
-  onDeleteLocalClick: (OnDeckBook) -> Unit,
   onCancelClick: (OnDeckBook) -> Unit,
   onNextFilterToggle: () -> Unit,
   onToggleNext: (OnDeckBook) -> Unit,
@@ -177,7 +174,6 @@ private fun OnDeckPaneContent(
           downloads = viewState.downloads,
           downloadedFolders = viewState.downloadedFolders,
           onDownloadClick = onDownloadClick,
-          onDeleteLocalClick = onDeleteLocalClick,
           onCancelClick = onCancelClick,
           onToggleNext = onToggleNext,
         )
@@ -196,7 +192,6 @@ internal fun OnDeckSearchContent(
   downloadedFolders: Set<String>,
   onQueryChange: (String) -> Unit,
   onDownloadClick: (OnDeckBook) -> Unit,
-  onDeleteLocalClick: (OnDeckBook) -> Unit,
   onCancelClick: (OnDeckBook) -> Unit,
   onToggleNext: (OnDeckBook) -> Unit,
 ) {
@@ -246,7 +241,6 @@ internal fun OnDeckSearchContent(
       downloads = downloads,
       downloadedFolders = downloadedFolders,
       onDownloadClick = onDownloadClick,
-      onDeleteLocalClick = onDeleteLocalClick,
       onCancelClick = onCancelClick,
       onToggleNext = onToggleNext,
     )
@@ -262,7 +256,6 @@ private fun LazyListScope.entryItems(
   downloads: Map<String, voice.core.sync.DownloadState>,
   downloadedFolders: Set<String>,
   onDownloadClick: (OnDeckBook) -> Unit,
-  onDeleteLocalClick: (OnDeckBook) -> Unit,
   onCancelClick: (OnDeckBook) -> Unit,
   onToggleNext: (OnDeckBook) -> Unit,
 ) {
@@ -284,7 +277,6 @@ private fun LazyListScope.entryItems(
                 downloadState = downloads[book.folderName],
                 downloaded = book.folderName in downloadedFolders,
                 onDownloadClick = { onDownloadClick(book) },
-                onDeleteLocalClick = { onDeleteLocalClick(book) },
                 onCancelClick = { onCancelClick(book) },
                 onToggleNext = { onToggleNext(book) },
               )
@@ -300,7 +292,6 @@ private fun LazyListScope.entryItems(
           downloadState = downloads[entry.book.folderName],
           downloaded = entry.book.folderName in downloadedFolders,
           onDownloadClick = { onDownloadClick(entry.book) },
-          onDeleteLocalClick = { onDeleteLocalClick(entry.book) },
           onCancelClick = { onCancelClick(entry.book) },
           onToggleNext = { onToggleNext(entry.book) },
         )
@@ -352,14 +343,13 @@ private fun SeriesRow(
 }
 
 @Composable
-private fun OnDeckRow(
+internal fun OnDeckRow(
   book: OnDeckBook,
   coverUrl: String?,
   apiKey: String,
   downloadState: voice.core.sync.DownloadState?,
   downloaded: Boolean,
   onDownloadClick: () -> Unit,
-  onDeleteLocalClick: () -> Unit,
   onCancelClick: () -> Unit,
   onToggleNext: () -> Unit,
 ) {
@@ -439,13 +429,8 @@ private fun OnDeckRow(
             }
           }
           downloaded -> {
-            Text(
-              text = stringResource(StringsR.string.on_deck_downloaded),
-              style = MaterialTheme.typography.labelMedium,
-              modifier = Modifier.padding(end = 8.dp),
-            )
-            TextButton(onClick = onDeleteLocalClick) {
-              Text(stringResource(StringsR.string.on_deck_action_delete_local))
+            Button(onClick = {}, enabled = false) {
+              Text(stringResource(StringsR.string.on_deck_downloaded))
             }
           }
           else -> {
