@@ -14,13 +14,18 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.runner.RunWith
 import voice.core.data.Book
 import voice.core.data.BookId
@@ -102,6 +107,20 @@ class VoicePlayerTest {
     .build()
 
   private val scope = TestScope()
+
+  // VoicePlayer launches its init collectors (skip silence tuning,
+  // sleep timer state) on this scope for the app's whole lifetime.
+  // Hanging them off the TestScope makes runTest wait on them forever
+  // and fail the test after 1m. Same scheduler as [scope], so the
+  // test's advanceUntilIdle/runCurrent still drive them; torn down in
+  // [tearDown].
+  private val playerScope =
+    CoroutineScope(SupervisorJob() + StandardTestDispatcher(scope.testScheduler))
+
+  @After
+  fun tearDown() {
+    playerScope.cancel()
+  }
   private val mediaItemProvider = MediaItemProvider(
     mockk(),
     mockk<Application> {
@@ -127,7 +146,7 @@ class VoicePlayerTest {
     seekTimeStore = seekTimeStore,
     autoRewindAmountStore = autoRewindAmountStore,
     skipSilenceTuningStore = MemoryDataStore(voice.core.data.SkipSilenceTuning.DEFAULT),
-    scope = scope,
+    scope = playerScope,
     mediaItemProvider = mediaItemProvider,
     volumeGain = mockk(relaxed = true),
     sleepTimer = sleepTimer,
