@@ -185,6 +185,7 @@
     <!-- Button that moves an on-deck book into the the file sync tool folder. -->
     <string name="on_deck.action.download">Download</string>
     <string name="on_deck.action.retry">Retry download</string>
+    <string name="on_deck.action.cancel">Cancel</string>
     <string name="on_deck.downloaded">Downloaded</string>
     <string name="on_deck.action.delete_local">Delete local copy</string>
 

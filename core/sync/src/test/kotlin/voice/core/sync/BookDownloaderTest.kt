@@ -4,10 +4,14 @@ import android.content.Context
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -16,6 +20,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.buffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -54,6 +59,11 @@ class BookDownloaderTest {
   private var failOnFile: Boolean = false
   private val ranges = mutableListOf<String?>()
 
+  /** When set, the (non-range) file response blocks mid-body on [latch]
+   *  so the test can cancel a running transfer. */
+  private var blockFileBody: Boolean = false
+  private val latch = CountDownLatch(1)
+
   private fun downloader(sdToggle: Boolean, internal: File, sd: File?): BookDownloader {
     val client = OkHttpClient.Builder()
       .addInterceptor(
@@ -89,12 +99,14 @@ class BookDownloaderTest {
             .body(fileBytes.sliceArray(from until fileBytes.size).toResponseBody("audio/mpeg".toMediaType()))
             .build()
         }
+        val responseBody: okhttp3.ResponseBody =
+          if (blockFileBody) BlockingBody(fileBytes, latch) else fileBytes.toResponseBody("audio/mpeg".toMediaType())
         return Response.Builder()
           .request(request)
           .protocol(Protocol.HTTP_1_1)
           .code(200)
           .message("test")
-          .body(fileBytes.toResponseBody("audio/mpeg".toMediaType()))
+          .body(responseBody)
           .build()
       }
       else -> "{}"
@@ -106,6 +118,40 @@ class BookDownloaderTest {
       .message("test")
       .body(body.toResponseBody("application/json".toMediaType()))
       .build()
+  }
+
+  /** Serves the first half, waits on [latch], then the rest — holds
+   *  the transfer mid-file so the test can cancel it. */
+  private class BlockingBody(
+    private val bytes: ByteArray,
+    private val latch: CountDownLatch,
+  ) : okhttp3.ResponseBody() {
+    override fun contentType(): okhttp3.MediaType = "audio/mpeg".toMediaType()
+    override fun contentLength(): Long = bytes.size.toLong()
+    override fun source(): okio.BufferedSource {
+      val stalled = object : okio.Source {
+        var sent = 0
+        override fun read(sink: okio.Buffer, byteCount: Long): Long {
+          if (sent == 0) {
+            val half = bytes.size / 2
+            sink.write(bytes, 0, half)
+            sent = half
+            return half.toLong()
+          }
+          latch.await()
+          if (sent < bytes.size) {
+            val rest = bytes.size - sent
+            sink.write(bytes, sent, rest)
+            sent = bytes.size
+            return rest.toLong()
+          }
+          return -1L
+        }
+        override fun timeout(): okio.Timeout = okio.Timeout.NONE
+        override fun close() {}
+      }
+      return stalled.buffer()
+    }
   }
 
   private fun book() = OnDeckBook(
@@ -125,6 +171,41 @@ class BookDownloaderTest {
     assertTrue(file.isFile)
     assertEquals(fileBytes.toList(), file.readBytes().toList())
     assertTrue(dl.isDownloaded("Test Book"))
+  }
+
+  @Test
+  fun `a complete book outside the download roots is not reported downloaded`() = runTest {
+    // The pre-flow library folders: a book the phone already had before
+    // the download flow existed lives in a folder picked by hand, which
+    // is outside both download roots. The storage probe only sees the
+    // download roots, so the downloaded row state cannot ride on it
+    // alone — the view model matches against the local library too.
+    val internal = java.nio.file.Files.createTempDirectory("internal").toFile()
+    val dl = downloader(sdToggle = false, internal = internal, sd = null)
+    val elsewhere = java.nio.file.Files.createTempDirectory("old-library").toFile()
+    File(elsewhere, "Test Book").apply { mkdirs() }.resolve("01.mp3").writeBytes(fileBytes)
+    assertFalse(dl.isDownloaded("Test Book"))
+    dl.downloadNow(book())
+    assertTrue(dl.isDownloaded("Test Book"))
+  }
+
+  @Test
+  fun `download hands the transfer to the foreground service`() = runTest {
+    // The transfer must live in the foreground service, not in a
+    // view-model or composition scope: leaving the app must not fail a
+    // running download. download() only records the state and starts
+    // the service; nothing runs in-process here.
+    val internal = java.nio.file.Files.createTempDirectory("internal").toFile()
+    val dl = downloader(sdToggle = false, internal = internal, sd = null)
+    val context = RuntimeEnvironment.getApplication()
+    dl.download(book())
+    val started = shadowOf(context as android.app.Application).nextStartedService
+    assertEquals(DownloadIntents.ACTION_START_DOWNLOAD, started.action)
+    assertEquals(context.packageName, started.getPackage())
+    assertEquals("Test Book", started.getStringExtra(DownloadIntents.EXTRA_FOLDER_NAME))
+    assertEquals("Test Book", started.getStringExtra(DownloadIntents.EXTRA_TITLE))
+    assertTrue(dl.downloads.value["Test Book"]?.status == DownloadStatus.Downloading)
+    assertFalse(File(internal, "Test Book").exists(), "no transfer runs outside the service")
   }
 
   @Test
@@ -163,5 +244,37 @@ class BookDownloaderTest {
     assertTrue(dl.deleteLocal("Test Book"))
     assertFalse(File(sd, "Test Book").exists())
     assertFalse(dl.isDownloaded("Test Book"))
+  }
+
+  @Test
+  fun `cancel stops the transfer, discards the partial copy and clears the state`() = runTest {
+    val internal = java.nio.file.Files.createTempDirectory("internal").toFile()
+    val dl = downloader(sdToggle = false, internal = internal, sd = null)
+    val cancellations = mutableListOf<String>()
+    val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+      dl.cancellations.collect { cancellations.add(it) }
+    }
+    blockFileBody = true
+    val job = dl.transfer(book())
+    // Wait until the transfer is mid-file: the partial file has bytes.
+    awaitUntil { (File(internal, "Test Book/01.mp3.part").length()) > 0 }
+    dl.cancel("Test Book")
+    // Let the blocked response body finish so the read loop resumes and
+    // observes the cancellation on its next chunk.
+    latch.countDown()
+    job.join()
+    collectJob.cancel()
+    assertFalse(File(internal, "Test Book").exists(), "the partial download is discarded")
+    assertFalse(dl.isDownloaded("Test Book"))
+    assertTrue(dl.downloads.value.isEmpty(), "the download state is cleared")
+    assertEquals(listOf("Test Book"), cancellations)
+  }
+
+  private fun awaitUntil(timeoutMs: Long = 10_000, condition: () -> Boolean) {
+    val deadline = System.currentTimeMillis() + timeoutMs
+    while (!condition() && System.currentTimeMillis() < deadline) {
+      Thread.sleep(10)
+    }
+    assertTrue(condition(), "condition not met within $timeoutMs ms")
   }
 }

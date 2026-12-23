@@ -35,6 +35,7 @@ internal fun ColumnScope.BookOverviewSearchBar(
   onDeckApiKey: String = "",
   onDeckDownloadClick: (OnDeckBook) -> Unit = {},
   onDeckDeleteLocalClick: (OnDeckBook) -> Unit = {},
+  onDeckCancelClick: (OnDeckBook) -> Unit = {},
   onDeckToggleNext: (OnDeckBook) -> Unit = {},
 ) {
   SearchBar(
@@ -83,6 +84,7 @@ internal fun ColumnScope.BookOverviewSearchBar(
           onQueryChange = onQueryChange,
           onDownloadClick = onDeckDownloadClick,
           onDeleteLocalClick = onDeckDeleteLocalClick,
+          onCancelClick = onDeckCancelClick,
           onToggleNext = onDeckToggleNext,
         )
       } else {

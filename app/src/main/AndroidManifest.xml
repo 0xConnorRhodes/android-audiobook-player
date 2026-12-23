@@ -5,6 +5,7 @@
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -25,10 +26,33 @@
     android:appCategory="audio"
     android:label="@string/app_name"
     android:localeConfig="@xml/locales_config"
+    android:networkSecurityConfig="@xml/network_security_config"
     android:supportsRtl="true"
     android:theme="@style/AppTheme"
     android:largeHeap="true"
     tools:ignore="GoogleAppIndexingWarning,UnusedAttribute">
+
+    <!-- Owns the book downloads for their whole duration; started by
+         BookDownloader through DownloadIntents.ACTION_START_DOWNLOAD,
+         stopped when no download is left running. -->
+    <service
+      android:name=".download.DownloadService"
+      android:exported="false"
+      android:foregroundServiceType="dataSync">
+      <intent-filter>
+        <action android:name="voice.core.sync.action.START_DOWNLOAD" />
+      </intent-filter>
+    </service>
+
+    <!-- The download notification's Cancel action. Package-targeted
+         by DownloadIntents.ACTION_CANCEL_DOWNLOAD, never exported. -->
+    <receiver
+      android:name=".download.DownloadCancelReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="voice.core.sync.action.CANCEL_DOWNLOAD" />
+      </intent-filter>
+    </receiver>
 
     <meta-data
       android:name="com.google.android.gms.car.application"

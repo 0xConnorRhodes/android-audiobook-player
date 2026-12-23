@@ -56,6 +56,7 @@ internal fun OnDeckPane(
   onRefreshClick: () -> Unit,
   onDownloadClick: (OnDeckBook) -> Unit,
   onDeleteLocalClick: (OnDeckBook) -> Unit,
+  onCancelClick: (OnDeckBook) -> Unit,
   onNextFilterToggle: () -> Unit,
   onToggleNext: (OnDeckBook) -> Unit,
 ) {
@@ -72,6 +73,7 @@ internal fun OnDeckPane(
       onRefreshClick = onRefreshClick,
       onDownloadClick = onDownloadClick,
       onDeleteLocalClick = onDeleteLocalClick,
+      onCancelClick = onCancelClick,
       onNextFilterToggle = onNextFilterToggle,
       onToggleNext = onToggleNext,
     )
@@ -86,6 +88,7 @@ private fun OnDeckPaneContent(
   onRefreshClick: () -> Unit,
   onDownloadClick: (OnDeckBook) -> Unit,
   onDeleteLocalClick: (OnDeckBook) -> Unit,
+  onCancelClick: (OnDeckBook) -> Unit,
   onNextFilterToggle: () -> Unit,
   onToggleNext: (OnDeckBook) -> Unit,
 ) {
@@ -174,7 +177,8 @@ private fun OnDeckPaneContent(
           downloads = viewState.downloads,
           downloadedFolders = viewState.downloadedFolders,
           onDownloadClick = onDownloadClick,
-      onDeleteLocalClick = onDeleteLocalClick,
+          onDeleteLocalClick = onDeleteLocalClick,
+          onCancelClick = onCancelClick,
           onToggleNext = onToggleNext,
         )
       }
@@ -193,6 +197,7 @@ internal fun OnDeckSearchContent(
   onQueryChange: (String) -> Unit,
   onDownloadClick: (OnDeckBook) -> Unit,
   onDeleteLocalClick: (OnDeckBook) -> Unit,
+  onCancelClick: (OnDeckBook) -> Unit,
   onToggleNext: (OnDeckBook) -> Unit,
 ) {
   val entries = remember(query, books) { books.searchEntries(query) }
@@ -242,6 +247,7 @@ internal fun OnDeckSearchContent(
       downloadedFolders = downloadedFolders,
       onDownloadClick = onDownloadClick,
       onDeleteLocalClick = onDeleteLocalClick,
+      onCancelClick = onCancelClick,
       onToggleNext = onToggleNext,
     )
   }
@@ -257,6 +263,7 @@ private fun LazyListScope.entryItems(
   downloadedFolders: Set<String>,
   onDownloadClick: (OnDeckBook) -> Unit,
   onDeleteLocalClick: (OnDeckBook) -> Unit,
+  onCancelClick: (OnDeckBook) -> Unit,
   onToggleNext: (OnDeckBook) -> Unit,
 ) {
   items(entries, key = { it.key }) { entry ->
@@ -278,6 +285,7 @@ private fun LazyListScope.entryItems(
                 downloaded = book.folderName in downloadedFolders,
                 onDownloadClick = { onDownloadClick(book) },
                 onDeleteLocalClick = { onDeleteLocalClick(book) },
+                onCancelClick = { onCancelClick(book) },
                 onToggleNext = { onToggleNext(book) },
               )
             }
@@ -293,6 +301,7 @@ private fun LazyListScope.entryItems(
           downloaded = entry.book.folderName in downloadedFolders,
           onDownloadClick = { onDownloadClick(entry.book) },
           onDeleteLocalClick = { onDeleteLocalClick(entry.book) },
+          onCancelClick = { onCancelClick(entry.book) },
           onToggleNext = { onToggleNext(entry.book) },
         )
       }
@@ -351,6 +360,7 @@ private fun OnDeckRow(
   downloaded: Boolean,
   onDownloadClick: () -> Unit,
   onDeleteLocalClick: () -> Unit,
+  onCancelClick: () -> Unit,
   onToggleNext: () -> Unit,
 ) {
   val context = LocalContext.current
@@ -407,11 +417,16 @@ private fun OnDeckRow(
         when {
           downloadState?.status == DownloadStatus.Downloading -> {
             Column(horizontalAlignment = Alignment.End) {
-              CircularProgressIndicator(
-                progress = { downloadState.fraction },
-                modifier = Modifier.size(24.dp),
-                strokeWidth = 2.dp,
-              )
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                  progress = { downloadState.fraction },
+                  modifier = Modifier.size(24.dp),
+                  strokeWidth = 2.dp,
+                )
+                TextButton(onClick = onCancelClick) {
+                  Text(stringResource(StringsR.string.on_deck_action_cancel))
+                }
+              }
               Text(
                 text = "${(downloadState.fraction * 100).toInt()}%",
                 style = MaterialTheme.typography.labelSmall,

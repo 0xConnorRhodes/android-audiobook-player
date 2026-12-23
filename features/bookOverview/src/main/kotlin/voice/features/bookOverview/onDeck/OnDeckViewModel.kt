@@ -9,10 +9,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import voice.core.common.DispatcherProvider
 import voice.core.common.MainScope
+import voice.core.data.Book
+import voice.core.data.repo.BookRepository
 import voice.core.logging.api.Logger
+import voice.core.playback.PlayerController
 import voice.core.scanner.MediaScanTrigger
 import voice.core.sync.BookDownloader
 import voice.core.sync.DownloadState
+import voice.core.sync.DownloadStatus
 import voice.core.sync.OnDeckApi
 import voice.core.sync.OnDeckBook
 import voice.core.sync.OnDeckCatalog
@@ -30,6 +34,41 @@ data class OnDeckViewState(
   val downloadedFolders: Set<String> = emptySet(),
 )
 
+/**
+ * The folders of [books] that are already on this device, keyed by the
+ * server's folder name.
+ *
+ * A book counts as downloaded when it is present in the LOCAL LIBRARY,
+ * not merely in the app's download storage: a copy the library holds
+ * from a folder picked before the download flow existed (kept under
+ * the server's phone name, with the sequence prefix stripped, or at
+ * any other scanned location) must mark the book downloaded exactly
+ * like a copy in the download roots does. The local book's folder name
+ * comes from its book id, the same leaf-folder extraction the
+ * return-to-on-deck flow uses. The download-root probe stays in the
+ * union so a book that just finished downloading flips over before the
+ * next library scan lands.
+ */
+internal fun downloadedFolders(
+  books: List<OnDeckBook>,
+  localBooks: List<Book>,
+  storageHasBook: (String) -> Boolean,
+): Set<String> {
+  val localFolderNames = localBooks
+    .asSequence()
+    .filter { it.content.isActive }
+    .mapNotNull { OnDeckApi.phoneFolderName(it.id) }
+    .toSet()
+  return books
+    .filter { book ->
+      book.folderName in localFolderNames ||
+        book.phoneName in localFolderNames ||
+        storageHasBook(book.folderName)
+    }
+    .map { it.folderName }
+    .toSet()
+}
+
 @SingleIn(BookOverviewScope::class)
 @Inject
 class OnDeckViewModel(
@@ -37,11 +76,15 @@ class OnDeckViewModel(
   private val catalog: OnDeckCatalog,
   private val nextQueue: OnDeckNextQueue,
   private val downloader: BookDownloader,
+  private val bookRepository: BookRepository,
   private val mediaScanTrigger: MediaScanTrigger,
+  private val playerController: PlayerController,
   dispatcherProvider: DispatcherProvider,
 ) {
   private val scope = MainScope(dispatcherProvider)
   internal val state: MutableState<OnDeckViewState> = mutableStateOf(OnDeckViewState())
+
+  private var hadFinishedDownload = false
 
   init {
     scope.launch {
@@ -55,24 +98,25 @@ class OnDeckViewModel(
       }
     }
     scope.launch {
-      combine(catalog.snapshot, nextQueue.pending) { snap, pending ->
-        snap.books.map { book ->
+      combine(
+        catalog.snapshot,
+        nextQueue.pending,
+        bookRepository.flow(),
+        downloader.downloads,
+      ) { snap, pending, localBooks, downloads ->
+        val books = snap.books.map { book ->
           book.copy(next = pending[book.folderName] ?: book.next)
         }
-      }.collect { books ->
-        state.value = state.value.copy(
+        OnDeckViewState(
           books = books,
-          downloadedFolders = books
-            .filter { downloader.isDownloaded(it.folderName) }
-            .map { it.folderName }
-            .toSet(),
+          loading = snap.loading,
+          error = snap.error,
+          downloads = downloads,
+          downloadedFolders = downloadedFolders(books, localBooks) {
+            downloader.isDownloaded(it)
+          },
         )
-      }
-    }
-    scope.launch {
-      catalog.snapshot.collect { snap ->
-        state.value = state.value.copy(loading = snap.loading, error = snap.error)
-      }
+      }.collect { state.value = it }
     }
     scope.launch {
       catalog.refreshing.collect { refreshing ->
@@ -82,18 +126,14 @@ class OnDeckViewModel(
     scope.launch {
       downloader.downloads.collect { downloads ->
         val finished = downloads.values.any {
-          it.status == voice.core.sync.DownloadStatus.Done
+          it.status == DownloadStatus.Done
         }
-        state.value = state.value.copy(
-          downloads = downloads,
-          downloadedFolders = state.value.books
-            .filter { downloader.isDownloaded(it.folderName) }
-            .map { it.folderName }
-            .toSet(),
-        )
-        if (finished) {
+        if (finished && !hadFinishedDownload) {
           // A completed download joins the local library.
+          hadFinishedDownload = true
           mediaScanTrigger.scan()
+        } else if (!finished) {
+          hadFinishedDownload = false
         }
       }
     }
@@ -120,18 +160,38 @@ class OnDeckViewModel(
 
   /**
    * Downloads the book into app storage. The server copy stays in
-   * on-deck; nothing on the server moves.
+   * on-deck; nothing on the server moves. The transfer runs in the
+   * foreground service, so leaving the app cannot stop it.
    */
   fun download(book: OnDeckBook) {
     state.value = state.value.copy(error = null, message = null)
     downloader.download(book)
   }
 
-  /** Deletes only the downloaded copy. The book stays listed on the server. */
+  /** Cancels the running download of [book]: the transfer stops, the
+   *  partial copy is discarded, and the row returns to Download. */
+  fun cancel(book: OnDeckBook) {
+    state.value = state.value.copy(error = null, message = null)
+    downloader.cancel(book.folderName)
+    mediaScanTrigger.scan()
+  }
+
+  /** Deletes every local copy of [book]: the download-root copy and
+   *  any other copy the local library sees (a folder picked before the
+   *  download flow existed, held under the phone name). The book stays
+   *  listed on the server. */
   fun deleteLocal(book: OnDeckBook) {
     scope.launch {
       try {
         downloader.deleteLocal(book.folderName)
+        val names = setOf(book.folderName, book.phoneName)
+        bookRepository.all()
+          .filter { it.content.isActive }
+          .filter { OnDeckApi.phoneFolderName(it.id) in names }
+          .forEach {
+            playerController.pauseIfCurrentBook(it.id)
+            mediaScanTrigger.hideUntilGone(it.id)
+          }
         mediaScanTrigger.scan()
         state.value = state.value.copy(
           downloadedFolders = state.value.downloadedFolders - book.folderName,

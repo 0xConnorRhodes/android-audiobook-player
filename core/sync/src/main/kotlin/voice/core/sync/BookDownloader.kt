@@ -1,23 +1,35 @@
 package voice.core.sync
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import voice.core.logging.api.Logger
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.ConcurrentHashMap
 
 public sealed interface DownloadStatus {
   public data object Downloading : DownloadStatus
@@ -45,6 +57,19 @@ public data class DownloadState(
  * cleanly when the server does not honor ranges. Progress is
  * published in [downloads] for the in-app UI and mirrored to a
  * system notification while a download runs.
+ *
+ * The transfer itself runs inside [DownloadService], a foreground
+ * service: [download] only records the intent to download and starts
+ * the service, and the service drives [transfer] until every
+ * download ends. That is what keeps a download alive when the user
+ * leaves the app, which is exactly when a plain coroutine in the UI
+ * layer dies.
+ *
+ * A running download can be cancelled with [cancel]: the transfer
+ * stops, the partial copy is discarded, the book's download state is
+ * cleared, and the row returns to the plain Download state. Cancels
+ * are published on [cancellations] so the library can rescan and
+ * never show a cancelled book.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -56,8 +81,15 @@ public class BookDownloader(
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+  /** One active transfer per folder, so cancel and duplicate starts can find it. */
+  private val jobs = ConcurrentHashMap<String, Job>()
+
   public val downloads: StateFlow<Map<String, DownloadState>>
     field = MutableStateFlow(emptyMap())
+
+  /** Folder names whose download was cancelled by the user. */
+  public val cancellations: SharedFlow<String>
+    field = MutableSharedFlow(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
   public fun isDownloaded(folderName: String): Boolean = storage.isDownloaded(folderName)
 
@@ -65,19 +97,67 @@ public class BookDownloader(
     val folderName = book.folderName
     if (downloads.value[folderName]?.status == DownloadStatus.Downloading) return
     update(folderName) { DownloadState(folderName = folderName) }
-    scope.launch {
+    // The transfer itself lives in the foreground service, so it keeps
+    // running when the user leaves the app. The service shell is an app
+    // module component; core.sync reaches it by action plus package.
+    val intent = Intent(DownloadIntents.ACTION_START_DOWNLOAD)
+      .setPackage(context.packageName)
+      .putExtra(DownloadIntents.EXTRA_FOLDER_NAME, folderName)
+      .putExtra(DownloadIntents.EXTRA_TITLE, book.title)
+    context.startForegroundService(intent)
+  }
+
+  /**
+   * Runs the transfer for [book], publishing progress in [downloads].
+   * Called by [DownloadService], which stays foreground until every
+   * transfer it started has ended. Returns the job, so the service can
+   * hold its lifetime open until it completes.
+   */
+  public fun transfer(book: OnDeckBook): Job {
+    val folderName = book.folderName
+    jobs[folderName]?.takeIf { it.isActive }?.let { return it }
+    update(folderName) { DownloadState(folderName = folderName) }
+    val job = scope.launch {
       try {
         downloadNow(book)
         update(folderName) { it.copy(status = DownloadStatus.Done) }
         notifyFinished(book.title, failed = false)
+      } catch (e: CancellationException) {
+        withContext(NonCancellable) {
+          Logger.i("Download of $folderName cancelled; discarding the partial copy")
+          // Delete the partial files first and only then clear the
+          // download state: the row must never fall back to plain
+          // Download while a partial copy the downloaded check would
+          // mistake for the book is still on disk.
+          storage.deleteLocal(folderName)
+          downloads.value = downloads.value - folderName
+        }
+        cancellations.tryEmit(folderName)
+        throw e
       } catch (e: Exception) {
         Logger.e(e, "Download of $folderName failed")
         update(folderName) {
           it.copy(status = DownloadStatus.Failed(e.message ?: e::class.java.simpleName))
         }
         notifyFinished(book.title, failed = true)
+      } finally {
+        jobs.remove(folderName)
       }
     }
+    jobs[folderName] = job
+    return job
+  }
+
+  /**
+   * Cancels the download of [folderName]: stops the transfer, discards
+   * the partial copy, clears the download state, and removes the
+   * notification. The row returns to the plain Download state, and no
+   * partial folder is left behind for the library or the downloaded
+   * check to mistake for the book.
+   */
+  public fun cancel(folderName: String) {
+    clearNotifications()
+    jobs.remove(folderName)?.cancel()
   }
 
   /** Downloads every file of the book. Visible for tests. */
@@ -104,6 +184,7 @@ public class BookDownloader(
     file: OnDeckFile,
     onProgress: (Long) -> Unit,
   ): Long {
+    val coroutineContext = currentCoroutineContext()
     val finalFile = File(targetDir, file.name)
     if (finalFile.isFile && (file.size == 0L || finalFile.length() == file.size)) {
       onProgress(finalFile.length())
@@ -127,6 +208,10 @@ public class BookDownloader(
           output = FileOutputStream(partFile, append)
         },
       ) { buffer, count ->
+        // Cooperative cancellation: cancel() must stop the blocking
+        // read loop of the HTTP call, tear the connection down, and
+        // leave the partial file for the cleanup to discard.
+        coroutineContext.ensureActive()
         val out = output ?: FileOutputStream(partFile, false).also { output = it }
         out.write(buffer, 0, count)
         written += count
@@ -147,7 +232,11 @@ public class BookDownloader(
     }
   }
 
-  /** Deletes the local copy, from whichever storage holds it. The server copy is untouched. */
+  /**
+   * Deletes the local copy, from whichever storage holds it, and
+   * forgets any download state for the book. The server copy is
+   * untouched. Returns true when anything was deleted.
+   */
   public suspend fun deleteLocal(folderName: String): Boolean = withContext(Dispatchers.IO) {
     val deleted = storage.deleteLocal(folderName)
     downloads.value = downloads.value - folderName
@@ -166,21 +255,56 @@ public class BookDownloader(
     }
   }
 
-  private fun notifyProgress(state: DownloadState) {
+  /** The notification the foreground service shows for its lifetime. */
+  public fun foregroundNotification(): Notification {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     ensureChannel(manager)
+    return progressBuilder(DownloadState(folderName = ""), indeterminate = true, cancelAction = false)
+      .build()
+  }
+
+  private fun progressBuilder(
+    state: DownloadState,
+    indeterminate: Boolean = false,
+    cancelAction: Boolean = true,
+  ): NotificationCompat.Builder {
     val builder = NotificationCompat.Builder(context, CHANNEL_ID)
       .setSmallIcon(android.R.drawable.stat_sys_download)
       .setContentTitle("Downloading book")
       .setOngoing(true)
       .setOnlyAlertOnce(true)
-    if (state.totalBytes > 0) {
+    if (cancelAction) {
+      builder.addAction(
+        android.R.drawable.ic_menu_close_clear_cancel,
+        "Cancel",
+        cancelPendingIntent(state.folderName),
+      )
+    }
+    if (indeterminate || state.totalBytes <= 0) {
+      builder.setProgress(0, 0, true)
+    } else {
       builder.setProgress(1000, (state.fraction * 1000).toInt(), false)
         .setContentText("${(state.fraction * 100).toInt()}%")
-    } else {
-      builder.setProgress(0, 0, true)
     }
-    manager.notify(NOTIFICATION_ID, builder.build())
+    return builder
+  }
+
+  private fun cancelPendingIntent(folderName: String): PendingIntent {
+    val intent = Intent(DownloadIntents.ACTION_CANCEL_DOWNLOAD)
+      .setPackage(context.packageName)
+      .putExtra(DownloadIntents.EXTRA_FOLDER_NAME, folderName)
+    return PendingIntent.getBroadcast(
+      context,
+      0,
+      intent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+  }
+
+  private fun notifyProgress(state: DownloadState) {
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    ensureChannel(manager)
+    manager.notify(NOTIFICATION_ID, progressBuilder(state).build())
   }
 
   private fun notifyFinished(
@@ -196,7 +320,13 @@ public class BookDownloader(
       .setContentTitle(if (failed) "Download failed" else "Download finished")
       .setContentText(title)
       .setOngoing(false)
-    manager.notify(NOTIFICATION_ID, builder.build())
+    manager.notify(FINISHED_NOTIFICATION_ID, builder.build())
+  }
+
+  private fun clearNotifications() {
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    manager.cancel(NOTIFICATION_ID)
+    manager.cancel(FINISHED_NOTIFICATION_ID)
   }
 
   private fun ensureChannel(manager: NotificationManager) {
@@ -210,5 +340,6 @@ public class BookDownloader(
   private companion object {
     const val CHANNEL_ID = "book_downloads"
     const val NOTIFICATION_ID = 4711
+    const val FINISHED_NOTIFICATION_ID = 4712
   }
 }

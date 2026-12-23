@@ -1,3 +1,13 @@
+* Downloads keep running outside the app, a download can be cancelled, and a book the library already holds shows as downloaded
+
+Three fixes for the on-deck download flow, from the v97 test on the phone.
+
+A book that is already on this phone now shows the Downloaded state with a Delete local copy button, and its row no longer offers Download. The downloaded check used to look only inside the app's download storage, so a copy the library holds from a folder picked before the download flow existed was invisible to it: the row kept offering Download and a second download of the same book could start. The downloaded state now follows the book's actual presence in the local library. A book counts as downloaded when the library holds a copy whose folder name matches the server's folder name or the phone name the server derives by stripping the series sequence prefix, or when the download storage holds a complete copy. Deleting the local copy removes the download storage copy and any other copy the library sees (the same delete path the return-to-on-deck flow uses), and Download comes back.
+
+A running download can be cancelled. While a download runs, the row shows its progress next to a Cancel button, and the system notification carries the same Cancel action. Cancelling stops the transfer, deletes the partial files, clears the download state, removes the notification, and the row returns to the plain Download state. The partial folder is deleted before the download state clears, so no half-downloaded folder can be mistaken for the book by the library or by the downloaded check. A cancelled book does not appear in the On phone library; the cancel triggers a library rescan.
+
+A download now runs inside a foreground service for its whole duration, with a dataSync service type. Previously the transfer ran in a plain coroutine, and leaving the app stopped it: the 3.2 GB Astral Prime download failed the moment the app went to the background. The download still writes files one at a time through the .part resume path, so a genuine network failure keeps the existing resume and retry behavior. On the emulator, a download started and the app sent to the home screen ends with the download completed and a Download finished notification.
+
 * Books download from the server into app storage, with an SD card option (v97)
 
 Books no longer reach this phone through a file sync tool and a

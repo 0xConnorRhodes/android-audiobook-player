@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Prod traffic is https-only. The e2e fixtures and the local test
+         backend run plain http on the device's loopback (adb reverse
+         points 127.0.0.1 at the host, 10.0.2.2 is the emulator host
+         alias); cleartext stays pinned to those two IPs so nothing
+         else ever goes out unencrypted. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>
