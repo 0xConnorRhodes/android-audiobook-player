@@ -1,4 +1,4 @@
-* Books download from the server into app storage, with an SD card option
+* Books download from the server into app storage, with an SD card option (v97)
 
 Books no longer reach this phone through a file sync tool and a
 folder you pick. Every book stays in the on-deck folder on the server
