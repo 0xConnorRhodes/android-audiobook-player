@@ -1,4 +1,4 @@
-* A finished download appears in the On phone list right away, not just after a full restart
+* A finished download appears in the On phone list right away, not just after a full restart (v100)
 
 A completed download wrote its files into app storage and the On Deck row flipped to Downloaded, but the book never showed up in the On phone list until the app process died and came back. The library rescan that brings a finished download into the list lived in the On Deck view model behind a "first finished download" latch: the download state keeps every Done entry for the life of the process, so the first download scanned and listed, and every download after it in the same process completed without a scan. On a phone where swiping the app away leaves the process alive (OnePlus does), even leaving and reopening the app never produced the fresh scan, so the book stayed missing. The scan could also be dropped outright when it landed while another scan was running.
 
