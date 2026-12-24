@@ -60,6 +60,16 @@ class BookDownloaderTest {
   private var failOnFile: Boolean = false
   private val ranges = mutableListOf<String?>()
 
+  /** How many times the fake served the file endpoint. */
+  private var fileAttempts = 0
+
+  /** When set, the (non-range) file response ends after this many bytes,
+   *  simulating a server that hangs up mid-file. */
+  private var truncateFileBodyAt: Int = 0
+
+  /** When set, the file endpoint answers with this HTTP code. */
+  private var fileHttpError: Int = 0
+
   /** When set, the (non-range) file response blocks mid-body on [latch]
    *  so the test can cancel a running transfer. */
   private var blockFileBody: Boolean = false
@@ -87,7 +97,17 @@ class BookDownloaderTest {
       path.startsWith("/audiobooks/files/") ->
         """{"files":[{"name":"01.mp3","size":${fileBytes.size}}]}"""
       path.startsWith("/audiobooks/file/") -> {
+        fileAttempts++
         if (failOnFile) throw IOException("network lost")
+        if (fileHttpError > 0) {
+          return Response.Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_1_1)
+            .code(fileHttpError)
+            .message("test")
+            .body("{\"error\":\"nope\"}".toResponseBody("application/json".toMediaType()))
+            .build()
+        }
         ranges += request.header("Range")
         val range = request.header("Range")
         if (range != null) {
@@ -101,7 +121,12 @@ class BookDownloaderTest {
             .build()
         }
         val responseBody: okhttp3.ResponseBody =
-          if (blockFileBody) BlockingBody(fileBytes, latch) else fileBytes.toResponseBody("audio/mpeg".toMediaType())
+          when {
+            blockFileBody -> BlockingBody(fileBytes, latch)
+            truncateFileBodyAt > 0 -> fileBytes.sliceArray(0 until truncateFileBodyAt)
+              .toResponseBody("audio/mpeg".toMediaType())
+            else -> fileBytes.toResponseBody("audio/mpeg".toMediaType())
+          }
         return Response.Builder()
           .request(request)
           .protocol(Protocol.HTTP_1_1)
@@ -307,6 +332,52 @@ class BookDownloaderTest {
     assertFalse(dl.isDownloaded("Test Book"))
     assertTrue(dl.downloads.value.isEmpty(), "the download state is cleared")
     assertEquals(listOf("Test Book"), cancellations)
+  }
+
+  @Test
+  fun `a transient failure resumes automatically and completes without a manual retry`() = runTest {
+    // The phone defect: a network gap killed the transfer and the
+    // download sat on Failed until Retry was tapped. Here the server
+    // hangs up mid-file; the very next attempt must resume from the
+    // partial file on its own and finish the book.
+    val internal = java.nio.file.Files.createTempDirectory("internal").toFile()
+    val dl = downloader(sdToggle = false, internal = internal, sd = null)
+    truncateFileBodyAt = 4
+    dl.downloadNow(book())
+    assertEquals(2, fileAttempts, "one truncation, one resuming attempt")
+    assertEquals("bytes=4-", ranges.last())
+    assertEquals(fileBytes.toList(), File(internal, "Test Book/01.mp3").readBytes().toList())
+    assertFalse(File(internal, "Test Book/01.mp3.part").exists())
+  }
+
+  @Test
+  fun `an http client error fails the download without retrying`() = runTest {
+    // A bad key or a missing file answers the same way every time; the
+    // transfer must surface it instead of burning the backoff schedule.
+    val internal = java.nio.file.Files.createTempDirectory("internal").toFile()
+    val dl = downloader(sdToggle = false, internal = internal, sd = null)
+    fileHttpError = 404
+    assertFailsWith<OnDeckApiException> { dl.downloadNow(book()) }
+    assertEquals(1, fileAttempts)
+  }
+
+  @Test
+  fun `the progress notification carries the book title`() = runTest {
+    val internal = java.nio.file.Files.createTempDirectory("internal").toFile()
+    val dl = downloader(sdToggle = false, internal = internal, sd = null)
+    val context = RuntimeEnvironment.getApplication()
+    blockFileBody = true
+    val job = dl.transfer(book())
+    awaitUntil { (File(internal, "Test Book/01.mp3.part").length()) > 0 }
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+    // 4711: BookDownloader.NOTIFICATION_ID, the progress notification.
+    val progress = shadowOf(manager).getNotification(4711)
+    assertEquals("Test Book", shadowOf(progress).contentTitle.toString())
+    assertTrue(shadowOf(progress).isOngoing())
+    // Cancel path cleanup, so no partial copy or blocked job leaks.
+    dl.cancel("Test Book")
+    latch.countDown()
+    job.join()
   }
 
   private fun awaitUntil(timeoutMs: Long = 10_000, condition: () -> Boolean) {

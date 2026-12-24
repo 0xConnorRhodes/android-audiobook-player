@@ -157,4 +157,16 @@ class OnDeckApiTest {
     assertEquals(4L, result.bytesWritten)
     assertEquals(true, result.resumed)
   }
+
+  @Test
+  fun `the download call escapes the shared client's call timeout`() = runTest {
+    // The shared client bounds every call at 15 s for API calls and
+    // Couch pushes, and a callTimeout also bounds the streamed download
+    // body — which is what killed every book longer than 15 s of
+    // transfer mid-flight. The download must run without the whole-call
+    // deadline, keeping a per-read timeout as stall detection.
+    val client = api("http://127.0.0.1:9", "secret").downloadClient
+    assertEquals(0, client.callTimeoutMillis)
+    assertEquals(30_000, client.readTimeoutMillis)
+  }
 }

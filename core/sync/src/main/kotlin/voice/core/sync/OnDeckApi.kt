@@ -16,6 +16,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import voice.core.data.BookId
 import voice.core.logging.api.Logger
+import java.util.concurrent.TimeUnit
 
 @Serializable
 public data class OnDeckSeries(
@@ -83,6 +84,22 @@ public class OnDeckApi(
   private val json = Json { ignoreUnknownKeys = true }
   private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
+  /**
+   * The client the download calls run on. The shared client bounds every
+   * call with a 15 second callTimeout sized for API calls and Couch
+   * pushes, and a callTimeout bounds the whole call including the
+   * streamed body, so every book longer than 15 seconds of transfer
+   * died mid-flight and only went on after a manual Retry. The download
+   * client drops the whole-call deadline and keeps a per-read timeout
+   * instead: it fires only when no bytes arrive for its full duration,
+   * so a slow transfer survives and a stalled one is still caught.
+   * newBuilder() shares the shared client's pool and dispatcher.
+   */
+  internal val downloadClient: OkHttpClient = client.newBuilder()
+    .callTimeout(0, TimeUnit.MILLISECONDS)
+    .readTimeout(30, TimeUnit.SECONDS)
+    .build()
+
   public val apiKey: String get() = config.apiKey
 
   public fun absoluteCoverUrl(coverUrl: String?): String? {
@@ -129,11 +146,11 @@ public class OnDeckApi(
   }
 
   /**
-   * Streams one book file into [sink]. When [resumeFrom] is positive a
-   * Range header asks the server for the remaining bytes; the result
-   * says whether the server honored it (206) or sent the whole file
-   * (200), so the caller can append or restart accordingly. Returns
-   * the number of bytes written.
+   * Streams one book file into [sink] on [downloadClient]. When
+   * [resumeFrom] is positive a Range header asks the server for the
+   * remaining bytes; the result says whether the server honored it (206)
+   * or sent the whole file (200), so the caller can append or restart
+   * accordingly. Returns the number of bytes written.
    */
   public suspend fun downloadFile(
     folderName: String,
@@ -156,7 +173,7 @@ public class OnDeckApi(
     if (resumeFrom > 0) {
       builder.header("Range", "bytes=$resumeFrom-")
     }
-    client.newCall(builder.build()).execute().use { resp ->
+    downloadClient.newCall(builder.build()).execute().use { resp ->
       if (!resp.isSuccessful) {
         val body = resp.body.string()
         Logger.e("OnDeckApi download $folderName/$fileName failed: ${resp.code} $body")
