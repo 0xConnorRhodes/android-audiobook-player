@@ -19,8 +19,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.content.FileProvider
 import androidx.navigation3.runtime.NavEntry
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
@@ -37,6 +39,10 @@ import voice.features.settings.views.sleeptimer.AutoSleepTimerCard
 import voice.navigation.Destination
 import voice.navigation.NavEntryProvider
 import voice.core.strings.R as StringsR
+
+import android.content.Context
+import android.content.Intent
+import java.io.File
 
 @Composable
 @Preview
@@ -289,12 +295,21 @@ fun Settings() {
   val viewModel = retain<SettingsViewModel> { rootGraphAs<SettingsGraph>().settingsViewModel }
   val snackbarHostState = remember { SnackbarHostState() }
   val viewState = viewModel.viewState()
+  val context = LocalContext.current
   val currentDeveloperMenuUnlockedMessage = rememberUpdatedState("Developer Menu unlocked")
   LaunchedEffect(viewModel) {
     viewModel.viewEffects.collect { viewEffect ->
       when (viewEffect) {
         SettingsViewEffect.DeveloperMenuUnlocked -> {
           snackbarHostState.showSnackbar(currentDeveloperMenuUnlockedMessage.value)
+        }
+        SettingsViewEffect.NoDiagnosticsFile -> {
+          snackbarHostState.showSnackbar(
+            context.getString(StringsR.string.settings_share_diagnostics_missing),
+          )
+        }
+        is SettingsViewEffect.ShareDiagnostics -> {
+          shareDiagnosticsFile(context, viewEffect.file)
         }
       }
     }
@@ -362,4 +377,22 @@ private fun Dialog(
       SyncServerValueDialog(dialog, listener)
     }
   }
+}
+
+/**
+ * Opens the share sheet for the local diagnostics events file. The
+ * authority matches the FileProvider in the app manifest
+ * (${applicationId}.diagnosticsprovider).
+ */
+private fun shareDiagnosticsFile(context: Context, file: File) {
+  val uri = FileProvider.getUriForFile(
+    context,
+    context.packageName + ".diagnosticsprovider",
+    file,
+  )
+  val send = Intent(Intent.ACTION_SEND)
+    .setType("application/json")
+    .putExtra(Intent.EXTRA_STREAM, uri)
+    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+  context.startActivity(Intent.createChooser(send, null))
 }

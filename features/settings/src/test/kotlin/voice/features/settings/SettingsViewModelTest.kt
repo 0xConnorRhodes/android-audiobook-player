@@ -28,10 +28,12 @@ import voice.core.sync.ConnectionTestResult
 import voice.core.sync.ConnectionTester
 import voice.core.sync.SyncSettings
 import voice.core.sync.SyncLogger
+import voice.core.sync.Telemetry
 import voice.navigation.Destination
 import voice.navigation.LibraryPage
 import voice.navigation.LibraryPageController
 import voice.navigation.Navigator
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -68,6 +70,9 @@ class SettingsViewModelTest {
   }
   private val syncSettings = FakeSyncSettings()
   private val connectionTester = FakeConnectionTester()
+  private val telemetry = mockk<Telemetry> {
+    every { eventsFile() } returns null
+  }
 
   private val viewModel = SettingsViewModel(
     themeModeStore = themeModeStore,
@@ -87,6 +92,7 @@ class SettingsViewModelTest {
     dynamicColorAvailability = dynamicColorAvailability,
     syncLogger = SyncLogger(),
     syncSettings = syncSettings,
+    telemetry = telemetry,
     bookStorage = mockk { every { sdAvailable() } returns false },
     connectionTester = connectionTester,
     dispatcherProvider = DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
@@ -282,6 +288,34 @@ class SettingsViewModelTest {
     assertEquals(expected = true, actual = syncSettings.diagnosticsEnabled.value)
     viewModel.toggleDiagnostics(false)
     assertEquals(expected = false, actual = syncSettings.diagnosticsEnabled.value)
+  }
+
+  @Test
+  fun `shareDiagnostics without an events file emits the missing-file effect`() = scope.runTest {
+    every { telemetry.eventsFile() } returns null
+
+    viewModel.viewEffects.test {
+      viewModel.shareDiagnostics()
+
+      assertIs<SettingsViewEffect.NoDiagnosticsFile>(awaitItem())
+    }
+  }
+
+  @Test
+  fun `shareDiagnostics emits the events file to share`() = scope.runTest {
+    val events = Files.createTempDirectory("diagnostics")
+      .resolve("telemetry")
+      .resolve("events.jsonl")
+      .toFile()
+    every { telemetry.eventsFile() } returns events
+
+    viewModel.viewEffects.test {
+      viewModel.shareDiagnostics()
+
+      val effect = awaitItem()
+      assertIs<SettingsViewEffect.ShareDiagnostics>(effect)
+      assertEquals(expected = events, actual = effect.file)
+    }
   }
 
   @Test

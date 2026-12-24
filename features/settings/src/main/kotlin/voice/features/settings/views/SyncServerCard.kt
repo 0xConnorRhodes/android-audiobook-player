@@ -152,6 +152,15 @@ fun SyncServerCard(
       )
     },
   )
+  ListItem(
+    modifier = Modifier.clickable { listener.shareDiagnostics() },
+    headlineContent = {
+      Text(stringResource(StringsR.string.settings_sync_server_share_diagnostics))
+    },
+    supportingContent = {
+      Text(stringResource(StringsR.string.settings_sync_server_share_diagnostics_summary))
+    },
+  )
 }
 
 /**

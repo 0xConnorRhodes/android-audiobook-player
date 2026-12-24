@@ -41,6 +41,7 @@ import voice.core.sync.BookStorage
 import voice.core.sync.ConnectionTester
 import voice.core.sync.SyncLogger
 import voice.core.sync.SyncSettings
+import voice.core.sync.Telemetry
 import java.time.LocalTime
 
 @Inject
@@ -72,6 +73,7 @@ class SettingsViewModel(
   private val dynamicColorAvailability: DynamicColorAvailability,
   private val syncLogger: SyncLogger,
   private val syncSettings: SyncSettings,
+  private val telemetry: Telemetry,
   private val bookStorage: BookStorage,
   private val connectionTester: ConnectionTester,
   dispatcherProvider: DispatcherProvider,
@@ -364,6 +366,17 @@ class SettingsViewModel(
 
   override fun toggleDiagnostics(checked: Boolean) {
     syncSettings.setDiagnosticsEnabled(checked)
+  }
+
+  override fun shareDiagnostics() {
+    mainScope.launch {
+      val file = telemetry.eventsFile()
+      if (file == null) {
+        viewEffects.emit(SettingsViewEffect.NoDiagnosticsFile)
+      } else {
+        viewEffects.emit(SettingsViewEffect.ShareDiagnostics(file))
+      }
+    }
   }
 
   override fun toggleSdCard(checked: Boolean) {

@@ -38,6 +38,7 @@ interface SettingsListener {
   fun onSyncServerRowClick(dialog: SettingsViewState.Dialog)
   fun setSyncServerValue(dialog: SettingsViewState.Dialog, value: String)
   fun toggleDiagnostics(checked: Boolean)
+  fun shareDiagnostics()
   fun toggleSdCard(checked: Boolean)
   fun testSyncConnection()
   fun testApiConnection()
@@ -76,6 +77,7 @@ interface SettingsListener {
       override fun onSyncServerRowClick(dialog: SettingsViewState.Dialog) {}
       override fun setSyncServerValue(dialog: SettingsViewState.Dialog, value: String) {}
       override fun toggleDiagnostics(checked: Boolean) {}
+      override fun shareDiagnostics() {}
       override fun toggleSdCard(checked: Boolean) {}
       override fun testSyncConnection() {}
       override fun testApiConnection() {}

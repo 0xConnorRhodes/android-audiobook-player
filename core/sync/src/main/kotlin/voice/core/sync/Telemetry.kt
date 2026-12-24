@@ -7,6 +7,7 @@ import android.util.Log
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -76,6 +77,16 @@ public class Telemetry(
   /** Persist crash reports under [dir] and install the uncaught handler. */
   public fun attachCrashStore(dir: File) {
     filesDir = dir
+  }
+
+  /**
+   * The local diagnostics events file to share, or null when the crash
+   * store isn't attached or nothing was recorded yet. Never fabricates
+   * an empty file.
+   */
+  public fun eventsFile(): File? {
+    val dir = filesDir ?: return null
+    return Telemetry.shareableEventsFile(dir)
   }
 
   public fun installCrashHandler() {
@@ -421,17 +432,27 @@ public class Telemetry(
     val ts: String,
   )
 
-  private companion object {
-    const val TAG = "Telemetry"
-    const val EVENTS_FILE = "telemetry/events.jsonl"
-    const val CRASH_FILE = "last_crash.json"
-    const val ANR_FILE = "last_anr.json"
-    const val ROLLUP_INTERVAL_MS = 60_000L
-    const val COALESCE_MS = 75L
-    const val ANR_POLL_INTERVAL_MS = 2_000L
-    const val ANR_REPORT_THRESHOLD_MS = 4_000L
-    const val MAX_BATCH = 64
-    val telemetryDispatcher = Executors.newSingleThreadExecutor { r ->
+  public companion object {
+    public const val EVENTS_FILE: String = "telemetry/events.jsonl"
+
+    /**
+     * The events file under an app files dir that is safe to share, or
+     * null when nothing was recorded yet. The missing-file case stays a
+     * null and is never turned into an empty file.
+     */
+    public fun shareableEventsFile(filesDir: File): File? {
+      return File(filesDir, EVENTS_FILE).takeIf { it.exists() }
+    }
+
+    private const val TAG = "Telemetry"
+    private const val CRASH_FILE = "last_crash.json"
+    private const val ANR_FILE = "last_anr.json"
+    private const val ROLLUP_INTERVAL_MS = 60_000L
+    private const val COALESCE_MS = 75L
+    private const val ANR_POLL_INTERVAL_MS = 2_000L
+    private const val ANR_REPORT_THRESHOLD_MS = 4_000L
+    private const val MAX_BATCH = 64
+    private val telemetryDispatcher: CoroutineDispatcher = Executors.newSingleThreadExecutor { r ->
       Thread(r, "telemetry").apply {
         isDaemon = true
         priority = Thread.NORM_PRIORITY - 1

@@ -391,6 +391,12 @@
     <string name="settings.sync.server.diagnostics">Local diagnostics</string>
     <!-- Summary for the diagnostics toggle. -->
     <string name="settings.sync.server.diagnostics.summary">Record app events and crashes to a file on this device only. Off by default; nothing leaves the device.</string>
+    <!-- Row that shares the local diagnostics events file through the share sheet. -->
+    <string name="settings.sync.server.share_diagnostics">Share diagnostics</string>
+    <!-- Summary for the share diagnostics row. -->
+    <string name="settings.sync.server.share_diagnostics.summary">Send the local events file to another app.</string>
+    <!-- Snackbar shown when there is no diagnostics file to share yet. -->
+    <string name="settings.share_diagnostics.missing">No diagnostics file yet</string>
     <!-- Settings support row for opening the FAQ. -->
     <string name="settings.support.faq.title">FAQ</string>
     <!-- Settings support row for getting help. -->
