@@ -100,7 +100,14 @@ class MainActivity : AppCompatActivity() {
       if (granted) {
         mediaScanTrigger.scan(restartIfScanning = true)
       }
+      // With either grant settled, ask for the missing piece: the
+      // download notification is invisible without POST_NOTIFICATIONS
+      // on API 33+, and the storage grant is what unlocks the scan.
+      requestNotificationPermissionIfNeeded()
     }
+
+  private val requestNotificationPermissionLauncher: ActivityResultLauncher<String> =
+    registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
   @OptIn(ExperimentalSharedTransitionApi::class)
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -271,6 +278,25 @@ class MainActivity : AppCompatActivity() {
     }
     if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
       requestPermissionLauncher.launch(permission)
+    } else {
+      requestNotificationPermissionIfNeeded()
+    }
+  }
+
+  /**
+   * The download progress notification exists since v97, but without
+   * this runtime grant Android 13+ silently drops every notification
+   * the app posts, so a running or failing download was visible only
+   * inside the app. Asks once per install; repeated denials make the
+   * system auto-deny, which the empty callback accepts quietly.
+   */
+  private fun requestNotificationPermissionIfNeeded() {
+    if (
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+      PackageManager.PERMISSION_GRANTED
+    ) {
+      requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
   }
 
