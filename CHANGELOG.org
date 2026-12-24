@@ -1,3 +1,9 @@
+* A finished download appears in the On phone list right away, not just after a full restart
+
+A completed download wrote its files into app storage and the On Deck row flipped to Downloaded, but the book never showed up in the On phone list until the app process died and came back. The library rescan that brings a finished download into the list lived in the On Deck view model behind a "first finished download" latch: the download state keeps every Done entry for the life of the process, so the first download scanned and listed, and every download after it in the same process completed without a scan. On a phone where swiping the app away leaves the process alive (OnePlus does), even leaving and reopening the app never produced the fresh scan, so the book stayed missing. The scan could also be dropped outright when it landed while another scan was running.
+
+The hand-off now lives outside the UI: the downloader announces each finished transfer as a one-shot completion event, and an app-start trigger rescans the library for every event, restarting any scan that is already running so an in-flight scan cannot swallow the listing. A regression test drives two completions through the real transfer and asserts both reach the scanner, and the downloader-level test pins one completion event per finished transfer.
+
 * Tapping Download on Android 7 no longer crashes
 
 Starting a download called a method that only exists on Android 8 and later, so on Android 7 (API 24) tapping Download crashed before the download service could start. The start now goes through the AndroidX compatibility helper, which uses the foreground service start where it exists and a plain service start below it. The service still puts itself in the foreground as soon as it runs. A regression test pinned to API 24 covers the start, and a tap-to-download on an API 24 emulator now completes and the book shows as downloaded.
