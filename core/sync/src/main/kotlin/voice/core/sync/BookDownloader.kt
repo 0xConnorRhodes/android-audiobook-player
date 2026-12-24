@@ -20,6 +20,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +31,7 @@ import kotlinx.coroutines.withContext
 import voice.core.logging.api.Logger
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 public sealed interface DownloadStatus {
@@ -40,6 +42,7 @@ public sealed interface DownloadStatus {
 
 public data class DownloadState(
   val folderName: String,
+  val title: String = "",
   val downloadedBytes: Long = 0,
   val totalBytes: Long = 0,
   val status: DownloadStatus = DownloadStatus.Downloading,
@@ -53,11 +56,15 @@ public data class DownloadState(
  *
  * Each file is written to a ".part" sibling first and renamed into
  * place only when it is complete, so an interrupted download never
- * leaves a corrupt book behind: the next attempt resumes from the
- * partial file with a Range request, or restarts that one file
- * cleanly when the server does not honor ranges. Progress is
- * published in [downloads] for the in-app UI and mirrored to a
- * system notification while a download runs.
+ * leaves a corrupt book behind. A transient failure (a dropped
+ * connection, a stalled network, a server that hung up early) is not
+ * the end of a download: the transfer automatically resumes from the
+ * partial file with a Range request, backing off between attempts,
+ * instead of failing outright and waiting for a manual Retry. Only a
+ * failure that survives every attempt, or one no retry can fix (a bad
+ * API key, a missing file), ends the download as Failed. Progress is
+ * published in [downloads] for the in-app UI and mirrored to a system
+ * notification carrying the book title while a download runs.
  *
  * The transfer itself runs inside [DownloadService], a foreground
  * service: [download] only records the intent to download and starts
@@ -106,7 +113,7 @@ public class BookDownloader(
   public fun download(book: OnDeckBook) {
     val folderName = book.folderName
     if (downloads.value[folderName]?.status == DownloadStatus.Downloading) return
-    update(folderName) { DownloadState(folderName = folderName) }
+    update(folderName) { DownloadState(folderName = folderName, title = book.title) }
     // The transfer itself lives in the foreground service, so it keeps
     // running when the user leaves the app. The service shell is an app
     // module component; core.sync reaches it by action plus package.
@@ -129,7 +136,7 @@ public class BookDownloader(
   public fun transfer(book: OnDeckBook): Job {
     val folderName = book.folderName
     jobs[folderName]?.takeIf { it.isActive }?.let { return it }
-    update(folderName) { DownloadState(folderName = folderName) }
+    update(folderName) { DownloadState(folderName = folderName, title = book.title) }
     val job = scope.launch {
       try {
         downloadNow(book)
@@ -153,7 +160,7 @@ public class BookDownloader(
         update(folderName) {
           it.copy(status = DownloadStatus.Failed(e.message ?: e::class.java.simpleName))
         }
-        notifyFinished(book.title, failed = true)
+        notifyFinished(book.title, failed = true, error = e.message)
       } finally {
         jobs.remove(folderName)
       }
@@ -192,6 +199,20 @@ public class BookDownloader(
     }
   }
 
+  /** Thrown when the server closed the stream before the file was
+   *  complete. An IOException, so the transfer treats it as transient
+   *  and resumes from the partial file. */
+  private class TruncatedDownloadException(name: String, written: Long, size: Long) :
+    IOException("Download of $name stopped at $written of $size bytes.")
+
+  /** A failure the transfer can recover from by resuming: the socket
+   *  dropped, the read timed out on a stalled network, the server hung
+   *  up early, or it answered 5xx or 429. HTTP client errors (a bad
+   *  key, a missing file) are not transient; retrying them only delays
+   *  the same answer. */
+  private fun isTransient(e: Exception): Boolean =
+    e is IOException || (e is OnDeckApiException && (e.code >= 500 || e.code == 429))
+
   private suspend fun downloadFile(
     targetDir: File,
     folderName: String,
@@ -206,43 +227,59 @@ public class BookDownloader(
     }
     targetDir.mkdirs()
     val partFile = File(targetDir, file.name + BookStorageRoots.PART_SUFFIX)
-    val resumeFrom = if (partFile.isFile) partFile.length() else 0L
-    var written = 0L
-    var output: FileOutputStream? = null
-    try {
-      val result = api.downloadFile(
-        folderName = folderName,
-        fileName = file.name,
-        resumeFrom = resumeFrom,
-        onResponse = { resumed ->
-          // The partial file is only appended to when the server
-          // honored the Range request; otherwise it starts over.
-          val append = resumed && resumeFrom > 0
-          written = if (append) resumeFrom else 0L
-          output = FileOutputStream(partFile, append)
-        },
-      ) { buffer, count ->
-        // Cooperative cancellation: cancel() must stop the blocking
-        // read loop of the HTTP call, tear the connection down, and
-        // leave the partial file for the cleanup to discard.
-        coroutineContext.ensureActive()
-        val out = output ?: FileOutputStream(partFile, false).also { output = it }
-        out.write(buffer, 0, count)
-        written += count
-        onProgress(written)
-      }
-      output?.close()
-      output = null
-      if (file.size > 0 && written != file.size) {
-        // Keep the partial file: the next attempt resumes from it.
-        throw IllegalStateException(
-          "Download of ${file.name} stopped at $written of ${file.size} bytes.",
+    var attempt = 0
+    while (true) {
+      attempt++
+      // Fresh every attempt: each retry continues from whatever the
+      // previous attempt left on disk, so a failure in the middle of a
+      // large file costs nothing but the wait.
+      val resumeFrom = if (partFile.isFile) partFile.length() else 0L
+      var written = 0L
+      var output: FileOutputStream? = null
+      try {
+        api.downloadFile(
+          folderName = folderName,
+          fileName = file.name,
+          resumeFrom = resumeFrom,
+          onResponse = { resumed ->
+            // The partial file is only appended to when the server
+            // honored the Range request; otherwise it starts over.
+            val append = resumed && resumeFrom > 0
+            written = if (append) resumeFrom else 0L
+            output = FileOutputStream(partFile, append)
+          },
+        ) { buffer, count ->
+          // Cooperative cancellation: cancel() must stop the blocking
+          // read loop of the HTTP call, tear the connection down, and
+          // leave the partial file for the cleanup to discard.
+          coroutineContext.ensureActive()
+          val out = output ?: FileOutputStream(partFile, false).also { output = it }
+          out.write(buffer, 0, count)
+          written += count
+          onProgress(written)
+        }
+        if (file.size > 0 && written != file.size) {
+          // Keep the partial file: the next attempt resumes from it.
+          throw TruncatedDownloadException(file.name, written, file.size)
+        }
+        output?.close()
+        output = null
+        check(partFile.renameTo(finalFile)) { "Could not finish downloading ${file.name}." }
+        return written
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        if (attempt > RETRY_DELAYS_MS.size || !isTransient(e)) throw e
+        val waitMs = RETRY_DELAYS_MS[attempt - 1]
+        Logger.w(
+          e,
+          "Download of ${file.name} failed at $written of ${file.size} bytes " +
+            "(attempt $attempt); resuming in $waitMs ms",
         )
+        delay(waitMs)
+      } finally {
+        output?.close()
       }
-      check(partFile.renameTo(finalFile)) { "Could not finish downloading ${file.name}." }
-      return written
-    } finally {
-      output?.close()
     }
   }
 
@@ -284,7 +321,7 @@ public class BookDownloader(
   ): NotificationCompat.Builder {
     val builder = NotificationCompat.Builder(context, CHANNEL_ID)
       .setSmallIcon(android.R.drawable.stat_sys_download)
-      .setContentTitle("Downloading book")
+      .setContentTitle(state.title.ifBlank { "Downloading book" })
       .setOngoing(true)
       .setOnlyAlertOnce(true)
     if (cancelAction) {
@@ -316,14 +353,23 @@ public class BookDownloader(
   }
 
   private fun notifyProgress(state: DownloadState) {
+    // The read loop reports every 8 KB chunk; coalescing keeps the
+    // notification current without flooding SystemUI with an update
+    // per chunk for an 880 MB book.
+    val now = System.currentTimeMillis()
+    if (now - lastProgressNotifyAt < PROGRESS_NOTIFY_MIN_INTERVAL_MS) return
+    lastProgressNotifyAt = now
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     ensureChannel(manager)
     manager.notify(NOTIFICATION_ID, progressBuilder(state).build())
   }
 
+  private var lastProgressNotifyAt = 0L
+
   private fun notifyFinished(
     title: String,
     failed: Boolean,
+    error: String? = null,
   ) {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     ensureChannel(manager)
@@ -331,8 +377,14 @@ public class BookDownloader(
       .setSmallIcon(
         if (failed) android.R.drawable.stat_notify_error else android.R.drawable.stat_sys_download_done,
       )
-      .setContentTitle(if (failed) "Download failed" else "Download finished")
-      .setContentText(title)
+      .setContentTitle(title)
+      .setContentText(
+        when {
+          failed && error != null -> "Download failed: $error"
+          failed -> "Download failed"
+          else -> "Download finished"
+        },
+      )
       .setOngoing(false)
     manager.notify(FINISHED_NOTIFICATION_ID, builder.build())
   }
@@ -355,5 +407,12 @@ public class BookDownloader(
     const val CHANNEL_ID = "book_downloads"
     const val NOTIFICATION_ID = 4711
     const val FINISHED_NOTIFICATION_ID = 4712
+
+    /** Waits between automatic resume attempts: after attempt 1 the
+     *  transfer waits 2 s, after attempt 2 4 s, and so on. Six attempts
+     *  in all, so a network that stays broken for a minute still ends
+     *  in one download. */
+    val RETRY_DELAYS_MS = longArrayOf(2_000L, 4_000L, 8_000L, 16_000L, 30_000L)
+    const val PROGRESS_NOTIFY_MIN_INTERVAL_MS = 500L
   }
 }
