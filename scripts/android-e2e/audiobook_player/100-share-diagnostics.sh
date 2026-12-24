@@ -25,7 +25,7 @@
 #   ANDROID_SERIAL=emulator-XXXX E2E_OUT=/tmp/ab-share-out \
 #     bash scripts/android-e2e/audiobook_player/100-share-diagnostics.sh
 . "${BASH_SOURCE[0]%/*}/../lib.sh"
-PKG="${E2E_PKG:-de.ph1b.audiobook}"
+PKG="${E2E_PKG:-com.connor.audiobook_player}"
 ANDROID_SERIAL="${ANDROID_SERIAL:?}"
 E2E_OUT="${E2E_OUT:?}"
 APK=${AB_APK:-${E2E_APK:-}}
@@ -79,6 +79,12 @@ past_anr() {
 scroll_to_and_tap() { # TEXT
   read -r W H <<< "$(e2e_disp_size)"
   for i in $(seq 1 12); do
+    # A tap that raced a scroll lands on a settings row and opens its
+    # edit dialog; close it and keep going.
+    if e2e_dump 2>/dev/null | grep -q 'text="Edit value"'; then
+      tap_text "Cancel"
+      sleep 1
+    fi
     C=$(dump_and_find "$1")
     if [ -n "$C" ]; then
       cy=${C#* }
