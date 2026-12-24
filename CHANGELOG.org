@@ -1,4 +1,4 @@
-* Settings can share the local diagnostics file
+* Settings can share the local diagnostics file (v101)
 
 The local diagnostics events file (events.jsonl under the app's private telemetry folder) had no way out of the device, so a fault that left traces in it could not be shown to anyone. Settings > Sync & services now has a Share diagnostics row next to the Local diagnostics toggle: tapping it opens the Android share sheet with the events file attached, offered through a FileProvider scoped to the telemetry folder, so the file can be sent to another app without a file manager or adb. When diagnostics were never enabled or nothing has been recorded yet, the app says "No diagnostics file yet" instead of sharing an empty file, and crash and ANR snapshots are not part of the share.
 
