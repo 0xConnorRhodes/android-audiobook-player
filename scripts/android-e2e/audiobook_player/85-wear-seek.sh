@@ -40,7 +40,7 @@
 # imported through SAF (a single file is the hard case for the Wear
 # arrows: its timeline has no neighbouring window).
 . "${BASH_SOURCE[0]%/*}/../lib.sh"
-PKG="${E2E_PKG:-de.ph1b.audiobook}"
+PKG="${E2E_PKG:-com.connor.audiobook_player}"
 ANDROID_SERIAL="${ANDROID_SERIAL:?set to the audiobook_player AVD}"
 E2E_OUT="${E2E_OUT:?set to an artifact dir}"
 APK=${AB_APK:-${E2E_APK:-app/build/outputs/apk/free/debug/app-free-debug.apk}}
@@ -137,7 +137,7 @@ txt = sys.stdin.read()
 stack = txt.split("sessions stack")
 tail = stack[1] if len(stack) > 1 else txt
 m = re.search(
-    r"de\.ph1b\.audiobook[\s\S]*?state=PlaybackState \{[^}]*actions=(0x[0-9a-fA-F]+|\d+)",
+    r"com.connor.audiobook_player[\s\S]*?state=PlaybackState \{[^}]*actions=(0x[0-9a-fA-F]+|\d+)",
     tail,
 )
 if not m:
@@ -154,7 +154,7 @@ txt = sys.stdin.read()
 stack = txt.split("sessions stack")
 tail = stack[1] if len(stack) > 1 else txt
 m = re.search(
-    r"de\.ph1b\.audiobook[\s\S]*?state=PlaybackState \{[^}]*active item id=(-?\d+)",
+    r"com.connor.audiobook_player[\s\S]*?state=PlaybackState \{[^}]*active item id=(-?\d+)",
     tail,
 )
 if not m:

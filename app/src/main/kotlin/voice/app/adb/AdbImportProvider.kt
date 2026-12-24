@@ -24,7 +24,7 @@ import voice.core.sync.SettingsImport
  * carry the outcome:
  *
  *     adb shell content call \
- *         --uri content://de.ph1b.audiobook.adbimport \
+ *         --uri content://com.connor.audiobook_player.adbimport \
  *         --method import --arg '<blob json>'
  *
  * Without the grant the refusal names it (result=rejected

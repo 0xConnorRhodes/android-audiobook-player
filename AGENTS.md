@@ -4,8 +4,11 @@ An audiobook player: chapters, bookmarks, a sleep timer, skip silence,
 variable speed, clip export, a Wear OS transport, per-chapter
 playback-position sync over CouchDB, an on-deck catalog API client, and
 a signed-permission remote "play" command an external launcher can
-fire. `applicationId de.ph1b.audiobook` (the install identity — it must
-never change, or installs stop being updates).
+fire. `applicationId com.connor.audiobook_player` (the install identity —
+it must never change again, or installs stop being updates). Connor
+moved it here from the inherited upstream `de.ph1b.audiobook` to match
+his other apps' `com.connor.*` convention; that one-time move was a
+fresh install, but from now on the id is frozen.
 
 The project began as a fork of Paul Woitaschek's Voice and keeps its
 GPL-3.0 licence; see README.md.
@@ -34,9 +37,12 @@ scripts/bin/run-checks # the push gate: the repo-local no-fabricated-
 
 ## Invariants worth keeping
 
-- `applicationId de.ph1b.audiobook` and the signing key are the install
-  identity: changing either turns every update into a fresh install and
-  wipes on-device data.
+- `applicationId com.connor.audiobook_player` and the signing key are
+  the install identity: changing either turns every update into a
+  fresh install and wipes on-device data. The id follows Connor's
+  `com.connor.*` convention for his own apps; the inherited
+  `de.ph1b.audiobook` is gone except where settings import still
+  accepts old bundles (SettingsImport.LEGACY_APP_IDS).
 - The build bakes no server settings. CouchDB sync and the on-deck API
   are user-entered in Settings > Sync & services (password/API key
   Keystore-encrypted); anything that needs a server must follow that

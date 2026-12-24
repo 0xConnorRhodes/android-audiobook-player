@@ -67,11 +67,11 @@ only (no intent filters):
 
 ```sh
 # silent path (needs the one-time grant; result bundle + logcat):
-adb shell content call --uri content://de.ph1b.audiobook.adbimport \
+adb shell content call --uri content://com.connor.audiobook_player.adbimport \
     --method import --arg "$(cat settings-blob.json)"
 
 # or the approval screen (field names only, one Import tap):
-adb shell am start -n de.ph1b.audiobook/voice.app.adb.AdbImportActivity \
+adb shell am start -n com.connor.audiobook_player/voice.app.adb.AdbImportActivity \
     --es content "$(cat settings-blob.json)"
 
 adb logcat -d -s AdbSettingsImport

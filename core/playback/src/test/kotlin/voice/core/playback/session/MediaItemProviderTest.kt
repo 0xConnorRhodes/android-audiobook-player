@@ -21,7 +21,7 @@ class MediaItemProviderTest {
 
   private fun provider(): MediaItemProvider {
     val application = mockk<Application> {
-      every { packageName } returns "de.ph1b.audiobook"
+      every { packageName } returns "com.connor.audiobook_player"
     }
     return MediaItemProvider(mockk(), application, mockk(), mockk(), mockk(), mockk())
   }
@@ -69,7 +69,7 @@ class MediaItemProviderTest {
     assertEquals(expected = SENTINEL_AFTER_ID, actual = items.last().mediaId)
     for (sentinel in listOf(items.first(), items.last())) {
       assertEquals(
-        expected = "android.resource://de.ph1b.audiobook/raw/wear_sentinel",
+        expected = "android.resource://com.connor.audiobook_player/raw/wear_sentinel",
         actual = sentinel.localConfiguration?.uri?.toString(),
       )
       assertEquals(expected = true, actual = sentinel.mediaMetadata.isPlayable)
@@ -92,7 +92,7 @@ class MediaItemProviderTest {
         val item = provider.item(id)
         assertEquals(expected = id, actual = item?.mediaId)
         assertEquals(
-          expected = "android.resource://de.ph1b.audiobook/raw/wear_sentinel",
+          expected = "android.resource://com.connor.audiobook_player/raw/wear_sentinel",
           actual = item?.localConfiguration?.uri?.toString(),
         )
         assertEquals(expected = false, actual = item?.mediaMetadata?.isBrowsable)

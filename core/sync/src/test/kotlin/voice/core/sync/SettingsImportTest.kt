@@ -63,6 +63,18 @@ class SettingsImportTest {
   }
 
   @Test
+  fun legacyAppIdStillImports() {
+    // Bundles written before the applicationId moved to
+    // com.connor.audiobook_player carry the old id; Connor's saved
+    // settings file is one of them and must keep importing.
+    val parsed = SettingsImport.parse(
+      bundle("\"Sync server URL\": \"https://db.example.com\"", appId = "de.ph1b.audiobook"),
+    )
+    assertEquals("de.ph1b.audiobook", parsed.appId)
+    assertEquals("https://db.example.com", parsed.fields["Sync server URL"])
+  }
+
+  @Test
   fun wrongAppIsRejectedByName() {
     val exception = assertFailsWith<WrongAppException> {
       SettingsImport.parse(bundle("\"Sync server URL\": \"x\"", appId = "com.connor.notes"))

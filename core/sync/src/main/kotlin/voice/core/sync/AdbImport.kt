@@ -10,7 +10,7 @@ import android.content.Context
  * filters):
  *
  *  - `AdbImportProvider`, driven with `adb shell content call --uri
- *    content://de.ph1b.audiobook.adbimport --method import --arg
+ *    content://com.connor.audiobook_player.adbimport --method import --arg
  *    '<blob json>'`. A provider call carries the sender's Binder uid,
  *    so the provider can VERIFY the caller: only the adb shell (2000)
  *    or root (0) gets anything, every other app is refused outright.

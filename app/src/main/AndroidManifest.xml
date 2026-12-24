@@ -110,7 +110,7 @@
       android:excludeFromRecents="true"
       android:theme="@android:style/Theme.Translucent.NoTitleBar">
       <intent-filter>
-        <action android:name="de.ph1b.audiobook.remote.COMMAND" />
+        <action android:name="com.connor.audiobook_player.remote.COMMAND" />
         <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>
     </activity>
