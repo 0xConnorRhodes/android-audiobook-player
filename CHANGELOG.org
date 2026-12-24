@@ -1,4 +1,4 @@
-* Downloads no longer die at 15 seconds, and a rough transfer now finishes on its own
+* Downloads no longer die at 15 seconds, and a rough transfer now finishes on its own (v102)
 
 Every book download that took longer than 15 seconds failed with a timeout while the app was open and watching, and only went on after a manual Retry tap. The transfer ran on the one OkHttp client the app shares, and that client bounds every call with a 15 second callTimeout sized for API calls and Couch pushes. A callTimeout covers the whole call, including the streamed body, so an 880 MB book over phone Wi-Fi always outlived the budget: the watchdog killed the transfer, reset the HTTP/2 stream, and the download landed on Failed with the partial file waiting for a tap. The server was never the problem; the same file pulls down in seconds from a desktop on the same network.
 
