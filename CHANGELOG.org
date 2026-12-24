@@ -2,7 +2,7 @@
 
 The local diagnostics events file (telemetry/events.jsonl in the app's private storage) had no way out of the device, so a fault that left traces in it could not be shown to anyone. Settings > Sync & services now has a Share diagnostics row next to the Local diagnostics toggle: tapping it opens the Android share sheet with the events file attached, offered through a FileProvider scoped to the telemetry folder, so the file can be sent to another app without a file manager or adb. When diagnostics were never enabled or nothing has been recorded yet, the app says "No diagnostics file yet" instead of sharing an empty file, and crash and ANR snapshots are not part of the share.
 
-* A finished download appears in the On phone list right away, not just after a full restart
+* A finished download appears in the On phone list right away, not just after a full restart (v100)
 
 A completed download wrote its files into app storage and the On Deck row flipped to Downloaded, but the book never showed up in the On phone list until the app process died and came back. The library rescan that brings a finished download into the list lived in the On Deck view model behind a "first finished download" latch: the download state keeps every Done entry for the life of the process, so the first download scanned and listed, and every download after it in the same process completed without a scan. On a phone where swiping the app away leaves the process alive (OnePlus does), even leaving and reopening the app never produced the fresh scan, so the book stayed missing. The scan could also be dropped outright when it landed while another scan was running.
 
