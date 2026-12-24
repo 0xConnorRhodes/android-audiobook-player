@@ -16,7 +16,6 @@ import voice.core.playback.PlayerController
 import voice.core.scanner.MediaScanTrigger
 import voice.core.sync.BookDownloader
 import voice.core.sync.DownloadState
-import voice.core.sync.DownloadStatus
 import voice.core.sync.OnDeckApi
 import voice.core.sync.OnDeckBook
 import voice.core.sync.OnDeckCatalog
@@ -84,8 +83,6 @@ class OnDeckViewModel(
   private val scope = MainScope(dispatcherProvider)
   internal val state: MutableState<OnDeckViewState> = mutableStateOf(OnDeckViewState())
 
-  private var hadFinishedDownload = false
-
   init {
     scope.launch {
       catalog.snapshot.collect { snap ->
@@ -121,20 +118,6 @@ class OnDeckViewModel(
     scope.launch {
       catalog.refreshing.collect { refreshing ->
         state.value = state.value.copy(refreshing = refreshing)
-      }
-    }
-    scope.launch {
-      downloader.downloads.collect { downloads ->
-        val finished = downloads.values.any {
-          it.status == DownloadStatus.Done
-        }
-        if (finished && !hadFinishedDownload) {
-          // A completed download joins the local library.
-          hadFinishedDownload = true
-          mediaScanTrigger.scan()
-        } else if (!finished) {
-          hadFinishedDownload = false
-        }
       }
     }
   }

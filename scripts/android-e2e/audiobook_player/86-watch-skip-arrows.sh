@@ -29,7 +29,7 @@
 # through SAF (a single file is the hard case: its timeline has no
 # neighbouring window, which is exactly where fabrication crept in).
 . "${BASH_SOURCE[0]%/*}/../lib.sh"
-PKG="${E2E_PKG:-de.ph1b.audiobook}"
+PKG="${E2E_PKG:-com.connor.audiobook_player}"
 ANDROID_SERIAL="${ANDROID_SERIAL:?set to the paired phone}"
 E2E_OUT="${E2E_OUT:?set to an artifact dir}"
 APK=${AB_APK:-${E2E_APK:-app/build/outputs/apk/free/debug/app-free-debug.apk}}

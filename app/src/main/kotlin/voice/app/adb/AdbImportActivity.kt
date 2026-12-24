@@ -23,7 +23,7 @@ import android.widget.TextView
 
 /**
  * The screen twin of the ADB settings import: `adb shell am start -n
- * de.ph1b.audiobook/voice.app.adb.AdbImportActivity --es content
+ * com.connor.audiobook_player/voice.app.adb.AdbImportActivity --es content
  * "$(cat blob.json)"` (exported, explicit component only — no intent
  * filter). An activity cannot verify who started it, so this surface
  * NEVER applies silently: it renders [AdbImport.Gate] — refused →

@@ -239,6 +239,25 @@ class BookDownloaderTest {
   }
 
   @Test
+  fun `a finished transfer announces itself once on completions`() = runTest {
+    // The scan that lists the book locally hangs off completions, one
+    // event per finished transfer. The downloads STATE keeps the Done
+    // entry around after the transfer ends, so an edge observer would
+    // see the first completion forever and miss every later one — the
+    // v98 defect that left a finished download off the local list.
+    val internal = java.nio.file.Files.createTempDirectory("internal").toFile()
+    val dl = downloader(sdToggle = false, internal = internal, sd = null)
+    val completions = mutableListOf<String>()
+    val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+      dl.completions.collect { completions.add(it) }
+    }
+    dl.transfer(book()).join()
+    dl.transfer(book()).join()
+    collectJob.cancel()
+    assertEquals(listOf("Test Book", "Test Book"), completions)
+  }
+
+  @Test
   fun `an interrupted download resumes from the partial file`() = runTest {
     val internal = java.nio.file.Files.createTempDirectory("internal").toFile()
     val dl = downloader(sdToggle = false, internal = internal, sd = null)

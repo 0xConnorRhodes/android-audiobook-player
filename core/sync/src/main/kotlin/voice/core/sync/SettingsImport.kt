@@ -12,7 +12,7 @@ import org.json.JSONObject
  * Format (generic across apps, version 1):
  *
  *     {
- *       "appId": "de.ph1b.audiobook",
+ *       "appId": "com.connor.audiobook_player",
  *       "formatVersion": 1,
  *       "fields": { "Sync server URL": "https://…", … }
  *     }
@@ -20,7 +20,10 @@ import org.json.JSONObject
  * Field keys are the settings-page labels, the same names the app's
  * Bitwarden item carries. A bundle for another app is rejected
  * outright: importing the wrong app's file would silently write
- * nonsense into the server settings.
+ * nonsense into the server settings. Bundles carrying the pre-rename
+ * applicationId de.ph1b.audiobook (see [LEGACY_APP_IDS]) are still
+ * accepted: files written before the applicationId moved keep
+ * importing unchanged.
  */
 public data class ImportBundle(
   public val appId: String,
@@ -39,7 +42,13 @@ public class WrongAppException(public val bundleAppId: String) : Exception(
 public object SettingsImport {
 
   public const val FORMAT_VERSION: Int = 1
-  public const val APP_ID: String = "de.ph1b.audiobook"
+  public const val APP_ID: String = "com.connor.audiobook_player"
+
+  /** App ids the import still accepts besides [APP_ID]: bundles
+   *  written before the applicationId moved to Connor's convention
+   *  carry the old id, and existing saved settings files keep
+   *  importing instead of being refused as another app's bundle. */
+  public val LEGACY_APP_IDS: Set<String> = setOf("de.ph1b.audiobook")
 
   /** The settings-page fields this app consumes, grouped by the
    *  section each one belongs to. The import summary and the
@@ -67,7 +76,9 @@ public object SettingsImport {
     if (appId.isEmpty()) {
       throw InvalidBundleException("The settings file has no appId.")
     }
-    if (appId != APP_ID) throw WrongAppException(appId)
+    if (appId != APP_ID && appId !in LEGACY_APP_IDS) {
+      throw WrongAppException(appId)
+    }
     val version = root.optInt("formatVersion", -1)
     if (version != FORMAT_VERSION) {
       throw InvalidBundleException(

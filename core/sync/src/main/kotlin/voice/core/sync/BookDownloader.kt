@@ -69,8 +69,9 @@ public data class DownloadState(
  * A running download can be cancelled with [cancel]: the transfer
  * stops, the partial copy is discarded, the book's download state is
  * cleared, and the row returns to the plain Download state. Cancels
- * are published on [cancellations] so the library can rescan and
- * never show a cancelled book.
+ * are published on [cancellations] and completions on [completions],
+ * one event per finished transfer; the library rescan that brings a
+ * completed book into the local list hangs off [completions].
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -90,6 +91,14 @@ public class BookDownloader(
 
   /** Folder names whose download was cancelled by the user. */
   public val cancellations: SharedFlow<String>
+    field = MutableSharedFlow(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+  /** Folder names whose download finished successfully, one event per
+   *  transfer. The scan that lists the book locally collects this:
+   *  events stay exact even when the [downloads] state keeps stale Done
+   *  entries around, which a Done-edge observer would misread as "no
+   *  new completion". */
+  public val completions: SharedFlow<String>
     field = MutableSharedFlow(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
   public fun isDownloaded(folderName: String): Boolean = storage.isDownloaded(folderName)
@@ -125,6 +134,7 @@ public class BookDownloader(
       try {
         downloadNow(book)
         update(folderName) { it.copy(status = DownloadStatus.Done) }
+        completions.tryEmit(folderName)
         notifyFinished(book.title, failed = false)
       } catch (e: CancellationException) {
         withContext(NonCancellable) {

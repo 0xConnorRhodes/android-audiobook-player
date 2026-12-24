@@ -22,7 +22,7 @@
 #   3. run:    ANDROID_SERIAL=emulator-5590 E2E_OUT=/tmp/ab-div \
 #                bash scripts/android-e2e/audiobook_player/10-divider-tap.sh
 . "${BASH_SOURCE[0]%/*}/../lib.sh"
-PKG="${E2E_PKG:-de.ph1b.audiobook}"
+PKG="${E2E_PKG:-com.connor.audiobook_player}"
 ANDROID_SERIAL="${ANDROID_SERIAL:?set to the audiobook_player AVD}"
 E2E_OUT="${E2E_OUT:?set to an artifact dir}"
 APK=${AB_APK:-app/build/outputs/apk/free/debug/app-free-debug.apk}

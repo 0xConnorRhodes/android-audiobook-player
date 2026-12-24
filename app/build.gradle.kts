@@ -30,7 +30,7 @@ android {
   }
 
   defaultConfig {
-    applicationId = "de.ph1b.audiobook"
+    applicationId = "com.connor.audiobook_player"
     // Release versioning: the estate's release script stamps
     // version.properties (untracked machine-local build state) at the
     // repo root; local builds without it fall back to a low development

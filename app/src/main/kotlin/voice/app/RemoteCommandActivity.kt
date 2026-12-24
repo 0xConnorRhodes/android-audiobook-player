@@ -88,7 +88,7 @@ class RemoteCommandActivity : AppCompatActivity() {
     const val ACTION_PLAY_CURRENT = "playCurrent"
 
     /** The action the automation launcher's `intent` command fires. */
-    const val ACTION_COMMAND = "de.ph1b.audiobook.remote.COMMAND"
+    const val ACTION_COMMAND = "com.connor.audiobook_player.remote.COMMAND"
     const val EXTRA_CMD = "cmd"
     const val EXTRA_COMMAND_ID = "command_id"
   }
