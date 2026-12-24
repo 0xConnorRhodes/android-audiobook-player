@@ -16,7 +16,7 @@
 #      reaches PLAYING, the app opened directly on the player, and the
 #      session position advances past the saved one
 . "${BASH_SOURCE[0]%/*}/../lib.sh"
-PKG="${E2E_PKG:-de.ph1b.audiobook}"
+PKG="${E2E_PKG:-com.connor.audiobook_player}"
 ANDROID_SERIAL="${ANDROID_SERIAL:?}"
 E2E_OUT="${E2E_OUT:?}"
 APK=${AB_APK:-${E2E_APK:-}}
@@ -71,7 +71,7 @@ session_state_pos() {
 import re, sys
 txt = sys.stdin.read()
 tail = ""
-for m in re.finditer(r"de\.ph1b\.audiobook[\s\S]*?(?=androidx\.media3\.session\.id\. de\.ph1b|$)", txt):
+for m in re.finditer(r"com.connor.audiobook_player[\s\S]*?(?=androidx\.media3\.session\.id\. |$)", txt):
     tail = m.group(0)
 st = re.search(r"state=PlaybackState \{state=(?:[A-Z_]+\()?(\d+)", tail)
 pos = re.search(r"position=(-?\d+)", tail)
@@ -159,7 +159,7 @@ adb_e logcat -c
 # One device-side command string, payload single-quoted (adb shell JSON
 # learning); full class path voice.app.RemoteCommandActivity.
 adb_e shell "am start -n $PKG/voice.app.RemoteCommandActivity \
-    -a de.ph1b.audiobook.remote.COMMAND \
+    -a com.connor.audiobook_player.remote.COMMAND \
     --es cmd '{\"action\":\"play\"}' \
     --es command_id $COMMAND_ID"
 

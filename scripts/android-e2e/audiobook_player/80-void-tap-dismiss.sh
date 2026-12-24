@@ -16,7 +16,7 @@
 #   5. unfolded (2076x2152 @ 480dpi): speed panel opens and an artwork
 #      tap dismisses it; status bar legible in both postures.
 . "${BASH_SOURCE[0]%/*}/../lib.sh"
-PKG="${E2E_PKG:-de.ph1b.audiobook}"
+PKG="${E2E_PKG:-com.connor.audiobook_player}"
 ANDROID_SERIAL="${ANDROID_SERIAL:?set to the audiobook_player AVD}"
 E2E_OUT="${E2E_OUT:?set to an artifact dir}"
 APK=${AB_APK:-${E2E_APK:-app/build/outputs/apk/free/debug/app-free-debug.apk}}

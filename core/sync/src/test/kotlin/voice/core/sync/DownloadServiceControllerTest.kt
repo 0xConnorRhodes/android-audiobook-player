@@ -138,7 +138,7 @@ class DownloadServiceControllerTest {
 
   private fun command(folderName: String): Intent =
     Intent(DownloadIntents.ACTION_START_DOWNLOAD)
-      .setPackage("de.ph1b.audiobook")
+      .setPackage("com.connor.audiobook_player")
       .putExtra(DownloadIntents.EXTRA_FOLDER_NAME, folderName)
       .putExtra(DownloadIntents.EXTRA_TITLE, folderName)
 

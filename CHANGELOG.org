@@ -4,6 +4,12 @@ A completed download wrote its files into app storage and the On Deck row flippe
 
 The hand-off now lives outside the UI: the downloader announces each finished transfer as a one-shot completion event, and an app-start trigger rescans the library for every event, restarting any scan that is already running so an in-flight scan cannot swallow the listing. A regression test drives two completions through the real transfer and asserts both reach the scanner, and the downloader-level test pins one completion event per finished transfer.
 
+* The app installs as com.connor.audiobook_player (v99)
+
+The applicationId moved from the inherited upstream de.ph1b.audiobook to com.connor.audiobook_player, Connor's convention for his own apps (com.connor.movieplayer, com.connor.music_player, com.connor.devqueuemanager). Strings derived from the id moved with it: the remote "play" command action is now com.connor.audiobook_player.remote.COMMAND, the app shortcuts target the new package, and the ADB settings-import authority is content://com.connor.audiobook_player.adbimport (the adb commands in README.md use it). Settings import still accepts bundles carrying the old appId de.ph1b.audiobook, so an existing saved settings file imports unchanged; bundles written from now on carry the new id.
+
+The rename makes this release install as a new app: app-local state under the old package does not carry over (the same effect as the earlier signing change). Synced positions and bookmarks live server-side and return once sync is configured again. Anything outside the repo that names the old package needs the new id: the automation launcher's remote-command contract still names the old action and must be updated, and release tooling or Obtainium pointing at de.ph1b.audiobook needs com.connor.audiobook_player.
+
 * Tapping Download on Android 7 no longer crashes
 
 Starting a download called a method that only exists on Android 8 and later, so on Android 7 (API 24) tapping Download crashed before the download service could start. The start now goes through the AndroidX compatibility helper, which uses the foreground service start where it exists and a plain service start below it. The service still puts itself in the foreground as soon as it runs. A regression test pinned to API 24 covers the start, and a tap-to-download on an API 24 emulator now completes and the book shows as downloaded.

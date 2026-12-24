@@ -29,7 +29,7 @@ class WearSessionPlayerTest {
   private fun chapter(id: String): MediaItem = MediaItem.Builder().setMediaId(id).build()
 
   private fun sentinelPlaylist(): List<MediaItem> {
-    val uri = Uri.parse("android.resource://de.ph1b.audiobook/raw/wear_sentinel")
+    val uri = Uri.parse("android.resource://com.connor.audiobook_player/raw/wear_sentinel")
     return listOf(
       sentinelItem(SENTINEL_BEFORE_ID, uri),
       chapter("ch1"),
@@ -67,7 +67,7 @@ class WearSessionPlayerTest {
 
   @Test
   fun `controller seek to a chapter passes through`() {
-    val uri = Uri.parse("android.resource://de.ph1b.audiobook/raw/wear_sentinel")
+    val uri = Uri.parse("android.resource://com.connor.audiobook_player/raw/wear_sentinel")
     val delegate = playerWith(
       listOf(
         sentinelItem(SENTINEL_BEFORE_ID, uri),
@@ -87,7 +87,7 @@ class WearSessionPlayerTest {
     // The Wear companion's bridging resolves the playlist's items; a
     // sentinel without a playable URI, or without the flags the library
     // layer requires, is dropped from the bridged timeline.
-    val uri = Uri.parse("android.resource://de.ph1b.audiobook/raw/wear_sentinel")
+    val uri = Uri.parse("android.resource://com.connor.audiobook_player/raw/wear_sentinel")
     val item = sentinelItem(SENTINEL_BEFORE_ID, uri)
     assertEquals(SENTINEL_BEFORE_ID, item.mediaId)
     assertEquals(uri.toString(), item.localConfiguration?.uri?.toString())

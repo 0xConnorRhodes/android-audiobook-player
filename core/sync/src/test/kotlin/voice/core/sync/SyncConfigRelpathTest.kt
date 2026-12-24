@@ -42,10 +42,10 @@ class SyncConfigRelpathTest {
   @Test
   fun `internal and sd app storage give the same progress key for a book`() {
     val internal = chapter(
-      "file:///data/user/0/de.ph1b.audiobook/files/books/Test%20Book/01.mp3",
+      "file:///data/user/0/com.connor.audiobook_player/files/books/Test%20Book/01.mp3",
     )
     val sd = chapter(
-      "file:///storage/1234-5678/Android/data/de.ph1b.audiobook/files/books/Test%20Book/01.mp3",
+      "file:///storage/1234-5678/Android/data/com.connor.audiobook_player/files/books/Test%20Book/01.mp3",
     )
     assertEquals("Test Book/01.mp3", config.relpathFor(internal))
     assertEquals(config.relpathFor(internal), config.relpathFor(sd))

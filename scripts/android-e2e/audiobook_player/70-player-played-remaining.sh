@@ -18,7 +18,7 @@
 #
 # Artifacts: screenshots land in $E2E_OUT for visual review.
 . "${BASH_SOURCE[0]%/*}/../lib.sh"
-PKG="${E2E_PKG:-de.ph1b.audiobook}"
+PKG="${E2E_PKG:-com.connor.audiobook_player}"
 ANDROID_SERIAL="${ANDROID_SERIAL:?set to the audiobook_player AVD}"
 E2E_OUT="${E2E_OUT:?set to an artifact dir}"
 APK=${AB_APK:-${E2E_APK:-app/build/outputs/apk/free/debug/app-free-debug.apk}}

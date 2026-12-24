@@ -124,7 +124,7 @@ class VoicePlayerTest {
   private val mediaItemProvider = MediaItemProvider(
     mockk(),
     mockk<Application> {
-      every { packageName } returns "de.ph1b.audiobook"
+      every { packageName } returns "com.connor.audiobook_player"
     },
     mockk(),
     mockk(),

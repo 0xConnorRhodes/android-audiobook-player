@@ -22,7 +22,7 @@
 #   3. run:    ANDROID_SERIAL=emulator-5680 E2E_OUT=/tmp/ab-out \
 #                bash scripts/android-e2e/audiobook_player/05-volume.sh
 . "${BASH_SOURCE[0]%/*}/../lib.sh"
-PKG="${E2E_PKG:-de.ph1b.audiobook}"
+PKG="${E2E_PKG:-com.connor.audiobook_player}"
 ANDROID_SERIAL="${ANDROID_SERIAL:?set to the wav-backend emulator}"
 E2E_OUT="${E2E_OUT:?set to an artifact dir}"
 WAV=/tmp/emuaudio-audiobook.wav
