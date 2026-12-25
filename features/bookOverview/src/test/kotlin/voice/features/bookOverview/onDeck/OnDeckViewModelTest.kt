@@ -30,6 +30,7 @@ import voice.core.data.repo.BookRepository
 import voice.core.playback.PlayerController
 import voice.core.scanner.MediaScanTrigger
 import voice.core.sync.BookDownloader
+import voice.core.sync.DownloadState
 import voice.core.sync.OnDeckCatalog
 import voice.core.sync.OnDeckNextQueue
 import voice.core.sync.SyncConfig
@@ -77,6 +78,12 @@ class OnDeckViewModelTest {
     books: List<Book>,
   ) : BookRepository {
     private val booksFlow = MutableStateFlow(books)
+
+    /** Re-emits [books], as a library write (a position save, a scan) would. */
+    fun setBooks(books: List<Book>) {
+      booksFlow.value = books
+    }
+
     override fun flow() = booksFlow
     override suspend fun all(): List<Book> = booksFlow.value
     override fun flow(id: BookId) = MutableStateFlow<Book?>(null)
@@ -86,6 +93,8 @@ class OnDeckViewModelTest {
 
   private lateinit var oldLibraryRoot: File
   private lateinit var catalog: OnDeckCatalog
+  private lateinit var fakeBookRepository: FakeBookRepository
+  private lateinit var downloader: BookDownloader
 
   private fun bookFile(folderName: String): File =
     File(oldLibraryRoot, folderName).apply { mkdirs() }.resolve("01.mp3").apply { writeBytes("audio".toByteArray()) }
@@ -144,7 +153,7 @@ class OnDeckViewModelTest {
       dispatcherProvider = dispatcherProvider,
     )
     val storage = voice.core.sync.BookStorage(RuntimeEnvironment.getApplication(), settings)
-    val downloader = BookDownloader(RuntimeEnvironment.getApplication(), api, storage)
+    downloader = BookDownloader(RuntimeEnvironment.getApplication(), api, storage)
     val mediaScanTrigger = mockk<MediaScanTrigger> {
       every { scan(any()) } just Runs
       every { hideUntilGone(any()) } answers { onHideUntilGone(firstArg()) }
@@ -157,7 +166,7 @@ class OnDeckViewModelTest {
       catalog = catalog,
       nextQueue = nextQueue,
       downloader = downloader,
-      bookRepository = FakeBookRepository(localBooks),
+      bookRepository = FakeBookRepository(localBooks).also { fakeBookRepository = it },
       mediaScanTrigger = mediaScanTrigger,
       playerController = playerController,
       dispatcherProvider = dispatcherProvider,
@@ -243,5 +252,51 @@ class OnDeckViewModelTest {
     viewModel.deleteLocal(viewModel.state.value.books.first { it.folderName == "Astral Prime" })
     settle { viewModel.state.value.downloadedFolders == setOf("1 Area X") }
     assertTrue(!astralFile.exists(), "the pre-flow folder is deleted")
+  }
+
+  /**
+   * Selecting "# Next" must stay selected across every re-emission of
+   * the flows the view state is rebuilt from. Before the fix the
+   * selection lived inside that rebuilt object, so the next emission
+   * of ANY input (a download progress tick, a library write, a catalog
+   * refresh) reset it to false and the view jumped off the filter.
+   */
+  @Test
+  fun `the next filter survives re-emissions of the state's inputs`() = runTest {
+    val viewModel = viewModel(localBooks = emptyList())
+
+    catalog.refreshNow()
+    settle { viewModel.state.value.books.isNotEmpty() }
+
+    viewModel.toggleNextFilter()
+    assertTrue(viewModel.state.value.nextOnly)
+
+    // A download progress tick.
+    @Suppress("UNCHECKED_CAST")
+    val downloadsFlow = downloader.downloads as MutableStateFlow<Map<String, DownloadState>>
+    downloadsFlow.value = mapOf(
+      "Astral Prime" to DownloadState(
+        folderName = "Astral Prime",
+        title = "Astral Prime",
+        downloadedBytes = 5,
+        totalBytes = 10,
+      ),
+    )
+    assertTrue(viewModel.state.value.nextOnly, "filter lost on a download progress tick")
+    assertEquals(1, viewModel.state.value.books.count { it.folderName == "Astral Prime" })
+
+    // A library write.
+    fakeBookRepository.setBooks(emptyList())
+    assertTrue(viewModel.state.value.nextOnly, "filter lost on a library re-emission")
+
+    // A catalog refresh.
+    fakeBookRepository.setBooks(emptyList())
+    catalog.refreshNow()
+    settle { viewModel.state.value.books.isNotEmpty() }
+    assertTrue(viewModel.state.value.nextOnly, "filter lost on a catalog refresh")
+
+    // The user can still leave the filter.
+    viewModel.toggleNextFilter()
+    assertTrue(!viewModel.state.value.nextOnly)
   }
 }

@@ -4,6 +4,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -83,6 +84,14 @@ class OnDeckViewModel(
   private val scope = MainScope(dispatcherProvider)
   internal val state: MutableState<OnDeckViewState> = mutableStateOf(OnDeckViewState())
 
+  // The user's "# Next" filter selection lives here, not inside
+  // [state]: the combine below rebuilds OnDeckViewState from its
+  // upstream flows on every emission (a download progress tick, a
+  // library write, a catalog refresh), and a selection stored in the
+  // rebuilt object would be reset to its default by the next emission
+  // of any of them. As a combine input it flows into every rebuild.
+  private val nextOnly = MutableStateFlow(false)
+
   init {
     scope.launch {
       catalog.snapshot.collect { snap ->
@@ -100,7 +109,8 @@ class OnDeckViewModel(
         nextQueue.pending,
         bookRepository.flow(),
         downloader.downloads,
-      ) { snap, pending, localBooks, downloads ->
+        nextOnly,
+      ) { snap, pending, localBooks, downloads, nextOnly ->
         val books = snap.books.map { book ->
           book.copy(next = pending[book.folderName] ?: book.next)
         }
@@ -108,6 +118,7 @@ class OnDeckViewModel(
           books = books,
           loading = snap.loading,
           error = snap.error,
+          nextOnly = nextOnly,
           downloads = downloads,
           downloadedFolders = downloadedFolders(books, localBooks) {
             downloader.isDownloaded(it)
@@ -132,7 +143,7 @@ class OnDeckViewModel(
   }
 
   fun toggleNextFilter() {
-    state.value = state.value.copy(nextOnly = !state.value.nextOnly)
+    nextOnly.value = !nextOnly.value
   }
 
   fun toggleNext(book: OnDeckBook) {
