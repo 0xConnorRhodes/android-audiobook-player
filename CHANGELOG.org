@@ -1,3 +1,11 @@
+* The "# Next" filter on On Deck stays selected (v111)
+
+Tapping the "# Next" chip narrowed the On Deck list for a moment and then jumped back to the unfiltered catalog, with or without a download running. The chip's on/off value was stored inside the view state object that the screen rebuilds from its data flows, and the rebuild only carried the flow values: every download progress tick, every library write and every catalog refresh produced a fresh state object with the filter back at off. Since a download re-emits its progress continuously and the library flow re-emits on its own in the background, the selection rarely survived more than a few seconds.
+
+The selection now lives in its own state holder that flows into every rebuild, so each rebuild carries the current choice and the chip keeps whatever the last tap set until the next tap. A regression test drives a download progress tick, a library write and a catalog refresh after selecting the filter and asserts the selection holds through all three.
+
+Verified on the phone: with no download running, the chip applies and stays applied through scrolling and half a minute of background re-emissions; with a download at 11 to 76 percent, switching to the full list and back to "# Next" mid-transfer keeps the selection through more scrolling and progress ticks; cancelling the download still returns the row to Download.
+
 * The app asks for the notification permission, so download notifications appear without a hand grant (v110)
 
 The progress notification has existed in code since v97 and carries the book title since v102, but the app never triggered the POST_NOTIFICATIONS runtime permission prompt: on Android 13 and later every notification it posted was silently dropped for anyone who had not granted the permission by hand, so a running or failing download was visible only inside the app. The app now shows the permission prompt at startup, alongside the audio storage permission it already asks for.
