@@ -1,4 +1,4 @@
-* The app asks for the notification permission, so download notifications appear without a hand grant (v109)
+* The app asks for the notification permission, so download notifications appear without a hand grant (v110)
 
 The progress notification has existed in code since v97 and carries the book title since v102, but the app never triggered the POST_NOTIFICATIONS runtime permission prompt: on Android 13 and later every notification it posted was silently dropped for anyone who had not granted the permission by hand, so a running or failing download was visible only inside the app. The app now shows the permission prompt at startup, alongside the audio storage permission it already asks for.
 
