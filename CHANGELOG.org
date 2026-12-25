@@ -1,4 +1,4 @@
-* Settings import picker shows .json files on Android 7 (EMUI) (v112)
+* Settings import picker shows .json files on Android 7 (EMUI) (v113)
 
 Importing a settings file on the MediaPad could not find the file: the picker filtered by three MIME types, and the tablet's documents provider reports none of them for .json files, so the file never appeared. The import picker now accepts */*, the same unfiltered type the folder picker's file option already uses, so every file shows regardless of what its provider claims. Picking a non-settings file fails in the existing validation: the parse runs before anything is shown or applied, and a wrong app or wrong content comes back as the raw error message.
 
