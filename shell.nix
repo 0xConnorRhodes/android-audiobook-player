@@ -39,6 +39,11 @@ pkgs.mkShell {
   JAVA_HOME = "${pkgs.temurin-bin-21}";
   ANDROID_HOME = "${androidComposition.androidsdk}/libexec/android-sdk";
   ANDROID_SDK_ROOT = "${androidComposition.androidsdk}/libexec/android-sdk";
+  # Robolectric's bundled conscrypt extracts its native library to /tmp,
+  # so its libstdc++ dependency is found through the loader search path,
+  # not the JDK's rpath. Without this every Robolectric test dies with
+  # UnsatisfiedLinkError: libstdc++.so.6: cannot open shared object file.
+  LD_LIBRARY_PATH = "${pkgs.stdenv.cc.cc.lib}/lib";
   # Debug keystore lives here. It must persist across wipes or upgrades, or
   # debug-signed APKs start failing with signature mismatches.
   shellHook = ''

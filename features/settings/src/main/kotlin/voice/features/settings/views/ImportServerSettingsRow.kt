@@ -3,6 +3,7 @@ package voice.features.settings.views
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -15,26 +16,28 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import voice.core.sync.SettingsImport
-import voice.features.settings.SettingsListener
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import voice.core.sync.ImportSectionResult
+import voice.core.sync.InvalidBundleException
+import voice.core.sync.SettingsImport
+import voice.core.sync.WrongAppException
+import voice.features.settings.SettingsListener
 
 /**
- * Settings import: a bundle from the synced settings folder, one
- * approval tap, then every value lands through the same store
- * methods the rows above write, and both sections are probed with
- * the raw outcomes shown. Values are never displayed: the summary
- * names fields, the results name sections.
+ * Settings import: selecting a bundle from the synced settings
+ * folder applies it in the same step, then both sections are probed
+ * with the raw outcomes shown. Values are never displayed: the
+ * results name sections. A wrong-app or unreadable file shows its
+ * error and nothing is applied.
  */
 @Composable
 fun ImportServerSettingsRow(
@@ -44,37 +47,42 @@ fun ImportServerSettingsRow(
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
-  val scope = androidx.compose.runtime.rememberCoroutineScope()
+  val scope = rememberCoroutineScope()
 
-  var bundleText by remember { mutableStateOf<String?>(null) }
+  var results by remember { mutableStateOf<List<ImportSectionResult>?>(null) }
+  var skipped by remember { mutableStateOf<String?>(null) }
   var error by remember { mutableStateOf<String?>(null) }
-  var results by remember { mutableStateOf<List<voice.core.sync.ImportSectionResult>?>(null) }
-  var applied by remember { mutableStateOf<List<voice.core.sync.ImportSectionResult>?>(null) }
 
   fun loadBundle(uri: Uri) {
     scope.launch {
       try {
-        val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val text = withContext(Dispatchers.IO) {
           context.contentResolver.openInputStream(uri)
             ?.bufferedReader()?.use { it.readText() }
-            ?: throw voice.core.sync.InvalidBundleException(
+            ?: throw InvalidBundleException(
               "Could not read the selected file.",
             )
         }
-        SettingsImport.parse(text) // validate first
-        bundleText = text
+        val parsed = SettingsImport.parse(text)
+        if (parsed.fields.keys.none { it in SettingsImport.FIELD_SECTIONS }) {
+          results = null
+          skipped = null
+          error = "No fields this app uses."
+          return@launch
+        }
         error = null
+        skipped = parsed.fields.keys
+          .filter { it !in SettingsImport.FIELD_SECTIONS }
+          .takeIf { it.isNotEmpty() }
+          ?.joinToString(", ")
+        results = listener.importServerSettings(parsed.fields)
+      } catch (e: WrongAppException) {
         results = null
-        applied = null
-      } catch (e: voice.core.sync.WrongAppException) {
-        bundleText = null
-        results = null
-        applied = null
+        skipped = null
         error = e.message
       } catch (e: Exception) {
-        bundleText = null
         results = null
-        applied = null
+        skipped = null
         error = e.message ?: e.toString()
       }
     }
@@ -93,14 +101,6 @@ fun ImportServerSettingsRow(
     ActivityResultContracts.OpenDocument(),
   ) { uri -> if (uri != null) loadBundle(uri) }
 
-  val bundle = bundleText?.let {
-    try {
-      SettingsImport.parse(it)
-    } catch (_: Exception) {
-      null
-    }
-  }
-
   ListItem(
     modifier = Modifier.clickable { picker.launch(IMPORT_MIME_TYPES) },
     headlineContent = { Text("Import settings") },
@@ -109,50 +109,13 @@ fun ImportServerSettingsRow(
     },
   )
 
-  bundle?.let { parsed ->
-    val sections = parsed.fields.mapNotNull { SettingsImport.FIELD_SECTIONS[it.key] }
-      .distinct()
-    if (sections.isNotEmpty()) {
-      Text(
-        "Fills: " + sections.joinToString(", "),
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.padding(start = 16.dp),
-      )
-      val skipped = parsed.fields.keys.filter { it !in SettingsImport.FIELD_SECTIONS }
-      if (skipped.isNotEmpty()) {
-        Text(
-          "Not used by this app: " + skipped.joinToString(", "),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(start = 16.dp),
-        )
-      }
-      TextButton(
-        onClick = {
-          scope.launch {
-            applied = listener.importServerSettings(parsed.fields)
-            results = null
-            bundleText = null
-          }
-        },
-      ) { Text("Import") }
-    } else {
-      Text(
-        "No fields this app uses.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.padding(start = 16.dp),
-      )
-    }
-  }
-
-  applied?.let { probes ->
+  results?.let { probes ->
     Column {
       probes.forEach { line ->
         Text(
           "${line.section}: ${line.detail}",
           style = MaterialTheme.typography.bodySmall,
-          fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+          fontFamily = FontFamily.Monospace,
           color = if (line.ok) MaterialTheme.colorScheme.primary
           else MaterialTheme.colorScheme.error,
           modifier = Modifier.padding(start = 16.dp),
@@ -160,6 +123,14 @@ fun ImportServerSettingsRow(
       }
     }
     Spacer(Modifier.height(8.dp))
+    skipped?.let {
+      Text(
+        "Not used by this app: $it",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp),
+      )
+    }
     Text(
       "Choose another settings file",
       color = MaterialTheme.colorScheme.primary,
@@ -177,19 +148,6 @@ fun ImportServerSettingsRow(
       color = MaterialTheme.colorScheme.error,
       modifier = Modifier.padding(start = 16.dp),
     )
-  }
-
-  results?.let { lines ->
-    Column(modifier = Modifier.padding(start = 16.dp)) {
-      lines.forEach { line ->
-        Text(
-          "${line.section}: ${line.detail.replace("\n", " | ").take(200)}",
-          style = MaterialTheme.typography.bodySmall,
-          color = if (line.ok) MaterialTheme.colorScheme.primary
-          else MaterialTheme.colorScheme.error,
-        )
-      }
-    }
   }
 }
 

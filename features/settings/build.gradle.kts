@@ -17,6 +17,18 @@ dependencies {
 
   implementation(libs.androidxCore)
 
+  testImplementation(libs.bundles.testing.jvm)
   testImplementation(libs.molecule)
   testImplementation(libs.turbine)
+  testImplementation(libs.compose.ui.testJunit)
+
+  debugImplementation(libs.compose.ui.testManifest)
+}
+
+android {
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+    }
+  }
 }
