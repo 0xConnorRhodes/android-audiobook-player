@@ -193,5 +193,7 @@ fun ImportServerSettingsRow(
   }
 }
 
-private val IMPORT_MIME_TYPES =
-  arrayOf("application/json", "text/plain", "application/octet-stream")
+// */* on purpose: pickers that filter strictly by the provider-reported
+// MIME type (EMUI) hide .json files whose provider doesn't declare
+// application/json. The import path validates the picked file anyway.
+private val IMPORT_MIME_TYPES = arrayOf("*/*")

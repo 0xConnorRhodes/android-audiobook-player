@@ -1,3 +1,7 @@
+* Settings import picker shows .json files on Android 7 (EMUI)
+
+Importing a settings file on the MediaPad could not find the file: the picker filtered by three MIME types, and the tablet's documents provider reports none of them for .json files, so the file never appeared. The import picker now accepts */*, the same unfiltered type the folder picker's file option already uses, so every file shows regardless of what its provider claims. Picking a non-settings file fails in the existing validation: the parse runs before anything is shown or applied, and a wrong app or wrong content comes back as the raw error message.
+
 * The "# Next" filter on On Deck stays selected (v111)
 
 Tapping the "# Next" chip narrowed the On Deck list for a moment and then jumped back to the unfiltered catalog, with or without a download running. The chip's on/off value was stored inside the view state object that the screen rebuilds from its data flows, and the rebuild only carried the flow values: every download progress tick, every library write and every catalog refresh produced a fresh state object with the filter back at off. Since a download re-emits its progress continuously and the library flow re-emits on its own in the background, the selection rarely survived more than a few seconds.
