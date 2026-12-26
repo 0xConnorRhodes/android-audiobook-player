@@ -1,4 +1,4 @@
-* Importing a settings file applies it right away, with no second tap
+* Importing a settings file applies it right away, with no second tap (v114)
 
 Picking a settings bundle in Settings > Sync & services > Import settings only parsed and validated the file, then showed a "Fills:" summary with a separate Import button, and the values landed only after that button was tapped. A file opened from outside the app (a bundle in the synced settings folder) still needed the same approval tap. The picker now applies a valid bundle the moment it is selected, the settings rows show the imported values immediately, and both section probes run and show their outcomes, as before. The "Fills:" summary and the Import button are gone. A bundle for another app or an unreadable file still shows its error text and changes nothing.
 
