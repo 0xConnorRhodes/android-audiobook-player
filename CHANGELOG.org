@@ -1,4 +1,4 @@
-* The library search bar shows no placeholder text
+* The library search bar shows no placeholder text (v117)
 
 The search bar at the top of the library showed "What are you looking for?" whenever it was empty. That text is gone. The bar shows only the search icon and the settings gear until a query is typed, and typing, clearing, and searching work as before. The hint remains as the bar's accessibility description, so a screen reader still announces what the bar is for. A compose test pins that the collapsed bar renders no placeholder text and still opens search when tapped.
 
