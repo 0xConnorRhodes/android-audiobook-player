@@ -13,6 +13,7 @@ import retrofit2.converter.scalars.ScalarsConverterFactory
 import retrofit2.create
 import voice.core.featureflag.FeatureFlag
 import voice.core.featureflag.UserAgentFeatureFlagQualifier
+import voice.core.ui.Tls
 import java.util.concurrent.TimeUnit
 
 @ContributesTo(AppScope::class)
@@ -23,23 +24,24 @@ interface CoverModule {
   fun client(
     @UserAgentFeatureFlagQualifier
     userAgent: FeatureFlag<String>,
-  ): OkHttpClient = OkHttpClient.Builder()
-    // callTimeout bounds the whole call incl. DNS, which OkHttp's per-phase
-    // timeouts do not cover: a stalled resolution otherwise hangs pushes for
-    // minutes (observed 112s) while they hold CouchSync's syncMutex.
-    .callTimeout(15, TimeUnit.SECONDS)
-    .addInterceptor { chain ->
-      chain.proceed(
-        chain.request()
-          .newBuilder()
-          .addHeader(
-            name = "User-Agent",
-            value = userAgent.get(),
-          )
-          .build(),
-      )
-    }
-    .build()
+  ): OkHttpClient = Tls.apply(
+    OkHttpClient.Builder()
+      // callTimeout bounds the whole call incl. DNS, which OkHttp's per-phase
+      // timeouts do not cover: a stalled resolution otherwise hangs pushes for
+      // minutes (observed 112s) while they hold CouchSync's syncMutex.
+      .callTimeout(15, TimeUnit.SECONDS)
+      .addInterceptor { chain ->
+        chain.proceed(
+          chain.request()
+            .newBuilder()
+            .addHeader(
+              name = "User-Agent",
+              value = userAgent.get(),
+            )
+            .build(),
+        )
+      },
+  ).build()
 
   @Provides
   @SingleIn(AppScope::class)

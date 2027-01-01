@@ -6,6 +6,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.createGraphFactory
 import voice.core.common.rootGraph
 import voice.core.initializer.AppInitializer
+import voice.core.ui.Tls
 
 @HasMemberInjections
 open class App : Application() {
@@ -15,6 +16,12 @@ open class App : Application() {
 
   override fun onCreate() {
     super.onCreate()
+
+    // TLS first, before the graph or any initializer can touch the
+    // network: below Android 10 this installs the bundled Conscrypt
+    // provider and root store; on Android 10 and newer it is a
+    // deliberate no-op and the platform stack stays exactly as it is.
+    Tls.init(this)
 
     rootGraph = createGraph()
       .also { graph ->
