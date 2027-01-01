@@ -1,4 +1,4 @@
-* Sync and on-deck connections work again on Android 7.0 through 9
+* Sync and on-deck connections work again on Android 7.0 through 9 (v119)
 
 The TLS stack built into Android 7.0 through 9 cannot negotiate the
 key exchange and signature algorithms that current server certificates
