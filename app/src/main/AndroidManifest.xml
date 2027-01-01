@@ -170,8 +170,11 @@
         android:resource="@xml/cover_paths" />
     </provider>
 
+    <!-- The diagnostics share provider gets its own FileProvider
+         subclass: two providers on one class resolve against the
+         wrong same-class record on Android 15. -->
     <provider
-      android:name="androidx.core.content.FileProvider"
+      android:name="voice.app.diagnostics.DiagnosticsSharingFileProvider"
       android:authorities="${applicationId}.diagnosticsprovider"
       android:exported="false"
       android:grantUriPermissions="true">
