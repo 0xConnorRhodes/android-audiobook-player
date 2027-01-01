@@ -58,7 +58,11 @@ class BookOverviewSearchBarTest {
         }
       }
     }
-    rule.onNodeWithText(context.getString(R.string.library_search_hint)).performClick()
+    // The collapsed bar shows no placeholder text, only the search icon.
+    rule.onNodeWithText(context.getString(R.string.library_search_hint)).assertDoesNotExist()
+    rule
+      .onNodeWithContentDescription(context.getString(R.string.library_search_hint))
+      .performClick()
     rule.waitForIdle()
     assertTrue(active)
     rule
@@ -93,7 +97,10 @@ class BookOverviewSearchBarTest {
     // The collapsed bar is back and the expanded input field is gone: with
     // the M3 field mounted while collapsed, its delayed focus clear bounced
     // focus back on API 24 and re-expanded the search (the on-deck trap).
-    rule.onNodeWithText(context.getString(R.string.library_search_hint)).assertIsDisplayed()
+    rule
+      .onNodeWithContentDescription(context.getString(R.string.library_search_hint))
+      .assertIsDisplayed()
+    rule.onNodeWithText(context.getString(R.string.library_search_hint)).assertDoesNotExist()
     rule
       .onNodeWithContentDescription(context.getString(R.string.common_action_close))
       .assertDoesNotExist()

@@ -1,3 +1,7 @@
+* The library search bar shows no placeholder text
+
+The search bar at the top of the library showed "What are you looking for?" whenever it was empty. That text is gone. The bar shows only the search icon and the settings gear until a query is typed, and typing, clearing, and searching work as before. The hint remains as the bar's accessibility description, so a screen reader still announces what the bar is for. A compose test pins that the collapsed bar renders no placeholder text and still opens search when tapped.
+
 * On-deck search closes again with back and the close arrow (v116)
 
 Opening search from the library on the tablet (Android 7) trapped the screen: the search view drew over the library twice, the keyboard doubled on screen, and neither the close arrow nor system back left search. Material 3's search input keeps its text field composed while the search is collapsed and clears its focus on a delay when the search closes; on Android 7 the view layer hands that focus straight back, the field's expand-on-focus callback fires, and the search re-opened itself the moment it closed. The search bar now keeps Material 3's input field mounted only while the search is expanded, so the delayed focus clear has nothing to bounce back into, and closing search always lands on the collapsed library bar. A compose test pins that the close arrow tears the expanded input field down and brings the collapsed bar back.

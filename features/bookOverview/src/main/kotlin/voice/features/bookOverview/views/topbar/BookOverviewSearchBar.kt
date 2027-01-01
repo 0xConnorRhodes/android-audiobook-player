@@ -4,16 +4,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -119,13 +118,9 @@ private fun ColumnScope.BookOverviewSearchBarCollapsed(
         contentDescription = null,
         modifier = Modifier.padding(start = 16.dp),
       )
-      Text(
-        text = hint,
-        style = MaterialTheme.typography.bodyLarge,
-        modifier = Modifier
-          .weight(1f)
-          .padding(start = 12.dp),
-      )
+      // No placeholder text: the bar stays empty until a query is typed.
+      // The hint survives only as the accessibility description above.
+      Spacer(Modifier.weight(1f))
       if (showFolderPickerIcon) {
         BookFolderIcon(
           withHint = false,
