@@ -1,5 +1,6 @@
 package voice.features.settings.views
 
+import android.content.ClipData
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Icon
@@ -385,14 +386,33 @@ private fun Dialog(
  * (${applicationId}.diagnosticsprovider).
  */
 private fun shareDiagnosticsFile(context: Context, file: File) {
-  val uri = FileProvider.getUriForFile(
-    context,
-    context.packageName + ".diagnosticsprovider",
-    file,
+  context.startActivity(
+    diagnosticsShareIntent(
+      file,
+      context.packageName + ".diagnosticsprovider",
+      context,
+    ),
   )
+}
+
+/**
+ * The ACTION_SEND intent for the diagnostics events file, wrapped in
+ * the chooser. The URI also rides in the ClipData: the share sheet
+ * reads the preview's name and size from the clip and hands the clip
+ * grant to every target in the chain (the platform logs
+ * "If a preview is desired, call Intent#setClipData()" for a stream
+ * sent without it).
+ */
+public fun diagnosticsShareIntent(
+  file: File,
+  authority: String,
+  context: Context,
+): Intent {
+  val uri = FileProvider.getUriForFile(context, authority, file)
   val send = Intent(Intent.ACTION_SEND)
     .setType("application/json")
     .putExtra(Intent.EXTRA_STREAM, uri)
     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-  context.startActivity(Intent.createChooser(send, null))
+  send.clipData = ClipData.newRawUri(file.name, uri)
+  return Intent.createChooser(send, null)
 }
