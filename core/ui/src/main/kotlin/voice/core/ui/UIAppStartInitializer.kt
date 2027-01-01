@@ -25,6 +25,9 @@ class UIAppStartInitializer(
   override fun onAppStart(application: Application) {
     Coil.setImageLoader(
       ImageLoader.Builder(application)
+        // Remote image fetches ride the bundled trust on the old-Android
+        // floor (Tls.newClient() is the platform default elsewhere).
+        .okHttpClient(Tls.newClient())
         .addLastModifiedToFileCacheKey(false)
         .build(),
     )

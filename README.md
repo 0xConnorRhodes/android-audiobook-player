@@ -111,6 +111,37 @@ The password and API key are stored Keystore-encrypted on the device;
 the features stay off until their fields are filled in, and the values
 survive app updates.
 
+## TLS on old Android
+
+Android 7.0 through 9 (API 24-28) cannot negotiate the TLS that
+current server certificates are issued with: their platform stack
+fails the handshake before any HTTP is sent, and their built-in root
+store predates several current certificate authorities. On those
+Android levels the app bundles a modern TLS stack instead:
+
+- Conscrypt (`org.conscrypt:conscrypt-android`), inserted as the
+  highest-priority security provider at app start, before anything can
+  open a connection;
+- the Mozilla root certificate set (the bundle Firefox ships, as
+  published weekly by curl at <https://curl.se/ca/cacert.pem>),
+  downloaded over HTTPS, verified against curl's published SHA-256
+  file, stripped to bare certificate blocks, and shipped as
+  `core/ui/src/main/assets/tls/mozilla-roots.pem` with the upstream
+  bundle's checksum alongside in the `.sha256` sidecar. Every HTTP
+  client the app builds (sync, on-deck, connection tests, cover
+  downloads, image loads) anchors on exactly that set; hostname
+  verification stays strict and there is no accept-all path anywhere.
+
+On Android 10 (API 29) and above neither piece applies: the platform
+TLS stack and root store stay in use exactly as they are.
+
+The bundled roots go stale as authorities rotate. Refresh them by
+running `scripts/refresh-mozilla-roots.sh`, which re-downloads the
+curl bundle, verifies the publisher's checksum (a mismatch installs
+nothing), strips the header the JVM certificate parser chokes on, and
+replaces the asset and sidecar. Review the diff, then build and
+release as usual; no code changes are needed.
+
 ## Releases and updates
 
 Releases are built on the maintainer's machines (the version is

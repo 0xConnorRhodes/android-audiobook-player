@@ -17,4 +17,10 @@ dependencies {
   implementation(libs.lifecycle.compose)
   implementation(libs.materialKolor)
   implementation(libs.navigation3.ui)
+
+  // TLS on the old-Android floor (Tls.kt)
+  implementation(libs.okhttp)
+  implementation(libs.conscrypt.android)
+
+  testImplementation(libs.bundles.testing.jvm)
 }

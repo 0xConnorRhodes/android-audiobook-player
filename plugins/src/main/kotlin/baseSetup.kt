@@ -52,6 +52,14 @@ fun Project.baseSetup() {
       languageVersion.set(JavaLanguageVersion.of(jvmToolchainVersion))
     }
   }
+  // Conscrypt ships Android-only native libraries; on a JVM unit-test
+  // classpath its mere presence makes Robolectric install the provider,
+  // which then dies on the missing .so and kills every Robolectric test
+  // in the repo. Unit tests run TLS on the JVM's own stack; the shipped
+  // APK keeps Conscrypt.
+  configurations.matching { it.name.contains("UnitTest") }.all {
+    exclude(mapOf("group" to "org.conscrypt", "module" to "conscrypt-android"))
+  }
   configureRobolectricSdk(this)
   extensions.configure<CommonExtension> {
     namespace = "voice." + path.removePrefix(":").replace(':', '.')

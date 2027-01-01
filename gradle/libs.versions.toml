@@ -30,6 +30,7 @@ retrofit-scalars = { module = "com.squareup.retrofit2:converter-scalars", versio
 retrofit-serialization = { module = "com.squareup.retrofit2:converter-kotlinx-serialization", version.ref = "retrofit" }
 robolectric = "org.robolectric:robolectric:4.16.1"
 coil = "io.coil-kt:coil-compose:2.7.0"
+conscrypt-android = "org.conscrypt:conscrypt-android:2.10.0"
 appCompat = "androidx.appcompat:appcompat:1.7.1"
 androidxCore = "androidx.core:core-ktx:1.19.0"
 desugarJdkLibs = "com.android.tools:desugar_jdk_libs:2.1.5"
